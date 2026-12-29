@@ -25,16 +25,24 @@ class PlaylistRepository {
     if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
       throw const FormatException('رابط قائمة البث غير صالح.');
     }
-    final response = await _client
-        .get(uri, headers: const {'Accept-Charset': 'utf-8'})
-        .timeout(const Duration(seconds: 30));
+    final request = http.Request('GET', uri)
+      ..headers['Accept-Charset'] = 'utf-8';
+    final response = await _client.send(request).timeout(const Duration(seconds: 30));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('تعذر تحميل قائمة القنوات (HTTP ${response.statusCode})');
     }
-    if (response.bodyBytes.length > 10 * 1024 * 1024) {
-      throw Exception('ملف قائمة البث أكبر من الحد المسموح (10 MB).');
+    const maxBytes = 10 * 1024 * 1024;
+    final builder = BytesBuilder(copy: false);
+    var totalBytes = 0;
+    await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
+      totalBytes += chunk.length;
+      if (totalBytes > maxBytes) {
+        throw Exception('ملف قائمة البث أكبر من الحد المسموح (10 MB).');
+      }
+      builder.add(chunk);
     }
-    final decoded = response.bodyBytes.isEmpty ? '' : _decodeUtf8(response.bodyBytes);
+    final bytes = builder.takeBytes();
+    final decoded = bytes.isEmpty ? '' : _decodeUtf8(bytes);
     final items = _parser.parse(decoded);
     return items.where((item) => item.category == 'LIVE').toList(growable: false);
   }
