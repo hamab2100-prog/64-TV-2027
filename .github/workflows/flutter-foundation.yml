@@ -13,6 +13,7 @@ on:
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
       - 'gradle/**'
+      - 'gradle.properties'
       - '.github/workflows/flutter-foundation.yml'
   pull_request:
     branches: [migration/flutter-foundation]
@@ -52,7 +53,7 @@ jobs:
         working-directory: flutter_app
         run: flutter test
       - name: Build integrated Android app
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew --no-configuration-cache :app:assembleDebug --stacktrace
       - name: Upload integrated debug APK
         uses: actions/upload-artifact@v4
         with:
