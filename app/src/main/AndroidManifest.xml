@@ -55,6 +55,14 @@
             android:value="ca-app-pub-9689141397248665~6148703422" />
 
         <activity
+            android:name=".FlutterHomeActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:theme="@style/Theme.MyApplication" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:hardwareAccelerated="true"
