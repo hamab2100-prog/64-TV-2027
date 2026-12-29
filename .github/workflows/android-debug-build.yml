@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/android-debug-build.yml'
+      - 'gradle/libs.versions.toml'
+      - 'gradle.properties'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'app/**'
+      - 'cloudstream-runtime/**'
   workflow_dispatch:
 
 permissions:
