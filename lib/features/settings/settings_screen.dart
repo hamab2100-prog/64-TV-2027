@@ -115,6 +115,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   border: OutlineInputBorder(),
                 ),
               ),
+              const SizedBox(height: 8),
+              const Text('ملاحظة: روابط HTTP غير مشفرة؛ استخدم HTTPS متى كان متاحاً.', style: TextStyle(color: AppColors.muted, fontSize: 11)),
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerLeft,
