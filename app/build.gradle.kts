@@ -101,6 +101,9 @@ dependencies {
   implementation(libs.androidx.compose.ui.graphics)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
+  // Required by CS3 plugins that reference androidx.preference.PreferenceManager (e.g. OscarTv v3).
+  // Keep as app runtime dependency so plugin DexClassLoader can resolve it from the parent classloader.
+  implementation(libs.androidx.preference)
   // implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
