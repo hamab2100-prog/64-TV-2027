@@ -15,7 +15,7 @@ import java.util.zip.ZipInputStream
  * without loading or executing plugin bytecode.
  *
  * A signature is reported only when the JAR signature is cryptographically verified
- * for both manifest.json and classes.dex. Merely adding META-INF/*.RSA or *.SF files
+ * for both manifest.json and classes.dex. Merely adding signature block files under META-INF
  * does not make an archive trusted.
  */
 data class Cs3InspectionResult(
