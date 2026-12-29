@@ -4,20 +4,19 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.util.Locale
+import java.util.jar.JarInputStream
 import java.util.zip.ZipInputStream
 
 /**
- * Purely static `.cs3` ZIP archive inspector.
+ * Static .cs3 ZIP inspection. It validates the archive, manifest and DEX header
+ * without loading or executing plugin bytecode.
  *
- * Reads bytes in memory using [ZipInputStream] and validates:
- * - SHA-256 digest
- * - `META-INF/` digital signature entries
- * - `manifest.json` deserialization via Jackson 2.13.1 into [BasePlugin.Manifest]
- * - `classes.dex` magic header (`dex\n035\u0000` .. `dex\n040\u0000`)
- *
- * This class **NEVER** writes DEX files to disk, **NEVER** instantiates `PathClassLoader`
- * or `DexClassLoader`, and **NEVER** executes any bytecode from the archive.
+ * A signature is reported only when the JAR signature is cryptographically verified
+ * for both manifest.json and classes.dex. Merely adding META-INF/*.RSA or *.SF files
+ * does not make an archive trusted.
  */
 data class Cs3InspectionResult(
     val isValidArchive: Boolean,
@@ -34,8 +33,10 @@ data class Cs3InspectionResult(
 )
 
 object Cs3StaticInspector {
-    private const val MAX_ARCHIVE_BYTES = 20L * 1024L * 1024L // 20 MiB guard against zip bombs
+    private const val MAX_ARCHIVE_BYTES = 20L * 1024L * 1024L
     private const val MAX_ENTRY_BYTES = 16L * 1024L * 1024L
+    private const val MAX_MANIFEST_BYTES = 128 * 1024
+    private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 32L * 1024L * 1024L
     private const val MAX_ENTRY_COUNT = 256
 
     private val SUPPORTED_DEX_VERSIONS = setOf("035", "037", "038", "039", "040")
@@ -52,10 +53,12 @@ object Cs3StaticInspector {
         }
 
         val entryNames = mutableListOf<String>()
+        val seenNames = mutableSetOf<String>()
         val signatureEntries = mutableListOf<String>()
         var manifestBytes: ByteArray? = null
         var dexHeader: ByteArray? = null
         var dexSize = 0L
+        var totalUncompressed = 0L
 
         return try {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
@@ -64,26 +67,39 @@ object Cs3StaticInspector {
                     if (entryNames.size >= MAX_ENTRY_COUNT) {
                         return invalidResult(bytes.size.toLong(), sha256, "Too many entries in archive")
                     }
+
                     val name = entry.name
-                    if (name.contains("..")) {
-                        return invalidResult(bytes.size.toLong(), sha256, "Unsafe zip entry path: $name")
+                    val normalizedName = normalizeEntryName(name)
+                        ?: return invalidResult(bytes.size.toLong(), sha256, "Unsafe zip entry path")
+                    val duplicateKey = normalizedName.lowercase(Locale.ROOT)
+                    if (!seenNames.add(duplicateKey)) {
+                        return invalidResult(bytes.size.toLong(), sha256, "Duplicate zip entry: $normalizedName")
                     }
                     entryNames.add(name)
 
-                    val normalizedEntryName = name.removePrefix("./")
                     if (!entry.isDirectory) {
-                        when {
-                            normalizedEntryName.equals("manifest.json", ignoreCase = false) -> {
-                                manifestBytes = readBounded(zis, 128 * 1024)
+                        val entrySize = when {
+                            normalizedName == "manifest.json" -> {
+                                val data = readBounded(zis, MAX_MANIFEST_BYTES)
+                                manifestBytes = data
+                                data.size.toLong()
                             }
-                            normalizedEntryName.equals("classes.dex", ignoreCase = false) -> {
-                                val (header, totalLen) = readHeaderAndCount(zis, 8, MAX_ENTRY_BYTES)
+                            normalizedName == "classes.dex" -> {
+                                val (header, count) = readHeaderAndCount(zis, 8, MAX_ENTRY_BYTES)
                                 dexHeader = header
-                                dexSize = totalLen
+                                dexSize = count
+                                count
                             }
-                            isSignatureFile(normalizedEntryName) -> {
-                                signatureEntries.add(normalizedEntryName)
+                            else -> {
+                                if (isSignatureFile(normalizedName)) {
+                                    signatureEntries.add(normalizedName)
+                                }
+                                readDiscardBounded(zis, MAX_ENTRY_BYTES)
                             }
+                        }
+                        totalUncompressed += entrySize
+                        if (totalUncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                            return invalidResult(bytes.size.toLong(), sha256, "Archive expands beyond the safe total size limit")
                         }
                     }
                     zis.closeEntry()
@@ -101,6 +117,7 @@ object Cs3StaticInspector {
             }
             val dexMagic = dexHeader?.let { formatDexMagic(it) }
             val hasValidDex = dexHeader?.let { isValidDexHeader(it) } ?: false
+            val verifiedSignature = if (signatureEntries.isNotEmpty()) verifyJarSignature(bytes) else false
 
             Cs3InspectionResult(
                 isValidArchive = true,
@@ -111,7 +128,7 @@ object Cs3StaticInspector {
                 hasValidDex = hasValidDex,
                 dexMagic = dexMagic,
                 dexSizeBytes = dexSize,
-                hasSignature = signatureEntries.isNotEmpty(),
+                hasSignature = verifiedSignature,
                 signatureEntries = signatureEntries
             )
         } catch (e: Exception) {
@@ -121,15 +138,20 @@ object Cs3StaticInspector {
 
     fun computeSha256(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        val sb = StringBuilder(digest.size * 2)
-        for (b in digest) {
-            sb.append(String.format("%02x", b))
-        }
-        return sb.toString()
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun normalizeEntryName(raw: String): String? {
+        if (raw.isBlank() || raw.contains('\u0000')) return null
+        val slashed = raw.replace('\\', '/')
+        if (slashed.startsWith('/') || Regex("^[A-Za-z]:").containsMatchIn(slashed)) return null
+        val normalized = slashed.removePrefix("./")
+        if (normalized.split('/').any { it == ".." }) return null
+        return normalized
     }
 
     private fun isSignatureFile(name: String): Boolean {
-        val upper = name.uppercase()
+        val upper = name.uppercase(Locale.ROOT)
         return upper.startsWith("META-INF/") &&
             (upper.endsWith(".RSA") || upper.endsWith(".DSA") || upper.endsWith(".EC") || upper.endsWith(".SF"))
     }
@@ -157,21 +179,23 @@ object Cs3StaticInspector {
 
     private fun readBounded(zis: ZipInputStream, maxBytes: Int): ByteArray {
         val buffer = ByteArray(4096)
-        val out = java.io.ByteArrayOutputStream()
+        val out = ByteArrayOutputStream()
         var total = 0
         while (true) {
             val read = zis.read(buffer)
             if (read <= 0) break
             total += read
-            if (total > maxBytes) {
-                throw IllegalStateException("manifest.json exceeds safe size limit")
-            }
+            if (total > maxBytes) throw IllegalStateException("manifest.json exceeds safe size limit")
             out.write(buffer, 0, read)
         }
         return out.toByteArray()
     }
 
-    private fun readHeaderAndCount(zis: ZipInputStream, headerLen: Int, maxBytes: Long): Pair<ByteArray, Long> {
+    private fun readHeaderAndCount(
+        zis: ZipInputStream,
+        headerLen: Int,
+        maxBytes: Long
+    ): Pair<ByteArray, Long> {
         val buffer = ByteArray(8192)
         val header = ByteArray(headerLen)
         var headerFilled = 0
@@ -185,12 +209,63 @@ object Cs3StaticInspector {
                 headerFilled += copyCount
             }
             total += read
-            if (total > maxBytes) {
-                throw IllegalStateException("classes.dex exceeds safe size limit")
-            }
+            if (total > maxBytes) throw IllegalStateException("classes.dex exceeds safe size limit")
         }
-        val actualHeader = if (headerFilled == headerLen) header else header.copyOf(headerFilled)
-        return actualHeader to total
+        return (if (headerFilled == headerLen) header else header.copyOf(headerFilled)) to total
+    }
+
+    private fun readDiscardBounded(zis: ZipInputStream, maxBytes: Long): Long {
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val read = zis.read(buffer)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) throw IllegalStateException("Archive entry exceeds safe size limit")
+        }
+        return total
+    }
+
+    /**
+     * JAR signature entries alone are not proof of a signature. Read every entry to
+     * trigger JarInputStream verification and require the same verified signer set on
+     * both executable DEX and the plugin manifest.
+     */
+    private fun verifyJarSignature(bytes: ByteArray): Boolean {
+        return try {
+            val signedEntries = mutableMapOf<String, Set<String>>()
+            var total = 0L
+            JarInputStream(ByteArrayInputStream(bytes), true).use { jar ->
+                if (jar.manifest == null) return false
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val entry = jar.nextJarEntry ?: break
+                    var entryTotal = 0L
+                    while (true) {
+                        val read = jar.read(buffer)
+                        if (read <= 0) break
+                        entryTotal += read
+                        total += read
+                        if (entryTotal > MAX_ENTRY_BYTES || total > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                            return false
+                        }
+                    }
+                    if (entry.name == "classes.dex" || entry.name == "manifest.json") {
+                        val fingerprints = entry.certificates
+                            ?.map { cert -> computeSha256(cert.encoded) }
+                            ?.toSet()
+                            .orEmpty()
+                        if (fingerprints.isEmpty()) return false
+                        signedEntries[entry.name] = fingerprints
+                    }
+                }
+            }
+            val dexSigners = signedEntries["classes.dex"] ?: return false
+            val manifestSigners = signedEntries["manifest.json"] ?: return false
+            dexSigners == manifestSigners
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun invalidResult(sizeBytes: Long, sha256: String, error: String): Cs3InspectionResult {
