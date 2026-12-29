@@ -275,6 +275,7 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
                               title: item['title']?.toString() ?? 'بدون عنوان',
                               subtitle: metadata.isNotEmpty ? metadata : (item['pluginName']?.toString() ?? ''),
                               poster: poster,
+                              autofocus: index == 0,
                               onTap: () => _openItem(item),
                             );
                           },
@@ -286,11 +287,12 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
 }
 
 class _MediaCard extends StatefulWidget {
-  const _MediaCard({required this.title, required this.subtitle, required this.poster, required this.onTap});
+  const _MediaCard({required this.title, required this.subtitle, required this.poster, required this.onTap, this.autofocus = false});
   final String title;
   final String subtitle;
   final String poster;
   final VoidCallback onTap;
+  final bool autofocus;
 
   @override
   State<_MediaCard> createState() => _MediaCardState();
