@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/models/playlist_item.dart';
+import '../../core/models/stream_candidate.dart';
 import '../../data/playlist_repository.dart';
 import '../../core/theme/app_colors.dart';
 
@@ -117,7 +118,8 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     VideoPlayerController? controller;
     var published = false;
     try {
-      var streamUrl = channel.url;
+      var combinedStreamUrl = channel.url;
+      String? primaryUrl = channel.url;
       var headers = Map<String, String>.from(channel.headers);
       if (channel.pluginId != null) {
         final playback = await _cs3.invokeMapMethod<String, dynamic>(
@@ -128,17 +130,24 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
             'isEpisodeData': false,
           },
         );
-        streamUrl = playback?['primaryUrl']?.toString() ?? '';
+        combinedStreamUrl = playback?['combinedStreamUrl']?.toString() ?? '';
+        primaryUrl = playback?['primaryUrl']?.toString();
         final rawHeaders = playback?['headers'];
         if (rawHeaders is Map) {
           headers.addAll(rawHeaders.map((key, value) => MapEntry(key.toString(), value.toString())));
         }
-        if (streamUrl.isEmpty) throw Exception('لم تُرجع إضافة البث رابطاً صالحاً.');
+        if ((primaryUrl?.isNotEmpty ?? false) == false && combinedStreamUrl.isEmpty) {
+          throw Exception('لم تُرجع إضافة البث رابطاً صالحاً.');
+        }
       }
       if (!mounted || requestId != _playRequestId) return;
-      final activeController = VideoPlayerController.networkUrl(Uri.parse(streamUrl), httpHeaders: headers);
+      final candidates = StreamCandidate.parse(
+        combinedStreamUrl,
+        fallbackUrl: primaryUrl,
+        fallbackHeaders: headers,
+      );
+      final activeController = await StreamCandidate.initializeFirstPlayable(candidates);
       controller = activeController;
-      await activeController.initialize();
       if (!mounted || requestId != _playRequestId) {
         await activeController.dispose();
         return;
