@@ -244,6 +244,22 @@ class MultiPluginManager(
     }
 
     /**
+     * Waits for every startup/background catalog sync already launched by the host.
+     *
+     * The Flutter screens request their catalog only once when they open. Returning the
+     * page-1 snapshot while this job is still fetching later pages made the UI permanently
+     * display only the first 30-item page. Awaiting the active jobs here makes listContent()
+     * return the same complete paginated catalog that the reference lab extractor collects.
+     */
+    suspend fun awaitPendingSyncs() {
+        while (true) {
+            val pending = pluginJobs.values.filter { it.isActive }
+            if (pending.isEmpty()) return
+            pending.forEach { it.join() }
+        }
+    }
+
+    /**
      * Synchronizes one plugin:
      * 1. Emits cached snapshots immediately (if available) so UI renders with zero wait.
      * 2. Loads providers under [registerMutex] isolation.
