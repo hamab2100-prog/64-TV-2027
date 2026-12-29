@@ -1,7 +1,8 @@
-import 'core/theme/app_colors.dart';
-import 'features/live/live_tv_screen.dart';
-import 'features/admin/admin_room_screen.dart';
 import 'package:flutter/material.dart';
+
+import 'core/theme/app_colors.dart';
+import 'features/admin/admin_room_screen.dart';
+import 'features/live/live_tv_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -117,11 +118,6 @@ class _TvHomeShellState extends State<TvHomeShell> {
     );
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$message — قيد النقل إلى Flutter')),
-    );
-  }
 }
 
 class _TopBar extends StatelessWidget {
@@ -336,10 +332,6 @@ abstract final class _TvHomeShellSections {
     (TvSection.series, 'المسلسلات', Icons.video_library_rounded),
     (TvSection.quran, 'القرآن الكريم', Icons.menu_book_rounded),
   ];
-}
-
-class _TvHomeShellSectionsValues {
-  static const values = _TvHomeShellSections.values;
 }
 
 class _PlaceholderSection extends StatelessWidget {
