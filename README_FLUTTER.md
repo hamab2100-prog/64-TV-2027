@@ -32,10 +32,9 @@ This branch is the Flutter/Dart application path. The legacy Android implementat
 
 - Complete source-level parity inventory for legacy account/subscription and decide whether to add a general football match-information area. The previous local subscription list contains embedded credentials and must not be copied into the Flutter app as plaintext authentication. The legacy subscription implementation contains hard-coded local credentials; those must not be copied into the Flutter app as plaintext authentication.
 - Decide and implement a secure account/authentication backend if account login is still required.
-- Complete an in-app APK download/install flow if desired. Current update flow checks GitHub Releases and opens the APK/release externally; Android verifies package signature during manual installation.
 - Validate actual CS3 packages (including OscarTv and other user-selected packages), provider sync, headers, playback, storage persistence and failure recovery on Android.
 - Verify Quran audio URLs, reader behavior, page navigation and approximate progress-based ayah emphasis on device. Any future football estimates must remain informational only, must not include betting/wagering flows, and must not present fabricated probabilities as verified analysis.
-- Restore automatic CI triggers and run one consolidated final pass: Dart format/analyze/tests, Kotlin/native tests, generated Android host build, APK artifact and repository diff review.
+- Automatic CI triggers are enabled for the migration branch and PR to main. Run one consolidated final pass: Dart analysis/tests, Kotlin/native tests, generated Android host build, APK artifact and repository diff review.
 - Install and test on a phone and Android TV/TV Box with D-pad/remote. No real-device validation is claimed until performed.
 
 ## Build
