@@ -54,3 +54,25 @@ The current repository contains the following implementation areas. These are mi
 - Phone and TV layouts adapt without clipping or off-screen controls.
 - CI runs formatting/analyzer, unit/widget tests and an Android debug build. Report actual results; never mark an unrun test as passed.
 - Legacy code remains intact until the new Flutter path has proven feature parity and the migration cutover is approved.
+
+
+## Progress snapshot — 2026-12-29
+
+The following partial Flutter implementations have now been added on `flutter-native-rebuild`:
+
+- Shared black/gold theme tokens and the existing Arabic RTL Flutter shell.
+- Live TV playlist model, Supabase fetch repository, M3U/simple-text parser, category/channel layout and a video-player-backed mini-player/expand control.
+- Admin Room entry, remote plugin-catalog fetch, section filters, plugin metadata view and a custom catalog URL field.
+- Parser unit tests and GitHub Actions validation that generates an Android host, runs analysis/tests and builds a debug APK.
+
+These are partial feature slices, not parity sign-off. In particular, the catalog view is not the CS3 runtime: it does not import or execute a plugin. The Android platform host is generated during CI and is not yet checked in under `android/`.
+
+Still required before migration completion:
+
+- Port and verify CS3 file import, SHA-256 integrity/approval flow, DEX loading, runtime lifecycle, plugin section routing and diagnostics through a documented Android bridge.
+- Connect real plugin-provided content to Live TV, Movies and Series; port Movies/Series discovery, details, seasons/episodes and playback.
+- Port Quran reading pages, all existing reciters, playback controls, reading mode, verse timing/highlighting and remote navigation.
+- Port Admin app update and CS3 upload actions, accounts/settings, persistence, app integrity/maintenance and informational match predictions.
+- Commit a reproducible Flutter Android host and test real APK installation, playback, remote controls, orientation and TV Box behavior.
+- Obtain successful CI evidence and device validation; do not infer success from a queued or running workflow.
+
