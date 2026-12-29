@@ -11,6 +11,12 @@ test -f "$ANDROID_DIR/app/build.gradle.kts"
 mkdir -p "$ANDROID_DIR/gradle"
 cp "$ROOT_DIR/gradle/libs.versions.toml" "$ANDROID_DIR/gradle/libs.versions.toml"
 
+# Flutter's generated Android host already places AGP on the plugin classpath.
+# Do not request a second, versioned AGP alias from the included library module:
+# Gradle cannot compare that request with Flutter's classpath-loaded plugin.
+sed -i 's/alias(libs.plugins.android.library)/id("com.android.library")/' \
+  "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"
+
 if ! grep -q 'include(":cloudstream-runtime")' "$ANDROID_DIR/settings.gradle.kts"; then
   cat >> "$ANDROID_DIR/settings.gradle.kts" <<'GRADLE'
 
