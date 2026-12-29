@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/models/stream_candidate.dart';
+import 'package:sixty_four_tv/core/models/stream_candidate.dart';
 
 void main() {
   test('parses multiple CS3 stream servers and per-server headers', () {
