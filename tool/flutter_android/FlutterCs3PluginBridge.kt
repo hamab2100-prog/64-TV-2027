@@ -82,7 +82,9 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
             } else {
                 registry.upsertPlugin(record.copy(
                     enabled = false,
-                    lastError = "تم إيقاف الإضافة تلقائياً لأن ملفها أو بصمة الموافقة لم تعد مطابقة."
+                    userApprovedUnsigned = false,
+                    approvedSha256 = "",
+                    lastError = "تم إيقاف الإضافة تلقائياً لأن ملفها أو بصمة الموافقة لم تعد مطابقة. أعد استيراد الملف وراجعه قبل الموافقة مجدداً."
                 ))
             }
         }
