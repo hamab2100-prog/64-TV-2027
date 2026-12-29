@@ -231,7 +231,15 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
 
   Future<void> _installCatalogItem(AddonItem item) async {
     try {
-      final results = await _cs3.invokeListMethod<dynamic>('addUrl', {'url': item.url});
+      final results = await _cs3.invokeListMethod<dynamic>('addUrl', {
+        'url': item.url,
+        'name': item.name,
+        'description': item.description,
+        'version': item.version,
+        'iconUrl': item.iconUrl,
+        'tvTypes': item.tvTypes,
+        'repoUrl': item.repositoryUrl.isNotEmpty ? item.repositoryUrl : _activeUrl,
+      });
       for (final value in results ?? const []) {
         if (value is Map) {
           await _finishUnsignedApproval(Map<String, dynamic>.from(value));
@@ -307,6 +315,41 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
       await _loadInstalledPlugins();
     } on PlatformException catch (error) {
       if (mounted) _notice(error.message ?? 'تعذر تغيير حالة الإضافة.');
+    }
+  }
+
+  Future<void> _refreshPlugin(Map<String, dynamic> plugin) async {
+    final pluginId = plugin['pluginId']?.toString() ?? '';
+    if (pluginId.isEmpty) return;
+    try {
+      await _cs3.invokeMethod('refreshPlugin', {'pluginId': pluginId});
+      await _loadInstalledPlugins();
+      if (mounted) _notice('اكتمل طلب تحديث محتوى الإضافة.');
+    } on PlatformException catch (error) {
+      if (mounted) _notice(error.message ?? 'تعذر تحديث محتوى الإضافة.');
+    } catch (error) {
+      if (mounted) _notice(error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> _setPluginRouting(
+    Map<String, dynamic> plugin,
+    Set<String> sections, {
+    required bool manual,
+  }) async {
+    final pluginId = plugin['pluginId']?.toString() ?? '';
+    if (pluginId.isEmpty) return;
+    try {
+      await _cs3.invokeMethod('updatePluginRouting', {
+        'pluginId': pluginId,
+        'sections': sections.toList(),
+        'manual': manual,
+      });
+      await _loadInstalledPlugins();
+    } on PlatformException catch (error) {
+      if (mounted) _notice(error.message ?? 'تعذر حفظ توجيه الإضافة.');
+    } catch (error) {
+      if (mounted) _notice(error.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -511,8 +554,16 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
     final approved = plugin['userApprovedUnsigned'] == true &&
         plugin['approvedSha256'] == plugin['sha256'];
     final status = plugin['runtimeStage']?.toString() ?? 'IDLE';
-    final error = plugin['runtimeError']?.toString();
-    final trustLabel = signed ? 'موقعة' : (approved ? 'موافَق على البصمة' : 'غير موقعة');
+    final error = (plugin['runtimeError'] ?? plugin['lastError'])?.toString();
+    final trustLabel = signed ? 'توقيع موثّق' : (approved ? 'موافَق على البصمة' : 'غير موقعة');
+    final sections = (plugin['sections'] as List<dynamic>? ?? const [])
+        .map((value) => value.toString()).toSet();
+    final manualRouting = plugin['isManualRouting'] == true;
+    const routeOptions = [
+      ('LIVE', 'البث'),
+      ('MOVIE', 'الأفلام'),
+      ('SERIES', 'المسلسلات'),
+    ];
     return Card(
       color: AppColors.surface,
       child: Padding(
@@ -526,6 +577,12 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
               Text('الحالة: $status • $trustLabel',
                   style: const TextStyle(color: AppColors.muted, fontSize: 11)),
             ])),
+            if (enabled)
+              IconButton(
+                tooltip: 'تحديث محتوى الإضافة',
+                onPressed: () => _refreshPlugin(plugin),
+                icon: const Icon(Icons.refresh_rounded, color: AppColors.gold),
+              ),
             Switch(
               value: enabled,
               activeColor: AppColors.gold,
@@ -548,6 +605,35 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
               padding: const EdgeInsets.only(left: 8, right: 8, bottom: 6),
               child: Text(error, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
             ),
+          Padding(
+            padding: const EdgeInsets.only(left: 8, right: 8, bottom: 6),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                const Text('توجيه الأقسام:', style: TextStyle(color: AppColors.muted, fontSize: 11)),
+                ...routeOptions.map((option) => FilterChip(
+                      label: Text(option.$2),
+                      selected: sections.contains(option.$1),
+                      onSelected: (selected) {
+                        final next = Set<String>.from(sections);
+                        if (selected) {
+                          next.add(option.$1);
+                        } else {
+                          next.remove(option.$1);
+                        }
+                        _setPluginRouting(plugin, next, manual: true);
+                      },
+                    )),
+                ActionChip(
+                  label: const Text('تلقائي'),
+                  avatar: Icon(manualRouting ? Icons.auto_mode : Icons.check, size: 15),
+                  onPressed: () => _setPluginRouting(plugin, const {}, manual: false),
+                ),
+              ],
+            ),
+          ),
           if (!signed && !approved)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
