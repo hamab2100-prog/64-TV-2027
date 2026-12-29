@@ -1,0 +1,248 @@
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+import '../../core/models/playlist_item.dart';
+import '../../data/playlist_repository.dart';
+import '../../main.dart' show AppColors;
+
+class LiveTvScreen extends StatefulWidget {
+  const LiveTvScreen({super.key});
+
+  @override
+  State<LiveTvScreen> createState() => _LiveTvScreenState();
+}
+
+class _LiveTvScreenState extends State<LiveTvScreen> {
+  final _repository = PlaylistRepository();
+  List<PlaylistItem> _channels = const [];
+  String? _selectedGroup;
+  PlaylistItem? _selectedChannel;
+  VideoPlayerController? _player;
+  bool _loading = true;
+  bool _fullScreen = false;
+  String? _error;
+
+  List<String> get _groups => _channels.map((e) => e.groupName).toSet().toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final channels = await _repository.fetchLiveChannels();
+      if (!mounted) return;
+      setState(() {
+        _channels = channels;
+        _selectedGroup = channels.isEmpty ? null : channels.first.groupName;
+        _loading = false;
+        _error = channels.isEmpty ? 'لم يتم العثور على قنوات في ملف القائمة.' : null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  Future<void> _play(PlaylistItem channel) async {
+    if (_selectedChannel?.url == channel.url && _player != null) {
+      setState(() => _fullScreen = true);
+      return;
+    }
+    final old = _player;
+    final controller = VideoPlayerController.networkUrl(Uri.parse(channel.url));
+    setState(() {
+      _selectedChannel = channel;
+      _player = controller;
+      _fullScreen = false;
+    });
+    await old?.dispose();
+    try {
+      await controller.initialize();
+      await controller.play();
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'تعذر تشغيل القناة: $error');
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _repository.dispose();
+    _player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_fullScreen && _player != null) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(children: [
+          Center(child: _videoSurface(_player!)),
+          Positioned(
+            top: 20,
+            right: 20,
+            child: IconButton.filledTonal(
+              autofocus: true,
+              onPressed: () => setState(() => _fullScreen = false),
+              icon: const Icon(Icons.close),
+            ),
+          ),
+        ]),
+      );
+    }
+
+    final group = _selectedGroup;
+    final visibleChannels = _channels.where((e) => e.groupName == group).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
+          child: Row(children: [
+            const Icon(Icons.live_tv_rounded, color: AppColors.gold, size: 28),
+            const SizedBox(width: 12),
+            const Text('البث المباشر', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            IconButton(onPressed: _load, tooltip: 'تحديث القائمة', icon: const Icon(Icons.refresh)),
+          ]),
+        ),
+        if (_loading) const Expanded(child: Center(child: CircularProgressIndicator(color: AppColors.gold)))
+        else if (_error != null && _channels.isEmpty)
+          Expanded(child: Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off_rounded, size: 42, color: AppColors.gold),
+              const SizedBox(height: 14),
+              Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+              const SizedBox(height: 14),
+              FilledButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+            ]),
+          )))
+        else
+          Expanded(
+            child: LayoutBuilder(builder: (context, constraints) {
+              final wide = constraints.maxWidth > 760;
+              return Row(children: [
+                SizedBox(
+                  width: wide ? 230 : 145,
+                  child: _panel(
+                    title: 'التصنيفات',
+                    child: ListView.builder(
+                      itemCount: _groups.length,
+                      itemBuilder: (context, index) {
+                        final name = _groups[index];
+                        final selected = name == _selectedGroup;
+                        return _focusTile(
+                          selected: selected,
+                          title: name,
+                          onPressed: () => setState(() => _selectedGroup = name),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: _panel(
+                    title: 'القنوات • ${visibleChannels.length}',
+                    child: ListView.builder(
+                      itemCount: visibleChannels.length,
+                      itemBuilder: (context, index) {
+                        final channel = visibleChannels[index];
+                        final selected = channel.url == _selectedChannel?.url;
+                        return _focusTile(
+                          selected: selected,
+                          title: channel.title,
+                          subtitle: channel.groupName,
+                          onPressed: () => _play(channel),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ]);
+            }),
+          ),
+        if (_error != null && _channels.isNotEmpty)
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Text(_error!, style: const TextStyle(color: Colors.orangeAccent))),
+        if (_player != null && _selectedChannel != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+            child: Row(children: [
+              SizedBox(width: 150, height: 84, child: _videoSurface(_player!)),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_selectedChannel!.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+                const Text('اضغط OK على القناة نفسها لتوسيع المشغل', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              ])),
+              IconButton(onPressed: () => _player!.value.isPlaying ? _player!.pause() : _player!.play(), icon: Icon(_player!.value.isPlaying ? Icons.pause : Icons.play_arrow)),
+              IconButton(onPressed: () => setState(() => _fullScreen = true), icon: const Icon(Icons.fullscreen)),
+            ]),
+          ),
+      ],
+    );
+  }
+
+  Widget _panel({required String title, required Widget child}) => Container(
+    margin: const EdgeInsets.all(8),
+    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF37332A))),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(padding: const EdgeInsets.all(14), child: Text(title, style: const TextStyle(color: AppColors.goldBright, fontWeight: FontWeight.bold))),
+      const Divider(height: 1, color: Color(0xFF35312A)),
+      Expanded(child: child),
+    ]),
+  );
+
+  Widget _focusTile({required bool selected, required String title, String? subtitle, required VoidCallback onPressed}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Focus(
+          onFocusChange: (_) => setState(() {}),
+          child: Builder(builder: (context) {
+            final focused = Focus.of(context).hasFocus;
+            return AnimatedScale(
+              scale: focused ? 1.035 : 1,
+              duration: const Duration(milliseconds: 150),
+              child: Material(
+                color: selected || focused ? AppColors.gold.withValues(alpha: .16) : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  autofocus: false,
+                  onTap: onPressed,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: focused || selected ? AppColors.gold : Colors.transparent),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: selected || focused ? AppColors.goldBright : AppColors.text)),
+                      if (subtitle != null) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      );
+
+  Widget _videoSurface(VideoPlayerController controller) {
+    if (!controller.value.isInitialized) {
+      return const ColoredBox(color: Colors.black, child: Center(child: CircularProgressIndicator(color: AppColors.gold)));
+    }
+    return AspectRatio(
+      aspectRatio: controller.value.aspectRatio == 0 ? 16 / 9 : controller.value.aspectRatio,
+      child: VideoPlayer(controller),
+    );
+  }
+}
