@@ -9,7 +9,7 @@ class AddonRepository {
   AddonRepository({http.Client? client}) : _client = client ?? http.Client();
 
   static const defaultCatalogUrl =
-      'https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/builds/plugins.json';
+      'https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/repo.json';
 
   static const _maxDocumentBytes = 2 * 1024 * 1024;
   static const _maxPluginLists = 20;
