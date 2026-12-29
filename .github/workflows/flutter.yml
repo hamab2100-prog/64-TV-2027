@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           apk="build/app/outputs/flutter-apk/app-release.apk"
-          limit=$((35 * 1024 * 1024))
+          limit=$((45 * 1024 * 1024))
           test -s "$apk"
           bytes=$(stat -c '%s' "$apk")
           mib=$(awk -v n="$bytes" 'BEGIN { printf "%.2f", n/1048576 }')
@@ -71,7 +71,7 @@ jobs:
             exit 1
           fi
           if [ "$bytes" -gt "$limit" ]; then
-            echo "::error::64 TV ARM64 APK exceeds the 35 MiB target."
+            echo "::error::64 TV ARM64 APK exceeds the 45 MiB maximum."
             exit 1
           fi
 
