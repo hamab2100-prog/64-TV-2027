@@ -7,9 +7,8 @@ ANDROID_DIR="$ROOT_DIR/android"
 test -f "$ANDROID_DIR/settings.gradle.kts"
 test -f "$ANDROID_DIR/app/build.gradle.kts"
 
-# Flutter's newest template currently selects AGP 9, whose deprecated-DSL checks
-# reject the existing CloudStream Android library DSL. Pin a compatible AGP 8.13
-# toolchain for this host until the runtime module is migrated to AGP 9's new DSL.
+# Flutter 3.50.4 requires Gradle 9.3.1+. Use AGP 9.1.1 and migrate the included
+# CloudStream library to the public AGP DSL and built-in Kotlin below.
 sed -i 's/id("com.android.application") version "[^"]*"/id("com.android.application") version "9.1.1"/' \
   "$ANDROID_DIR/settings.gradle.kts"
 sed -i 's#gradle-[0-9.]*-\(all\|bin\)\.zip#gradle-9.3.1-\1.zip#' \
