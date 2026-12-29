@@ -80,7 +80,7 @@ class _TvHomeShellState extends State<TvHomeShell> {
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final isTv = constraints.maxWidth >= 900;
+              final isTv = constraints.maxWidth >= 1000;
               return Column(
                 children: [
                   _TopBar(onSettings: _openSettings),
@@ -257,7 +257,7 @@ class _HomePage extends StatelessWidget {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
-                  final columns = isTv ? 4 : (box.maxWidth > 560 ? 2 : 1);
+                  final columns = isTv ? (box.maxWidth >= 1200 ? 4 : 2) : (box.maxWidth > 560 ? 2 : 1);
                   return GridView.builder(
                     itemCount: cards.length,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
