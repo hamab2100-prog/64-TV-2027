@@ -886,15 +886,10 @@ class MultiPluginManager(
                     return@forEach
                 }
 
-                val effectiveSections = record?.effectiveSections().orEmpty()
-                val singleTarget = effectiveSections.singleOrNull()
-                // A single-section preset/manual route is an actual remap, not merely a filter.
-                // This matters when a provider's SearchResponse TvType differs from its intended section.
-                val sourceItems = if (singleTarget == section) {
-                    state.sections.values.flatMap { it.items }
-                } else {
-                    state.sections[section]?.items.orEmpty()
-                }
+                // Routing assignments are filters over the provider's declared content types.
+                // Do not flatten every section into a single target: mixed Live/VOD providers
+                // must not leak movies or series into Live (or vice versa).
+                val sourceItems = state.sections[section]?.items.orEmpty()
                 sourceItems.forEach { item ->
                     val routedItem = if (item.section == section) item else item.copy(section = section)
                     val key = canonicalDedupeKey(section, routedItem.itemUrl, routedItem.title, routedItem.categoryName)
