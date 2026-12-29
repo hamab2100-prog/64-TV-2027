@@ -306,6 +306,7 @@ class _MediaCardState extends State<_MediaCard> {
     scale: _focused ? 1.04 : 1,
     duration: const Duration(milliseconds: 160),
     child: Focus(
+      autofocus: widget.autofocus,
       onFocusChange: (value) => setState(() => _focused = value),
       child: InkWell(
         onTap: widget.onTap,
