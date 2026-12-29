@@ -7,6 +7,15 @@ ANDROID_DIR="$ROOT_DIR/android"
 test -f "$ANDROID_DIR/settings.gradle.kts"
 test -f "$ANDROID_DIR/app/build.gradle.kts"
 
+# Flutter's newest template currently selects AGP 9, whose deprecated-DSL checks
+# reject the existing CloudStream Android library DSL. Pin a compatible AGP 8.13
+# toolchain for this host until the runtime module is migrated to AGP 9's new DSL.
+sed -i 's/id("com.android.application") version "[^"]*"/id("com.android.application") version "8.13.2"/' \
+  "$ANDROID_DIR/settings.gradle.kts"
+sed -i 's#gradle-[0-9.]*-\(all\|bin\)\.zip#gradle-8.13-\1.zip#' \
+  "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties"
+sed -i '/^android\.builtInKotlin=/d; /^android\.newDsl=/d' "$ANDROID_DIR/gradle.properties"
+
 # Preserve the legacy Android package identifier so a correctly signed release can
 # upgrade the existing 64 TV installation instead of creating a second app.
 sed -i 's/applicationId = ".*"/applicationId = "com.aistudio.soloiptv.knfby"/' \
@@ -35,7 +44,9 @@ from pathlib import Path
 path = Path(sys.argv[1])
 source = path.read_text()
 block = """tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    kotlinOptions.jvmTarget = "11"
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+    }
 }
 
 """
