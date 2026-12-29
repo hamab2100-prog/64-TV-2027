@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+
+import '../../core/models/quran_models.dart';
+import '../../core/theme/app_colors.dart';
+import '../../data/quran_repository.dart';
+
+class QuranScreen extends StatefulWidget {
+  const QuranScreen({super.key});
+
+  @override
+  State<QuranScreen> createState() => _QuranScreenState();
+}
+
+class _QuranScreenState extends State<QuranScreen> {
+  static const reciters = <QuranReciter>[
+    QuranReciter(name: 'عبد الرحمن السديس', folder: 'sds', server: 11),
+    QuranReciter(name: 'مشاري بن راشد العفاسي', folder: 'afs', server: 8),
+    QuranReciter(name: 'محمود خليل الحصري', folder: 'husr', server: 13),
+    QuranReciter(name: 'محمد صديق المنشاوي', folder: 'minsh', server: 10),
+    QuranReciter(name: 'ماهر المعيقلي', folder: 'maher', server: 12),
+    QuranReciter(name: 'محمود علي البنا', folder: 'bna', server: 8),
+    QuranReciter(name: 'ياسر الدوسري', folder: 'yasser', server: 11),
+    QuranReciter(name: 'عبد الباسط عبد الصمد', folder: 'basit', server: 7),
+    QuranReciter(name: 'سعد الغامدي', folder: 's_gmd', server: 7),
+    QuranReciter(name: 'أحمد بن علي العجمي', folder: 'ajm', server: 10),
+  ];
+
+  final repository = QuranRepository();
+  final audio = AudioPlayer();
+  List<QuranSurah> surahs = const [];
+  List<QuranAyah> ayahs = const [];
+  QuranSurah? selected;
+  QuranReciter reciter = reciters.first;
+  bool loading = true;
+  bool loadingText = false;
+  bool readingMode = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSurahs();
+  }
+
+  Future<void> _loadSurahs() async {
+    try {
+      final result = await repository.fetchSurahs();
+      if (!mounted) return;
+      setState(() {
+        surahs = result;
+        selected = result.isEmpty ? null : result.first;
+        loading = false;
+      });
+      if (selected != null) _loadAyahs(selected!);
+    } catch (e) {
+      if (mounted) setState(() { loading = false; error = e.toString(); });
+    }
+  }
+
+  Future<void> _loadAyahs(QuranSurah surah) async {
+    setState(() { selected = surah; loadingText = true; error = null; });
+    try {
+      final result = await repository.fetchAyahs(surah.number);
+      if (mounted) setState(() { ayahs = result; loadingText = false; });
+    } catch (e) {
+      if (mounted) setState(() { loadingText = false; error = e.toString(); });
+    }
+  }
+
+  Future<void> _play() async {
+    final surah = selected;
+    if (surah == null) return;
+    try {
+      await audio.setUrl(reciter.url(surah.number));
+      await audio.play();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تشغيل التلاوة: $e')));
+    }
+  }
+
+  @override
+  void dispose() {
+    audio.dispose();
+    repository.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Padding(
+      padding: const EdgeInsets.fromLTRB(22, 16, 22, 10),
+      child: Row(children: [
+        const Icon(Icons.menu_book_rounded, color: AppColors.gold, size: 28),
+        const SizedBox(width: 12),
+        const Expanded(child: Text('القرآن الكريم', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
+        IconButton(
+          tooltip: readingMode ? 'عرض فهرس السور' : 'وضع القراءة',
+          onPressed: () => setState(() => readingMode = !readingMode),
+          icon: Icon(readingMode ? Icons.view_sidebar_rounded : Icons.chrome_reader_mode_rounded, color: AppColors.gold),
+        ),
+      ]),
+    ),
+    Expanded(
+      child: loading
+        ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
+        : error != null && surahs.isEmpty
+          ? Center(child: Text(error!, textAlign: TextAlign.center))
+          : LayoutBuilder(builder: (context, constraints) => Row(children: [
+              if (!readingMode)
+                SizedBox(width: constraints.maxWidth > 760 ? 240 : 145, child: _surahList()),
+              Expanded(child: _reader()),
+            ])),
+    ),
+    _playerBar(),
+  ]);
+
+  Widget _surahList() => Container(
+    margin: const EdgeInsets.all(8),
+    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
+    child: ListView.builder(
+      itemCount: surahs.length,
+      itemBuilder: (context, index) {
+        final surah = surahs[index];
+        final active = selected?.number == surah.number;
+        return ListTile(
+          dense: true,
+          selected: active,
+          selectedTileColor: AppColors.gold.withValues(alpha: .14),
+          leading: Text('${surah.number}', style: const TextStyle(color: AppColors.gold)),
+          title: Text(surah.name, style: TextStyle(color: active ? AppColors.goldBright : AppColors.text)),
+          subtitle: Text('${surah.ayahCount} آية', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+          onTap: () => _loadAyahs(surah),
+        );
+      },
+    ),
+  );
+
+  Widget _reader() => Container(
+    margin: const EdgeInsets.all(8),
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF35312A))),
+    child: loadingText
+      ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
+      : selected == null
+        ? const Center(child: Text('اختر سورة'))
+        : Column(children: [
+            Text(selected!.name, style: const TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.bold)),
+            const Divider(height: 28, color: Color(0xFF35312A)),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Text(
+                    ayahs.map((ayah) => '${ayah.text} ۞').join('  '),
+                    textAlign: TextAlign.justify,
+                    style: const TextStyle(fontSize: 23, height: 2, color: AppColors.text, fontFamily: 'serif'),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+  );
+
+  Widget _playerBar() => Container(
+    margin: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(color: AppColors.surfaceRaised, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF51452B))),
+    child: Row(children: [
+      const Icon(Icons.graphic_eq_rounded, color: AppColors.gold),
+      const SizedBox(width: 8),
+      Expanded(
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<QuranReciter>(
+            value: reciter,
+            isExpanded: true,
+            dropdownColor: AppColors.surface,
+            items: reciters.map((item) => DropdownMenuItem(value: item, child: Text(item.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)))).toList(),
+            onChanged: (value) { if (value != null) setState(() => reciter = value); },
+          ),
+        ),
+      ),
+      StreamBuilder<PlayerState>(
+        stream: audio.playerStateStream,
+        builder: (context, snapshot) {
+          final playing = snapshot.data?.playing ?? false;
+          return IconButton.filled(
+            onPressed: () { if (playing) { audio.pause(); } else { _play(); } },
+            style: IconButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
+            icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+          );
+        },
+      ),
+    ]),
+  );
+}
