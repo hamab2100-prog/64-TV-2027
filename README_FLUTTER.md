@@ -29,7 +29,7 @@ This branch is the Flutter/Dart application path. The legacy Android implementat
 
 ## Remaining before release sign-off
 
-- Complete source-level parity inventory for legacy account/subscription, app-integrity, and informational match-prediction features. The legacy subscription implementation contains hard-coded local credentials; those must not be copied into the Flutter app as plaintext authentication.
+- Complete source-level parity inventory for legacy account/subscription, app-integrity, and general football match information and statistics. The legacy subscription implementation contains hard-coded local credentials; those must not be copied into the Flutter app as plaintext authentication.
 - Decide and implement a secure account/authentication backend if account login is still required.
 - Complete an in-app APK download/install flow if desired. Current update flow checks GitHub Releases and opens the APK/release externally; Android verifies package signature during manual installation.
 - Validate actual CS3 packages (including OscarTv and other user-selected packages), provider sync, headers, playback, storage persistence and failure recovery on Android.
