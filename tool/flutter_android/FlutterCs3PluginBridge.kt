@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.FileProvider
 import com.lagradost.cloudstream3.CloudStreamApp
+import com.example.data.SubscriptionManager
 import com.sixtyfourtv.cloudstream.runtime.AndroidCs3ProviderLoader
 import com.sixtyfourtv.cloudstream.runtime.Cs3CompatibilityAnalyzer
 import com.sixtyfourtv.cloudstream.runtime.FilePluginCacheStore
@@ -50,6 +51,7 @@ import java.util.concurrent.TimeUnit
  */
 class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler {
     private val app = context.applicationContext
+    private val subscriptionManager = SubscriptionManager(app)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val pluginDir = File(app.filesDir, "cloudstream_plugins").apply { mkdirs() }
@@ -103,6 +105,16 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         scope.launch {
             try {
                 val value: Any? = when (call.method) {
+                    "getSession" -> withContext(Dispatchers.IO) { sessionSnapshot() }
+                    "login" -> withContext(Dispatchers.IO) {
+                        val username = call.requiredString("username")
+                        val code = call.requiredString("code")
+                        mapOf("success" to subscriptionManager.loginUser(username, code)).plus(sessionSnapshot())
+                    }
+                    "logout" -> withContext(Dispatchers.IO) {
+                        subscriptionManager.logout()
+                        sessionSnapshot()
+                    }
                     "listPlugins" -> withContext(Dispatchers.IO) { listPlugins() }
                     "addUrl" -> withContext(Dispatchers.IO) {
                         val url = call.argument<String>("url") ?: error("رابط الإضافة مطلوب")
@@ -199,6 +211,13 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
 
     private fun MethodCall.requiredString(key: String): String =
         argument<String>(key)?.trim()?.takeIf { it.isNotEmpty() } ?: error("الحقل $key مطلوب")
+
+    private fun sessionSnapshot(): Map<String, Any?> = mapOf(
+        "isLoggedIn" to subscriptionManager.isUserLoggedIn(),
+        "username" to subscriptionManager.getUsername(),
+        "plan" to subscriptionManager.getSubscriptionPlan(),
+        "expirationDate" to subscriptionManager.getExpirationDate()
+    )
 
     private fun listPlugins(): List<Map<String, Any?>> {
         val states = manager.states.value
