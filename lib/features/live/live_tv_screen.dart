@@ -35,6 +35,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   }
 
   Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
     try {
       final localChannels = await _repository.fetchLiveChannels();
       List<PlaylistItem> pluginChannels = const [];
@@ -117,7 +118,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       final controller = VideoPlayerController.networkUrl(Uri.parse(streamUrl), httpHeaders: headers);
       pendingController = controller;
       await controller.initialize();
-      if (!mounted) return;
+      if (!mounted) {
+        await controller.dispose();
+        pendingController = null;
+        return;
+      }
       setState(() => _player = controller);
       await controller.play();
       pendingController = null;
