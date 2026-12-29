@@ -1,5 +1,8 @@
 package com.lagradost.cloudstream3
 
+import com.lagradost.cloudstream3.utils.ExtractorApi
+import com.lagradost.cloudstream3.utils.extractorApis
+
 /**
  * Isolated registry aligned with official CloudStream v4.9.1 `APIHolder`
  * (defined in `library/src/commonMain/kotlin/com/lagradost/cloudstream3/MainAPI.kt`).
@@ -43,6 +46,14 @@ object APIHolder {
     }
 
     @Synchronized
+    fun registerExtractorApi(element: ExtractorApi) {
+        extractorApis.removeAll {
+            it === element || (it.name == element.name && it.sourcePlugin == element.sourcePlugin)
+        }
+        extractorApis.add(element)
+    }
+
+    @Synchronized
     fun addPluginMapping(plugin: MainAPI) {
         apis.removeAll { it === plugin || (it.name == plugin.name && it.sourcePlugin == plugin.sourcePlugin) }
         apis.add(plugin)
@@ -67,6 +78,7 @@ object APIHolder {
         removed.forEach { removePluginMapping(it) }
         allProviders.removeAll { it.sourcePlugin == pluginFilename }
         apis.removeAll { it.sourcePlugin == pluginFilename }
+        extractorApis.removeAll { it.sourcePlugin == pluginFilename }
         initMap(forcedUpdate = true)
     }
 
@@ -84,6 +96,7 @@ object APIHolder {
         allProviders.clear()
         apis.clear()
         pluginMapping.clear()
+        extractorApis.clear()
         apiMap = null
     }
 
