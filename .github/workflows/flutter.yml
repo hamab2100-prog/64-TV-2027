@@ -46,12 +46,27 @@ jobs:
       - name: Run CS3 Android runtime unit tests
         run: cd android && ./gradlew :cloudstream-runtime:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Build Android debug APK
-        run: flutter build apk --debug --no-pub
+      # Release uses AOT compilation (no 72 MB debug kernel blob). Split by ABI
+      # so each device downloads only its own native Flutter/Android libraries.
+      # Keep R8/resource shrinking disabled until dynamic CS3 DEX loading has
+      # dedicated release-mode compatibility tests and explicit keep rules.
+      - name: Build Android release APKs per ABI
+        run: flutter build apk --release --split-per-abi --no-pub
 
-      - name: Upload debug APK
+      - name: Report release APK sizes
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(build/app/outputs/flutter-apk/*-release.apk)
+          test "${#apks[@]}" -gt 0
+          for apk in "${apks[@]}"; do
+            printf '%s  %s bytes  (%.2f MiB)\n' "$(basename "$apk")" "$(stat -c '%s' "$apk")" "$(du -m "$apk" | cut -f1)"
+          done
+
+      - name: Upload release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: 64-tv-flutter-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: 64-tv-flutter-release-apks
+          path: build/app/outputs/flutter-apk/*-release.apk
           if-no-files-found: error
