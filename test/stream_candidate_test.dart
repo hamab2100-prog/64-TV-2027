@@ -52,8 +52,6 @@ void main() {
     expect(candidates.single.url, 'https://valid.example/live.m3u8');
     expect(candidates.single.headers, isEmpty);
   });
-}
-
 
   test('discovers HLS variants, resolves relative URLs and sorts highest first', () {
     final options = StreamQualityDiscovery.parseMasterPlaylist(
@@ -77,3 +75,4 @@ void main() {
     expect(options, hasLength(1));
     expect(options.single.isAuto, isTrue);
   });
+}
