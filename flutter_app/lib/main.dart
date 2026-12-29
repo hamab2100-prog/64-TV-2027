@@ -280,26 +280,3 @@ class _BottomNavigation extends StatelessWidget {
 void _showNotice(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$message - قيد النقل')));
 }
-
-/// Versioned Dart client. The Kotlin host must expose this contract before use.
-class Cs3Bridge {
-  static const channel = MethodChannel('com.sixtyfourtv/64tv_cs3');
-  static const contractVersion = 1;
-
-  static Future<Map<String, dynamic>> runtimeStatus() async {
-    final response = await channel.invokeMapMethod<String, dynamic>(
-      'getRuntimeStatus',
-      {'version': contractVersion, 'requestId': DateTime.now().microsecondsSinceEpoch.toString()},
-    );
-    if (response == null || response['version'] != contractVersion) {
-      throw PlatformException(code: 'INVALID_BRIDGE_RESPONSE', message: 'Unsupported CS3 bridge response');
-    }
-    if (response['ok'] != true) {
-      throw PlatformException(
-        code: (response['errorCode'] ?? 'CS3_ERROR').toString(),
-        message: (response['message'] ?? 'CS3 request failed').toString(),
-      );
-    }
-    return Map<String, dynamic>.from(response['data'] as Map? ?? const {});
-  }
-}
