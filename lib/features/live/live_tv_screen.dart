@@ -148,7 +148,9 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         fallbackUrl: primaryUrl,
         fallbackHeaders: headers,
       );
-      final activeController = await StreamCandidate.initializeFirstPlayable(candidates);
+      final initialized = await StreamCandidate.initializeFirstPlayableResult(candidates);
+      final activeController = initialized.controller;
+      final activeCandidates = [initialized.candidate, ...candidates.where((item) => !identical(item, initialized.candidate))];
       controller = activeController;
       if (!mounted || requestId != _playRequestId) {
         await activeController.dispose();
@@ -156,7 +158,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       }
       setState(() {
         _player = activeController;
-        _activeCandidates = candidates;
+        _activeCandidates = activeCandidates;
       });
       published = true;
       await activeController.play();
