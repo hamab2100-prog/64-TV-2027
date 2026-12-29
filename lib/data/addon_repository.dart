@@ -69,7 +69,7 @@ class AddonRepository {
       final json = Map<String, dynamic>.from(value);
       final statusValue = json['status'] ?? json['enabled'];
       final status = statusValue is num ? statusValue.toInt() : int.tryParse('$statusValue');
-      if (status != null && status <= 0) continue;
+      if (statusValue == false || status != null && status <= 0) continue;
 
       final item = AddonItem.fromJson(json);
       if (item.name.isEmpty || item.url.isEmpty) continue;
@@ -132,10 +132,10 @@ class AddonRepository {
   Uri _normalizeUri(String raw) {
     final parsed = Uri.tryParse(raw.trim());
     if (parsed == null ||
-        (parsed.scheme != 'https' && parsed.scheme != 'http') ||
+        (parsed.scheme != 'https') ||
         parsed.host.isEmpty ||
         parsed.userInfo.isNotEmpty) {
-      throw const FormatException('رابط قائمة الإضافات غير صالح.');
+      throw const FormatException('رابط قائمة الإضافات يجب أن يستخدم HTTPS صالحاً.');
     }
 
     final segments = parsed.pathSegments;
@@ -161,10 +161,10 @@ class AddonRepository {
     final parsed = Uri.tryParse(value);
     if (parsed == null) throw const FormatException('رابط إحدى الإضافات غير صالح.');
     final resolved = parsed.hasScheme ? parsed : base.resolveUri(parsed);
-    if ((resolved.scheme != 'https' && resolved.scheme != 'http') ||
+    if ((resolved.scheme != 'https') ||
         resolved.host.isEmpty ||
         resolved.userInfo.isNotEmpty) {
-      throw const FormatException('رابط إحدى الإضافات يجب أن يستخدم HTTP أو HTTPS صالحاً.');
+      throw const FormatException('رابط إحدى الإضافات يجب أن يستخدم HTTPS صالحاً.');
     }
     return _normalizeUri(resolved.toString()).toString();
   }
