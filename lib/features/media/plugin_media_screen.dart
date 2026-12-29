@@ -314,7 +314,8 @@ class _MediaCardState extends State<_MediaCard> {
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _focused ? AppColors.gold : const Color(0xFF35312A), width: _focused ? 2 : 1),
+            border: Border.all(color: const Color(0xFF35312A), width: 1),
+             boxShadow: _focused ? [BoxShadow(color: AppColors.gold.withValues(alpha: .24), blurRadius: 20, offset: const Offset(0, 7))] : const [],
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
