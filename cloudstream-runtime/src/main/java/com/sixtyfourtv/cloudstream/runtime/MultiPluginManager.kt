@@ -886,10 +886,17 @@ class MultiPluginManager(
                     return@forEach
                 }
 
-                // Routing assignments are filters over the provider's declared content types.
-                // Do not flatten every section into a single target: mixed Live/VOD providers
-                // must not leak movies or series into Live (or vice versa).
-                val sourceItems = state.sections[section]?.items.orEmpty()
+                // An explicit single-section assignment is a deliberate remap preset:
+                // collect this plugin's catalog and route it into that one target section.
+                // With no single target assignment, preserve each item's detected section so
+                // mixed Live/VOD providers never leak content across the app's sections.
+                val sourceItems = if (record?.assignedSections?.size == 1 &&
+                    record.assignedSections.contains(section)
+                ) {
+                    state.sections.values.flatMap { it.items }
+                } else {
+                    state.sections[section]?.items.orEmpty()
+                }
                 sourceItems.forEach { item ->
                     val routedItem = if (item.section == section) item else item.copy(section = section)
                     val key = canonicalDedupeKey(section, routedItem.itemUrl, routedItem.title, routedItem.categoryName)
