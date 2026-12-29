@@ -56,7 +56,12 @@ class StreamCandidate {
 
     final unique = <String, StreamCandidate>{};
     for (final candidate in candidates) {
-      unique.putIfAbsent(candidate.url, () => candidate);
+      final headerKey = candidate.headers.entries
+          .map((entry) => '${entry.key.toLowerCase()}=${entry.value}')
+          .toList()
+        ..sort();
+      final key = '${candidate.url}|${headerKey.join('&')}';
+      unique.putIfAbsent(key, () => candidate);
     }
     return unique.values.toList(growable: false);
   }
@@ -91,7 +96,11 @@ class StreamCandidate {
       } catch (error) {
         lastError = error;
       }
-      await controller.dispose();
+      try {
+        await controller.dispose();
+      } catch (_) {
+        // A timed-out platform initialization can already have released its texture.
+      }
     }
     throw Exception('تعذر تشغيل جميع المصادر المتاحة (${candidates.length}). $lastError');
   }
