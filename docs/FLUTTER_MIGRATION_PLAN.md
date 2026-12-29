@@ -78,3 +78,5 @@ Still required before migration completion:
 
 
 - Initial Quran screen now fetches the surah index and Arabic ayah text, and provides audio playback/reciter selection for 10 reciters. This is not full Quran parity: the original full reciter catalog, page mode and timed verse synchronization are still outstanding.
+
+- Live TV navigation now requests focus on the first channel after category selection, keeps arrow/focus movement separate from playback, and opens the selected stream on a dedicated fullscreen route.
