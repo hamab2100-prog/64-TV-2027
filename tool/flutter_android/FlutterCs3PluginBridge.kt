@@ -52,6 +52,7 @@ import java.util.concurrent.TimeUnit
 class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler {
     private val app = context.applicationContext
     private val subscriptionManager = SubscriptionManager(app)
+    @Volatile private var runtimeInitialized = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val pluginDir = File(app.filesDir, "cloudstream_plugins").apply { mkdirs() }
@@ -78,40 +79,67 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         .build()
 
     init {
+        // Defer executable CS3 loading until a valid subscription session exists.
         CloudStreamApp.context = app
-        registry.load().plugins.filter { it.enabled }.forEach { record ->
-            val actualSha = runCatching {
-                val file = File(record.localFilePath)
-                require(file.isFile) { "CS3 file is missing" }
-                Cs3CompatibilityAnalyzer.analyzeBytes(file.readBytes(), app.classLoader).inspection.sha256
-            }.getOrNull()
-            val digestMatches = actualSha != null && actualSha.equals(record.sha256, true)
-            val unsignedApprovalMatches = record.hasSignature ||
-                (record.userApprovedUnsigned && record.approvedSha256.equals(actualSha, true))
-            if (digestMatches && unsignedApprovalMatches) {
-                manager.launchSyncPlugin(record)
-            } else {
-                registry.upsertPlugin(record.copy(
-                    enabled = false,
-                    userApprovedUnsigned = false,
-                    approvedSha256 = "",
-                    lastError = "تم إيقاف الإضافة تلقائياً لأن ملفها أو بصمة الموافقة لم تعد مطابقة. أعد استيراد الملف وراجعه قبل الموافقة مجدداً."
-                ))
+    }
+
+    private fun ensureRuntimeInitialized() {
+        if (runtimeInitialized || !subscriptionManager.isUserLoggedIn()) return
+        synchronized(this) {
+            if (runtimeInitialized || !subscriptionManager.isUserLoggedIn()) return
+            registry.load().plugins.filter { it.enabled }.forEach { record ->
+                val actualSha = runCatching {
+                    val file = File(record.localFilePath)
+                    require(file.isFile) { "CS3 file is missing" }
+                    Cs3CompatibilityAnalyzer.analyzeBytes(file.readBytes(), app.classLoader).inspection.sha256
+                }.getOrNull()
+                val digestMatches = actualSha != null && actualSha.equals(record.sha256, true)
+                val unsignedApprovalMatches = record.hasSignature ||
+                    (record.userApprovedUnsigned && record.approvedSha256.equals(actualSha, true))
+                if (digestMatches && unsignedApprovalMatches) {
+                    manager.launchSyncPlugin(record)
+                } else {
+                    registry.upsertPlugin(record.copy(
+                        enabled = false,
+                        userApprovedUnsigned = false,
+                        approvedSha256 = "",
+                        lastError = "تم إيقاف الإضافة تلقائياً لأن ملفها أو بصمة الموافقة لم تعد مطابقة. أعد استيراد الملف وراجعه قبل الموافقة مجدداً."
+                    ))
+                }
             }
+            runtimeInitialized = true
         }
+    }
+
+    private suspend fun deactivateRuntime() {
+        if (!runtimeInitialized) return
+        registry.load().plugins.filter { it.enabled }.forEach { record ->
+            manager.removePlugin(record.pluginId, clearCache = false)
+        }
+        runtimeInitialized = false
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         scope.launch {
             try {
+                if (call.method !in setOf("getSession", "login", "logout")) {
+                    require(subscriptionManager.isUserLoggedIn()) { "سجّل الدخول بحساب اشتراك صالح قبل استخدام هذه الوظيفة." }
+                    ensureRuntimeInitialized()
+                }
                 val value: Any? = when (call.method) {
-                    "getSession" -> withContext(Dispatchers.IO) { sessionSnapshot() }
+                    "getSession" -> withContext(Dispatchers.IO) {
+                        ensureRuntimeInitialized()
+                        sessionSnapshot()
+                    }
                     "login" -> withContext(Dispatchers.IO) {
                         val username = call.requiredString("username")
                         val code = call.requiredString("code")
-                        mapOf("success" to subscriptionManager.loginUser(username, code)).plus(sessionSnapshot())
+                        val success = subscriptionManager.loginUser(username, code)
+                        if (success) ensureRuntimeInitialized()
+                        mapOf("success" to success).plus(sessionSnapshot())
                     }
                     "logout" -> withContext(Dispatchers.IO) {
+                        deactivateRuntime()
                         subscriptionManager.logout()
                         sessionSnapshot()
                     }
