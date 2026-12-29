@@ -99,14 +99,14 @@ class _TvHomeShellState extends State<TvHomeShell> {
                                     : selected == TvSection.quran
                                         ? const QuranScreen(key: ValueKey('quran'))
                                         : selected == TvSection.movies
-                                            ? const PluginMediaScreen(
-                                                key: ValueKey('movies'),
+                                            ? PluginMediaScreen(
+                                                key: ValueKey('movies-$_mediaRevision'),
                                                 section: 'MOVIE',
                                                 title: 'الأفلام',
                                               )
                                             : selected == TvSection.series
-                                                ? const PluginMediaScreen(
-                                                    key: ValueKey('series'),
+                                                ? PluginMediaScreen(
+                                                    key: ValueKey('series-$_mediaRevision'),
                                                     section: 'SERIES',
                                                     title: 'المسلسلات',
                                                   )
