@@ -670,6 +670,28 @@ class MultiPluginManagerTest {
     }
 
     @Test
+    fun failedProviderLoadUnregistersPartialProviderRegistrations() = runBlocking {
+        APIHolder.clearAllForTest()
+        val manager = MultiPluginManager(
+            providerLoader = {
+                val partial = FakeProvider(
+                    name = "PartialProvider",
+                    pageHandler = { _, _ -> null }
+                ).apply { sourcePlugin = "p_partial" }
+                APIHolder.registerProvider(partial)
+                error("simulated provider load failure")
+            },
+            cacheStore = InMemoryPluginCacheStore()
+        )
+
+        manager.syncPlugin(record("p_partial", "Partial"))
+
+        assertTrue(APIHolder.allProviders.none { it.sourcePlugin == "p_partial" })
+        manager.shutdown()
+        APIHolder.clearAllForTest()
+    }
+
+    @Test
     fun singleSectionRoutingPresetRemapsItemsIntoItsTargetSection() = runBlocking {
         val manager = MultiPluginManager(
             providerLoader = {
