@@ -117,7 +117,7 @@ The automated workflow was temporarily changed to manual dispatch during this im
 
 - Complete secure account/subscription behavior. The old Android app stores account codes directly in the APK, so those credentials must not be copied into the new client. A secure backend is needed before restoring login.
 - Finish app integrity verification and any remaining account settings.
-- Decide whether informational football predictions remain part of the requested product scope; if added, they must remain informational and contain no betting/wagering flows.
+- Any future football area must remain limited to general match information and statistics; no betting, wagering or prediction-market functionality will be included.
 - Device-level validation of CS3 DEX loading, real plugins, player headers/streams, Quran audio, TV remote focus and orientation.
 - Consolidated final tests, APK artifact, release signature verification and owner-approved cutover.
 
