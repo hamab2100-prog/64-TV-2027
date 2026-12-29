@@ -76,3 +76,5 @@ Still required before migration completion:
 - Commit a reproducible Flutter Android host and test real APK installation, playback, remote controls, orientation and TV Box behavior.
 - Obtain successful CI evidence and device validation; do not infer success from a queued or running workflow.
 
+
+- Initial Quran screen now fetches the surah index and Arabic ayah text, and provides audio playback/reciter selection for 10 reciters. This is not full Quran parity: the original full reciter catalog, page mode and timed verse synchronization are still outstanding.
