@@ -14,6 +14,7 @@ This branch is the Flutter/Dart application path. The legacy Android implementat
 - Media playback has play/pause, seek slider and bounded 10-second skip controls, with controller cleanup on route exit and failure.
 - Quran loads the 114-surah index and Arabic ayah text from AlQuran Cloud, includes the 24-entry legacy reciter list, surah search, actual Mushaf page grouping/navigation, previous/next surah controls, audio progress/seek controls and progress-based current-ayah emphasis.
 - Admin Room supports local `.cs3` import, remote catalog/repository URLs, persistent custom repository URL, static compatibility report, SHA-256 approval for unsigned packages, explicit plugin activation/deactivation, removal and runtime diagnostics.
+- Settings includes app identity and signing-certificate SHA-256 diagnostics; these are informational checks, not a claim that a device or app is tamper-proof.
 - Admin Room accepts direct remote `.cs3` URLs as well as repository/catalog URLs, and checks GitHub Releases, downloads APK assets in-app, verifies the optional SHA-256 digest, package identifier and signing certificate against the installed app, then opens Android's user-approved installer. It requests the unknown-app install permission only when Android requires it.
 - Android MethodChannel bridge reuses `cloudstream-runtime` for CS3 registration, DEX loading, content routing, series details and playback-link extraction.
 - CS3 module includes common AndroidX preference, fragment, appcompat, Material and lifecycle dependencies used by real provider plugins.
@@ -29,11 +30,11 @@ This branch is the Flutter/Dart application path. The legacy Android implementat
 
 ## Remaining before release sign-off
 
-- Complete source-level parity inventory for legacy account/subscription, app-integrity, and general football match information and statistics. The legacy subscription implementation contains hard-coded local credentials; those must not be copied into the Flutter app as plaintext authentication.
+- Complete source-level parity inventory for legacy account/subscription and decide whether to add a general football match-information area. The previous local subscription list contains embedded credentials and must not be copied into the Flutter app as plaintext authentication. The legacy subscription implementation contains hard-coded local credentials; those must not be copied into the Flutter app as plaintext authentication.
 - Decide and implement a secure account/authentication backend if account login is still required.
 - Complete an in-app APK download/install flow if desired. Current update flow checks GitHub Releases and opens the APK/release externally; Android verifies package signature during manual installation.
 - Validate actual CS3 packages (including OscarTv and other user-selected packages), provider sync, headers, playback, storage persistence and failure recovery on Android.
-- Verify Quran audio URLs, reader behavior, page navigation and approximate progress-based ayah emphasis on device.
+- Verify Quran audio URLs, reader behavior, page navigation and approximate progress-based ayah emphasis on device. Any future football estimates must remain informational only, must not include betting/wagering flows, and must not present fabricated probabilities as verified analysis.
 - Restore automatic CI triggers and run one consolidated final pass: Dart format/analyze/tests, Kotlin/native tests, generated Android host build, APK artifact and repository diff review.
 - Install and test on a phone and Android TV/TV Box with D-pad/remote. No real-device validation is claimed until performed.
 
