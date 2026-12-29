@@ -78,6 +78,7 @@ class MainActivity : FlutterActivity() {
 KOTLIN
 
 MANIFEST="$ANDROID_DIR/app/src/main/AndroidManifest.xml"
+sed -i 's/android:label="[^"]*"/android:label="64 TV"/' "$MANIFEST"
 if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
   sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
 fi
