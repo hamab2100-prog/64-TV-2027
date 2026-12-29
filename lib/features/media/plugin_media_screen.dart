@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/models/stream_candidate.dart';
+import '../player/stream_player_screen.dart';
 
 class PluginMediaScreen extends StatefulWidget {
   const PluginMediaScreen({super.key, required this.section, required this.title});
@@ -187,8 +188,14 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
       if (!mounted || requestId != _playRequestId) return;
       await activeController.play();
       if (!mounted) return;
+      // Ownership transfers to the player route, which disposes the active controller.
+      controller = null;
       await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => _PluginVideoPlayer(controller: activeController, title: title),
+        builder: (_) => StreamPlayerScreen(
+          controller: activeController,
+          title: title,
+          candidates: candidates,
+        ),
       ));
     } on PlatformException catch (error) {
       if (mounted && requestId == _playRequestId) _message(error.message ?? 'تعذر استخراج رابط التشغيل.');
