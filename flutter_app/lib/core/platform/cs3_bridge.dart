@@ -79,6 +79,15 @@ class Cs3Bridge {
   Future<Map<String, dynamic>> removePlugin(String pluginId) =>
       _invoke('removePlugin', <String, Object?>{'pluginId': pluginId});
 
+  Future<Map<String, dynamic>> setPluginEnabled(
+    String pluginId, {
+    required bool enabled,
+  }) =>
+      _invoke('setPluginEnabled', <String, Object?>{
+        'pluginId': pluginId,
+        'enabled': enabled,
+      });
+
   Future<Map<String, dynamic>> refreshPlugin(String pluginId) =>
       _invoke('refreshPlugin', <String, Object?>{'pluginId': pluginId});
 
