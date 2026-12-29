@@ -8,7 +8,10 @@ This branch is the new Flutter/Dart application path. The legacy Android applica
 - Live TV playlist fetch from the existing public Supabase Storage text file.
 - M3U and simple text playlist parsing, including group names, logos, URL extraction and basic LIVE/MOVIE/SERIES classification.
 - Live TV category/channel layout and network video player with a mini-player and expand control.
-- Admin Room entry with remote plugin catalog loading, section filtering, metadata inspection and a custom catalog URL field.
+- Admin Room with remote catalog loading, custom repositories, local `.cs3` file import, static compatibility inspection, SHA-256 approval for unsigned files, explicit enable/disable and removal.
+- Android MethodChannel bridge to the repository's existing `cloudstream-runtime` module; Flutter CI generates the Android host, includes that module and compiles the bridge.
+- Movies and Series screens now consume the CS3 runtime catalog, load series seasons/episodes and resolve playback links through the existing plugin manager.
+- Live TV merges the Supabase playlist with enabled CS3 Live providers and resolves plugin playback through the same runtime.
 - Initial Quran screen with remote surah/ayah text loading, reciter selection and audio playback for 10 reciters.
 - Flutter tests for playlist parsing and the four primary home destinations.
 - GitHub Actions workflow for Dart analysis, Flutter tests and a generated Android debug APK build.
@@ -17,7 +20,7 @@ This branch is the new Flutter/Dart application path. The legacy Android applica
 
 This is still a partial migration, not feature parity and not ready to replace the existing Android app.
 
-The Admin Room currently reads plugin catalog metadata only. CS3 file import, integrity/approval checks, DEX execution, plugin lifecycle, routing plugin content into Movies/Series/Live, and the native player bridge are **not yet connected**. The Admin screen labels those actions as pending rather than pretending that a catalog entry is an installed plugin.
+The Flutter Admin Room now calls the existing Android CS3 runtime for import, static checks, SHA-256 approval and explicit plugin enable/disable. The Android bridge is configured by CI and still needs a successful compile plus device-level verification. CS3 code executes in the host app process and is not sandboxed; users must only enable plugins from sources they trust. The Admin screen labels those actions as pending rather than pretending that a catalog entry is an installed plugin.
 
 Movies and Series browsing/details, full Quran parity (including the complete original reciter list, page-based reading, timed verse highlighting and original player behavior), accounts/settings, app update/integrity services, informational match predictions, persistence, and end-to-end TV remote/device validation remain to be migrated.
 
