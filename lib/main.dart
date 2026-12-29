@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -167,48 +169,66 @@ class _TvHomeShellState extends State<TvHomeShell> {
 
 }
 
-class _TopBar extends StatelessWidget {
+class _TopBar extends StatefulWidget {
   const _TopBar({required this.onSettings});
   final VoidCallback onSettings;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.gold, width: 1.6),
-                gradient: const LinearGradient(
-                  colors: [AppColors.surfaceRaised, AppColors.background],
-                ),
-              ),
-              child: const Icon(Icons.live_tv_rounded, color: AppColors.gold),
-            ),
-            const SizedBox(width: 14),
-            const Text(
-              '64 TV',
-              style: TextStyle(
-                color: AppColors.goldBright,
-                fontSize: 25,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.4,
-              ),
-            ),
-            const Spacer(),
-            IconButton(
-              tooltip: 'الإعدادات',
-              onPressed: onSettings,
-              icon: const Icon(Icons.settings_outlined, color: AppColors.gold),
-            ),
-          ],
-        ),
-      );
+  State<_TopBar> createState() => _TopBarState();
 }
 
+class _TopBarState extends State<_TopBar> {
+  DateTime _now = DateTime.now();
+  Timer? _clockTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final time = '${_now.hour.toString().padLeft(2, '0')}:${_now.minute.toString().padLeft(2, '0')}';
+    final date = '${_now.day.toString().padLeft(2, '0')}/${_now.month.toString().padLeft(2, '0')}/${_now.year}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      child: Row(children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.gold, width: 1.6),
+            gradient: const LinearGradient(colors: [AppColors.surfaceRaised, AppColors.background]),
+          ),
+          child: const Icon(Icons.live_tv_rounded, color: AppColors.gold),
+        ),
+        const SizedBox(width: 14),
+        const Text('64 TV', style: TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+        const Spacer(),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(time, style: const TextStyle(color: AppColors.goldBright, fontSize: 17, fontWeight: FontWeight.bold)),
+          Text(date, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+        ]),
+        const SizedBox(width: 12),
+        IconButton(
+          tooltip: 'الإعدادات',
+          onPressed: widget.onSettings,
+          icon: const Icon(Icons.settings_outlined, color: AppColors.gold),
+        ),
+      ]),
+    );
+  }
+}
 class _HomePage extends StatelessWidget {
   const _HomePage({super.key, required this.isTv, required this.onOpen});
   final bool isTv;
