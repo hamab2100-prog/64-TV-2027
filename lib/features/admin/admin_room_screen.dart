@@ -150,6 +150,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
     );
     if (approved == true) {
       await _cs3.invokeMethod('approveUnsigned', {'pluginId': pluginId, 'sha256': sha});
+      await _loadInstalledPlugins();
     }
   }
 
@@ -296,7 +297,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
               ..._installedPlugins.map(_installedPluginTile),
               const SizedBox(height: 14),
               const Text(
-                'تنبيه: ظهور الإضافة في الكتالوج لا يعني تثبيتها أو تشغيلها. تحميل ملفات CS3 وفحصها وتشغيلها وتوجيه محتواها يتطلب إكمال جسر محرك CloudStream الأصلي.',
+                'تنبيه أمني: تنزيل الإضافة لا يشغّلها تلقائياً. افحص تقرير التوافق، وراجع مصدر الملف وبصمته، ثم فعّلها يدوياً. كود CS3 يعمل داخل عملية التطبيق وليس في صندوق حماية معزول.',
                 style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5),
               ),
             ],
