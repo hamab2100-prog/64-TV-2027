@@ -1,0 +1,394 @@
+import 'package:flutter/material.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const SixtyFourTvApp());
+}
+
+abstract final class AppColors {
+  static const background = Color(0xFF08090D);
+  static const surface = Color(0xFF17191F);
+  static const surfaceRaised = Color(0xFF22252D);
+  static const gold = Color(0xFFD8B45A);
+  static const goldBright = Color(0xFFF2D27A);
+  static const text = Color(0xFFF7F4EC);
+  static const muted = Color(0xFFA6A19A);
+}
+
+enum TvSection { home, live, movies, series, quran }
+
+class SixtyFourTvApp extends StatelessWidget {
+  const SixtyFourTvApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: '64 TV',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: AppColors.background,
+          colorScheme: const ColorScheme.dark(
+            primary: AppColors.gold,
+            secondary: AppColors.goldBright,
+            surface: AppColors.surface,
+          ),
+          fontFamily: 'Roboto',
+          useMaterial3: true,
+        ),
+        home: const Directionality(
+          textDirection: TextDirection.rtl,
+          child: TvHomeShell(),
+        ),
+      );
+}
+
+class TvHomeShell extends StatefulWidget {
+  const TvHomeShell({super.key});
+
+  @override
+  State<TvHomeShell> createState() => _TvHomeShellState();
+}
+
+class _TvHomeShellState extends State<TvHomeShell> {
+  TvSection selected = TvSection.home;
+
+  static const sections = <TvSection, ({String title, IconData icon})>{
+    TvSection.home: (title: 'الرئيسية', icon: Icons.home_rounded),
+    TvSection.live: (title: 'البث المباشر', icon: Icons.live_tv_rounded),
+    TvSection.movies: (title: 'الأفلام', icon: Icons.movie_rounded),
+    TvSection.series: (title: 'المسلسلات', icon: Icons.video_library_rounded),
+    TvSection.quran: (title: 'القرآن الكريم', icon: Icons.menu_book_rounded),
+  };
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isTv = constraints.maxWidth >= 900;
+              return Column(
+                children: [
+                  _TopBar(onSettings: () => _showMessage('الإعدادات')),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (isTv)
+                          _TvNavigation(
+                            selected: selected,
+                            onSelected: (value) => setState(() => selected = value),
+                          ),
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            child: selected == TvSection.home
+                                ? _HomePage(
+                                    key: const ValueKey('home'),
+                                    isTv: isTv,
+                                    onOpen: (value) => setState(() => selected = value),
+                                  )
+                                : _PlaceholderSection(
+                                    key: ValueKey(selected),
+                                    title: sections[selected]!.title,
+                                    description: _description(selected),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!isTv)
+                    _BottomNavigation(
+                      selected: selected,
+                      onSelected: (value) => setState(() => selected = value),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+
+  String _description(TvSection section) => switch (section) {
+        TvSection.live => 'سيتم ربط القنوات والتصنيفات ومشغل البث في مرحلة نقل محرك Live TV.',
+        TvSection.movies => 'سيتم ربط مكتبة الأفلام ومصادر إضافات CS3.',
+        TvSection.series => 'سيتم ربط المسلسلات والمواسم والحلقات ومصادر CS3.',
+        TvSection.quran => 'سيتم نقل تجربة القرآن والتلاوات والقرّاء مع الحفاظ على وظائفها.',
+        TvSection.home => '',
+      };
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$message — قيد النقل إلى Flutter')),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.onSettings});
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.gold, width: 1.6),
+                gradient: const LinearGradient(
+                  colors: [AppColors.surfaceRaised, AppColors.background],
+                ),
+              ),
+              child: const Icon(Icons.live_tv_rounded, color: AppColors.gold),
+            ),
+            const SizedBox(width: 14),
+            const Text(
+              '64 TV',
+              style: TextStyle(
+                color: AppColors.goldBright,
+                fontSize: 25,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.4,
+              ),
+            ),
+            const Spacer(),
+            IconButton(
+              autofocus: true,
+              tooltip: 'الإعدادات',
+              onPressed: onSettings,
+              icon: const Icon(Icons.settings_outlined, color: AppColors.gold),
+            ),
+          ],
+        ),
+      );
+}
+
+class _HomePage extends StatelessWidget {
+  const _HomePage({super.key, required this.isTv, required this.onOpen});
+  final bool isTv;
+  final ValueChanged<TvSection> onOpen;
+
+  static const cards = <({TvSection section, String title, String subtitle, IconData icon})>[
+    (section: TvSection.live, title: 'البث المباشر', subtitle: 'قنواتك المفضلة في مكان واحد', icon: Icons.live_tv_rounded),
+    (section: TvSection.movies, title: 'الأفلام', subtitle: 'اكتشف مكتبة الأفلام', icon: Icons.movie_rounded),
+    (section: TvSection.series, title: 'المسلسلات', subtitle: 'تابع المواسم والحلقات', icon: Icons.video_library_rounded),
+    (section: TvSection.quran, title: 'القرآن الكريم', subtitle: 'القراءة والاستماع والتلاوات', icon: Icons.menu_book_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'مرحباً بك في 64 TV',
+              style: TextStyle(color: AppColors.text, fontSize: 27, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            const Text('ترفيه ومحتوى في تجربة واحدة', style: TextStyle(color: AppColors.muted, fontSize: 15)),
+            const SizedBox(height: 24),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final columns = isTv ? 4 : (box.maxWidth > 560 ? 2 : 1);
+                  return GridView.builder(
+                    itemCount: cards.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
+                      childAspectRatio: columns == 1 ? 2.8 : 1.35,
+                    ),
+                    itemBuilder: (context, index) {
+                      final card = cards[index];
+                      return _SectionCard(
+                        title: card.title,
+                        subtitle: card.subtitle,
+                        icon: card.icon,
+                        onPressed: () => onOpen(card.section),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _SectionCard extends StatefulWidget {
+  const _SectionCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onPressed,
+  });
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  State<_SectionCard> createState() => _SectionCardState();
+}
+
+class _SectionCardState extends State<_SectionCard> {
+  bool focused = false;
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+        scale: focused ? 1.045 : 1,
+        duration: const Duration(milliseconds: 170),
+        curve: Curves.easeOutCubic,
+        child: Focus(
+          onFocusChange: (value) => setState(() => focused = value),
+          child: InkWell(
+            onTap: widget.onPressed,
+            borderRadius: BorderRadius.circular(22),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 170),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: const LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [AppColors.surfaceRaised, AppColors.surface, AppColors.background],
+                ),
+                border: Border.all(
+                  color: focused ? AppColors.goldBright : const Color(0xFF35312A),
+                  width: focused ? 2.2 : 1,
+                ),
+                boxShadow: focused
+                    ? [BoxShadow(color: AppColors.gold.withValues(alpha: .22), blurRadius: 24)]
+                    : const [],
+              ),
+              child: Row(
+                children: [
+                  Icon(widget.icon, color: AppColors.gold, size: 42),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.title, style: const TextStyle(color: AppColors.text, fontSize: 20, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 7),
+                        Text(widget.subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.gold, size: 16),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _TvNavigation extends StatelessWidget {
+  const _TvNavigation({required this.selected, required this.onSelected});
+  final TvSection selected;
+  final ValueChanged<TvSection> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 220,
+        margin: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFF35312A)),
+        ),
+        child: Column(
+          children: _TvHomeShellStateSections.values.map((entry) {
+            final active = entry.$1 == selected;
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: ListTile(
+                autofocus: active,
+                selected: active,
+                selectedTileColor: AppColors.gold.withValues(alpha: .13),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                leading: Icon(entry.$3, color: active ? AppColors.goldBright : AppColors.muted),
+                title: Text(entry.$2, style: TextStyle(color: active ? AppColors.goldBright : AppColors.text, fontWeight: active ? FontWeight.bold : FontWeight.normal)),
+                onTap: () => onSelected(entry.$1),
+              ),
+            );
+          }).toList(),
+        ),
+      );
+}
+
+abstract final class _TvHomeShellSections {
+  static const values = <(TvSection, String, IconData)>[
+    (TvSection.home, 'الرئيسية', Icons.home_rounded),
+    (TvSection.live, 'البث المباشر', Icons.live_tv_rounded),
+    (TvSection.movies, 'الأفلام', Icons.movie_rounded),
+    (TvSection.series, 'المسلسلات', Icons.video_library_rounded),
+    (TvSection.quran, 'القرآن الكريم', Icons.menu_book_rounded),
+  ];
+}
+
+class _TvHomeShellSectionsValues {
+  static const values = _TvHomeShellSections.values;
+}
+
+class _PlaceholderSection extends StatelessWidget {
+  const _PlaceholderSection({super.key, required this.title, required this.description});
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 700),
+          margin: const EdgeInsets.all(28),
+          padding: const EdgeInsets.all(36),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFF35312A)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.construction_rounded, color: AppColors.gold, size: 46),
+              const SizedBox(height: 18),
+              Text(title, style: const TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Text(description, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 16, height: 1.7)),
+              const SizedBox(height: 12),
+              const Text('هذه شاشة تأسيسية؛ لم يتم نقل الوظائف القديمة إليها بعد.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.text, fontSize: 13)),
+            ],
+          ),
+        ),
+      );
+}
+
+class _BottomNavigation extends StatelessWidget {
+  const _BottomNavigation({required this.selected, required this.onSelected});
+  final TvSection selected;
+  final ValueChanged<TvSection> onSelected;
+
+  @override
+  Widget build(BuildContext context) => NavigationBar(
+        backgroundColor: AppColors.surface,
+        indicatorColor: AppColors.gold.withValues(alpha: .18),
+        selectedIndex: TvSection.values.indexOf(selected),
+        onDestinationSelected: (index) => onSelected(TvSection.values[index]),
+        destinations: _TvHomeShellSections.values.map((entry) => NavigationDestination(
+          icon: Icon(entry.$3),
+          selectedIcon: Icon(entry.$3, color: AppColors.goldBright),
+          label: entry.$2,
+        )).toList(),
+      );
+}
+
