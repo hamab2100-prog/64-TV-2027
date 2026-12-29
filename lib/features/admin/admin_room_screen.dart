@@ -30,6 +30,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
   String _section = 'all';
   bool _loading = false;
   bool _checkingUpdate = false;
+  bool _installingUpdate = false;
   String? _error;
   String _activeUrl = AddonRepository.defaultCatalogUrl;
 
@@ -84,7 +85,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
                 ],
                 const SizedBox(height: 10),
                 const Text(
-                  'سيتم فتح رابط GitHub لتنزيل APK. التثبيت يتم بموافقتك عبر Android، ويجب أن يكون ملف التحديث موقّعاً بنفس شهادة التطبيق المثبت.',
+                  'يتم تنزيل ملف APK داخل التطبيق ثم التحقق من SHA-256 ومعرّف الحزمة وشهادة التوقيع قبل فتح مثبت Android. التثبيت النهائي يحتاج موافقتك، ويجب أن يطابق توقيع النسخة المثبتة.',
                   style: TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
               ],
@@ -96,11 +97,15 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
                 onPressed: () async {
-                  final target = info.updateAvailable && info.downloadUrl != null ? info.downloadUrl! : info.releaseUrl;
-                  await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
-                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (info.updateAvailable && info.downloadUrl != null) {
+                    Navigator.pop(dialogContext);
+                    await _downloadAndInstallUpdate(info.downloadUrl!, info.sha256 ?? '');
+                  } else {
+                    await launchUrl(Uri.parse(info.releaseUrl), mode: LaunchMode.externalApplication);
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  }
                 },
-                child: Text(info.updateAvailable && info.downloadUrl != null ? 'تنزيل APK' : 'فتح صفحة الإصدار'),
+                child: Text(info.updateAvailable && info.downloadUrl != null ? 'تنزيل وتثبيت التحديث' : 'فتح صفحة الإصدار'),
               ),
           ],
         ),
@@ -109,6 +114,30 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
       if (!mounted) return;
       setState(() => _checkingUpdate = false);
       _notice(error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> _downloadAndInstallUpdate(String url, String sha256) async {
+    setState(() => _installingUpdate = true);
+    _notice('جار تنزيل التحديث والتحقق من سلامة الملف وتوقيعه...');
+    try {
+      final result = await _cs3.invokeMapMethod<String, dynamic>(
+        'downloadAndInstallApk',
+        {'url': url, 'sha256': sha256},
+      );
+      if (!mounted) return;
+      final status = result?['status']?.toString() ?? '';
+      final message = result?['message']?.toString() ?? 'تعذر إكمال عملية التحديث.';
+      _notice(message);
+      if (status == 'installer_opened') {
+        // Android now owns the final user-approved installation step.
+      }
+    } on PlatformException catch (error) {
+      if (mounted) _notice(error.message ?? 'تعذر تنزيل أو تثبيت التحديث.');
+    } catch (error) {
+      if (mounted) _notice(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _installingUpdate = false);
     }
   }
 
@@ -352,7 +381,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
                 icon: Icons.system_update_alt_rounded,
                 title: 'تحديث التطبيق',
                 detail: _checkingUpdate ? 'جارٍ فحص أحدث إصدار...' : 'فحص إصدارات GitHub وفتح ملف APK عند توفره.',
-                onTap: _checkingUpdate ? () {} : _checkForUpdates,
+                onTap: (_checkingUpdate || _installingUpdate) ? () {} : _checkForUpdates,
               ),
               const SizedBox(height: 10),
               _adminAction(
