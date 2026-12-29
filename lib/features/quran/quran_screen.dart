@@ -146,13 +146,13 @@ class _QuranScreenState extends State<QuranScreen> {
         IconButton(
           tooltip: readingMode ? 'عرض فهرس السور' : 'وضع القراءة',
           onPressed: () => setState(() { readingMode = !readingMode; if (_selectedPage == null && ayahs.isNotEmpty) _selectedPage = ayahs.first.page; }),
-          icon: Icon(readingMode ? Icons.view_sidebar_rounded : Icons.chrome_reader_mode_rounded, color: AppColors.gold),
+          icon: Icon(readingMode ? Icons.view_sidebar_rounded : Icons.chrome_reader_mode_rounded, color: _quranGreen),
         ),
       ]),
     ),
     Expanded(
       child: loading
-        ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
+        ? const Center(child: CircularProgressIndicator(color: _quranGreen))
         : error != null && surahs.isEmpty
           ? Center(child: Text(error!, textAlign: TextAlign.center))
           : LayoutBuilder(builder: (context, constraints) {
@@ -236,7 +236,7 @@ class _QuranScreenState extends State<QuranScreen> {
             onChanged: (value) => setState(() => _surahQuery = value),
             decoration: InputDecoration(
               hintText: 'ابحث عن سورة...',
-              prefixIcon: const Icon(Icons.search, color: AppColors.gold),
+              prefixIcon: const Icon(Icons.search, color: _quranGreen),
               filled: true,
               fillColor: AppColors.surfaceRaised,
               isDense: true,
@@ -252,8 +252,8 @@ class _QuranScreenState extends State<QuranScreen> {
         return ListTile(
           dense: true,
           selected: active,
-          selectedTileColor: AppColors.gold.withValues(alpha: .14),
-          leading: Text('${surah.number}', style: const TextStyle(color: AppColors.gold)),
+          selectedTileColor: _quranGreen.withValues(alpha: .14),
+          leading: Text('${surah.number}', style: const TextStyle(color: _quranGreen)),
           title: Text(surah.name, style: TextStyle(color: active ? _quranBright : AppColors.text)),
           subtitle: Text('${surah.ayahCount} آية • ${surah.revelationType == 'Meccan' ? 'مكية' : surah.revelationType == 'Medinan' ? 'مدنية' : ''}', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
           onTap: () => _loadAyahs(surah),
@@ -276,16 +276,16 @@ class _QuranScreenState extends State<QuranScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: _quranDeep)),
       child: loadingText
-          ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
+          ? const Center(child: CircularProgressIndicator(color: _quranGreen))
           : selected == null
               ? const Center(child: Text('اختر سورة'))
               : error != null && ayahs.isEmpty
                   ? Center(child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)))
                   : Column(children: [
-                  Text(selected!.name, style: const TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.bold)),
+                  Text(selected!.name, style: const TextStyle(color: _quranBright, fontSize: 25, fontWeight: FontWeight.bold)),
                   Text('${selected!.ayahCount} آية', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                   if (readingMode && pages.isNotEmpty)
-                    Text('صفحة المصحف ${_selectedPage ?? pages.first}', style: const TextStyle(color: AppColors.gold, fontSize: 12)),
+                    Text('صفحة المصحف ${_selectedPage ?? pages.first}', style: const TextStyle(color: _quranGreen, fontSize: 12)),
                   const Divider(height: 28, color: Color(0xFF35312A)),
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     TextButton.icon(
@@ -324,8 +324,8 @@ class _QuranScreenState extends State<QuranScreen> {
                                       TextSpan(
                                         text: '${ayah.text} ۞  ',
                                         style: TextStyle(
-                                          color: ayahs.indexOf(ayah) == activeIndex ? AppColors.goldBright : AppColors.text,
-                                          backgroundColor: ayahs.indexOf(ayah) == activeIndex ? AppColors.gold.withValues(alpha: .18) : Colors.transparent,
+                                          color: ayahs.indexOf(ayah) == activeIndex ? _quranBright : AppColors.text,
+                                          backgroundColor: ayahs.indexOf(ayah) == activeIndex ? _quranGreen.withValues(alpha: .18) : Colors.transparent,
                                           fontWeight: ayahs.indexOf(ayah) == activeIndex ? FontWeight.bold : FontWeight.normal,
                                           fontSize: 23,
                                           height: 2,
@@ -364,7 +364,7 @@ class _QuranScreenState extends State<QuranScreen> {
     decoration: BoxDecoration(color: AppColors.surfaceRaised, borderRadius: BorderRadius.circular(16), border: Border.all(color: _quranGreen.withValues(alpha: .55))),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
-      const Icon(Icons.graphic_eq_rounded, color: AppColors.gold),
+      const Icon(Icons.graphic_eq_rounded, color: _quranGreen),
       const SizedBox(width: 8),
       Expanded(
         child: DropdownButtonHideUnderline(
@@ -384,7 +384,7 @@ class _QuranScreenState extends State<QuranScreen> {
                     errorBuilder: (_, __, ___) => const SizedBox(
                       width: 30,
                       height: 30,
-                      child: Icon(Icons.person_rounded, color: AppColors.gold, size: 22),
+                      child: Icon(Icons.person_rounded, color: _quranGreen, size: 22),
                     ),
                   ),
                 ),
@@ -401,16 +401,26 @@ class _QuranScreenState extends State<QuranScreen> {
           ),
         ),
       ),
+      IconButton(
+        tooltip: 'السورة السابقة',
+        onPressed: _playPreviousSurah,
+        icon: const Icon(Icons.skip_previous_rounded, color: _quranGreen),
+      ),
       StreamBuilder<PlayerState>(
         stream: audio.playerStateStream,
         builder: (context, snapshot) {
           final playing = snapshot.data?.playing ?? false;
           return IconButton.filled(
             onPressed: () { if (playing) { audio.pause(); } else { _play(); } },
-            style: IconButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
+            style: IconButton.styleFrom(backgroundColor: _quranBright, foregroundColor: _quranDeep),
             icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
           );
         },
+      ),
+      IconButton(
+        tooltip: 'السورة التالية',
+        onPressed: _playNextSurah,
+        icon: const Icon(Icons.skip_next_rounded, color: _quranGreen),
       ),
       ]),
       StreamBuilder<Duration?>(
@@ -425,12 +435,36 @@ class _QuranScreenState extends State<QuranScreen> {
               final value = max <= 0 ? 0.0 : position.inMilliseconds.clamp(0, duration.inMilliseconds).toDouble();
               return Row(children: [
                 Text(_time(position), style: const TextStyle(color: AppColors.muted, fontSize: 10)),
-                Expanded(child: Slider(
-                  value: max <= 0 ? 0 : value,
-                  max: max <= 0 ? 1 : max,
-                  activeColor: AppColors.gold,
-                  onChanged: max <= 0 ? null : (next) => audio.seek(Duration(milliseconds: next.round())),
-                )),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0B241A), Color(0xFF174C34), Color(0xFF0B241A)],
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: _quranGreen.withValues(alpha: .55)),
+                      boxShadow: [
+                        BoxShadow(color: _quranGreen.withValues(alpha: .12), blurRadius: 10, spreadRadius: 1),
+                        const BoxShadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 3)),
+                      ],
+                    ),
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 7,
+                        activeTrackColor: _quranBright,
+                        inactiveTrackColor: _quranGreen.withValues(alpha: .2),
+                        thumbColor: _quranBright,
+                        overlayColor: _quranGreen.withValues(alpha: .18),
+                      ),
+                      child: Slider(
+                        value: max <= 0 ? 0 : value,
+                        max: max <= 0 ? 1 : max,
+                        onChanged: max <= 0 ? null : (next) => audio.seek(Duration(milliseconds: next.round())),
+                      ),
+                    ),
+                  ),
+                ),
                 Text(_time(duration), style: const TextStyle(color: AppColors.muted, fontSize: 10)),
               ]);
             },
