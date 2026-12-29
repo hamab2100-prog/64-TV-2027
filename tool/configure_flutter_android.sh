@@ -28,11 +28,20 @@ sed -i \
 
 # Match Kotlin bytecode target to the runtime module's Java 11 compatibility.
 if ! grep -q 'KotlinCompile' "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"; then
-  sed -i '/^dependencies {/i\\
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {\\
-    kotlinOptions.jvmTarget = "11"\\
-}\\
-' "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"
+  python3 - "$ROOT_DIR/cloudstream-runtime/build.gradle.kts" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text()
+block = """tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    kotlinOptions.jvmTarget = "11"
+}
+
+"""
+source = source.replace("dependencies {", block + "dependencies {", 1)
+path.write_text(source)
+PY
 fi
 
 if ! grep -q 'include(":cloudstream-runtime")' "$ANDROID_DIR/settings.gradle.kts"; then
