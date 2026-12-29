@@ -80,3 +80,19 @@ Still required before migration completion:
 - Initial Quran screen now fetches the surah index and Arabic ayah text, and provides audio playback/reciter selection for 10 reciters. This is not full Quran parity: the original full reciter catalog, page mode and timed verse synchronization are still outstanding.
 
 - Live TV navigation now requests focus on the first channel after category selection, keeps arrow/focus movement separate from playback, and opens the selected stream on a dedicated fullscreen route.
+
+## CS3 Flutter bridge implementation update
+
+- Added `tool/flutter_android/FlutterCs3PluginBridge.kt`, an Android MethodChannel adapter around the existing `cloudstream-runtime` module.
+- Added `tool/configure_flutter_android.sh`; CI generates the Flutter Android host, imports the repository version catalog, includes the existing runtime module, and registers the MethodChannel.
+- Admin Room now imports local CS3 archives, downloads direct CS3/catalog URLs, statically inspects the archive, records SHA-256, asks for explicit approval of unsigned bytes, and requires a separate user action to enable a plugin.
+- Plugins are stored disabled by default. The bridge verifies the stored SHA-256 again before enabling and on next app startup; a changed file is disabled. Repository and archive downloads are bounded.
+- Movies and Series screens read runtime catalog items, load series details/seasons/episodes, and request playback links from the existing plugin manager. Live TV merges runtime Live items with the Supabase playlist.
+- Security boundary: `PathClassLoader` loads plugin DEX inside the app process. This is not a sandbox. SHA-256 is an integrity check, not publisher authentication or a safety guarantee. A signed archive is not automatically trusted; explicit enable confirmation is still required.
+
+## Remaining verification and parity
+
+- CI must compile the generated Android host with the linked runtime module, run Dart tests/analyzer, and produce the debug APK artifact.
+- Validate CS3 import via FilePicker on Android, repository formats, DEX loading, plugin sync, cache persistence, approval revocation after file change, section routing and stream headers on real Android hardware.
+- Full Quran parity, app update/install flow, accounts/settings, local persistence, original home imagery/branding, detailed Movies/Series UX and TV Box remote testing remain.
+- Do not merge or replace the legacy Android launcher until CI is green and all original sections pass functional parity checks.
