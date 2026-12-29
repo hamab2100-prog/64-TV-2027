@@ -692,6 +692,13 @@ class MultiPluginManagerTest {
     }
 
     @Test
+    fun sectionRoutingRecognizesQualifiedCloudStreamTvTypes() {
+        assertEquals(PluginSectionKey.LIVE, PluginSectionKey.fromRaw("TvType.Live"))
+        assertEquals(PluginSectionKey.MOVIE, PluginSectionKey.fromRaw("TvType.AnimeMovie"))
+        assertEquals(PluginSectionKey.SERIES, PluginSectionKey.fromRaw("TvType.TvSeries"))
+    }
+
+    @Test
     fun singleSectionRoutingPresetRemapsItemsIntoItsTargetSection() = runBlocking {
         val manager = MultiPluginManager(
             providerLoader = {
