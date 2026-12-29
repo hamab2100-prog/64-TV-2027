@@ -174,7 +174,7 @@ class FlutterHomeActivity : FlutterActivity() {
                                 "posterUrl" to detail.posterUrl,
                                 "backgroundUrl" to detail.backgroundUrl,
                                 "year" to detail.year,
-                                "rating" to detail.rating,
+                                "rating" to detail.rating?.toDouble(),
                                 "tags" to detail.tags,
                                 "isAnime" to detail.isAnime
                             )
@@ -194,7 +194,7 @@ class FlutterHomeActivity : FlutterActivity() {
                                     "episodeNumber" to episode.episodeNumber,
                                     "posterUrl" to episode.posterUrl,
                                     "description" to episode.description,
-                                    "rating" to episode.rating,
+                                    "rating" to episode.rating?.toDouble(),
                                     "runtimeMinutes" to episode.runtimeMinutes
                                 )
                             }
@@ -281,7 +281,8 @@ class FlutterHomeActivity : FlutterActivity() {
             } ?: return@mapNotNull null
             val raw = runCatching { method.invoke(value) }.getOrNull() ?: return@mapNotNull null
             val safe = when (raw) {
-                is String, is Number, is Boolean -> raw
+                is Float -> raw.toDouble()
+                is String, is Int, is Long, is Double, is Boolean -> raw
                 is Map<*, *> -> raw.entries.associate { it.key.toString() to it.value?.toString() }
                 is Iterable<*> -> raw.map { it?.toString() }
                 else -> raw.toString()
