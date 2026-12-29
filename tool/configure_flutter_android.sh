@@ -91,6 +91,12 @@ sed -i 's/android:label="[^"]*"/android:label="64 TV"/' "$MANIFEST"
 # Keep the Android TV launcher entry and its original 64 TV banner artwork.
 mkdir -p "$RES_DIR/drawable" "$RES_DIR/xml" "$RES_DIR/values"
 cp "$ROOT_DIR/app/src/main/res/drawable/tv_banner.xml" "$RES_DIR/drawable/tv_banner.xml"
+cat > "$RES_DIR/xml/file_paths.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="apk_updates" path="updates/" />
+</paths>
+XML
 cp "$ROOT_DIR/app/src/main/res/xml/network_security_config.xml" "$RES_DIR/xml/network_security_config.xml"
 cp "$ROOT_DIR/app/src/main/res/values/strings.xml" "$RES_DIR/values/strings.xml"
 if ! grep -q 'android.software.leanback' "$MANIFEST"; then
@@ -138,10 +144,15 @@ fi
 if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
   sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
 fi
-for permission in android.permission.ACCESS_NETWORK_STATE android.permission.MODIFY_AUDIO_SETTINGS android.permission.WAKE_LOCK; do
+for permission in android.permission.ACCESS_NETWORK_STATE android.permission.MODIFY_AUDIO_SETTINGS android.permission.WAKE_LOCK android.permission.REQUEST_INSTALL_PACKAGES; do
   if ! grep -q "$permission" "$MANIFEST"; then
     sed -i "/<manifest/a\\    <uses-permission android:name=\"$permission\" />" "$MANIFEST"
   fi
 done
+
+# Allow Android's package installer to read only APKs placed in the dedicated cache folder.
+if ! grep -q 'androidx.core.content.FileProvider' "$MANIFEST"; then
+  sed -i '/<\/application>/i\        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" /></provider>' "$MANIFEST"
+fi
 
 echo "Configured Flutter Android host with the existing 64 TV CS3 runtime."
