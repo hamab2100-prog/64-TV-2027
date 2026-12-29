@@ -61,7 +61,7 @@ class AppUpdateRepository {
       },
     ).timeout(const Duration(seconds: 20));
     if (response.statusCode == 404) {
-      throw Exception('لا يوجد إصدار منشور للتطبيق على GitHub حتى الآن.');
+      throw Exception('تعذر الوصول إلى GitHub Releases. المستودع الحالي خاص، وقد تعني استجابة 404 أن GitHub يطلب مصادقة. يلزم مصدر تحديث عام أو خادم وسيط آمن؛ لا تضع رمز وصول GitHub داخل APK.');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('تعذر فحص التحديثات (HTTP ${response.statusCode}).');
