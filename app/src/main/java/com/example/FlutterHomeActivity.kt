@@ -117,6 +117,11 @@ class FlutterHomeActivity : FlutterActivity() {
                         pluginHost.deletePlugin(args["pluginId"]?.toString().orEmpty())
                         mapOf("removed" to true)
                     }
+                    "setPluginEnabled" -> {
+                        val id = args["pluginId"]?.toString().orEmpty()
+                        val enabled = args["enabled"] as? Boolean ?: false
+                        mapOf("message" to pluginHost.setPluginEnabled(id, enabled).getOrThrow())
+                    }
                     "refreshPlugin" -> {
                         val id = args["pluginId"]?.toString().orEmpty()
                         pluginHost.retryPlugin(id)
