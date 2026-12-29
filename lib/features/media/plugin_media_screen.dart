@@ -22,6 +22,8 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
   String? _error;
   final _searchController = TextEditingController();
   String _query = '';
+  int _loadRequestId = 0;
+  int _playRequestId = 0;
 
   List<Map<String, dynamic>> get _visibleItems => _items.where((item) {
     final title = item['title']?.toString() ?? '';
@@ -45,18 +47,21 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
 
   @override
   void dispose() {
+    _loadRequestId++;
+    _playRequestId++;
     _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    final requestId = ++_loadRequestId;
     setState(() { _loading = true; _error = null; });
     try {
       final result = await _channel.invokeListMethod<dynamic>(
         'listContent',
         {'section': widget.section},
       );
-      if (!mounted) return;
+      if (!mounted || requestId != _loadRequestId) return;
       setState(() {
         _items = (result ?? const [])
             .whereType<Map>()
@@ -65,13 +70,13 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
         _loading = false;
       });
     } on PlatformException catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _loadRequestId) return;
       setState(() {
         _loading = false;
         _error = error.message ?? 'تعذر الاتصال بمحرك الإضافات.';
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _loadRequestId) return;
       setState(() { _loading = false; _error = error.toString(); });
     }
   }
@@ -154,13 +159,14 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
       _message('بيانات تشغيل هذا العنصر غير مكتملة.');
       return;
     }
+    final requestId = ++_playRequestId;
     VideoPlayerController? controller;
     try {
       final result = await _channel.invokeMapMethod<String, dynamic>(
         'resolvePlayableLinks',
         {'pluginId': pluginId, 'itemUrl': itemUrl, 'isEpisodeData': isEpisode},
       );
-      if (!mounted || result == null) return;
+      if (!mounted || requestId != _playRequestId || result == null) return;
       final url = result['primaryUrl']?.toString() ?? '';
       if (url.isEmpty) throw Exception('لم تُرجع الإضافة رابط تشغيل صالحاً.');
       final rawHeaders = result['headers'];
@@ -170,7 +176,7 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
       final activeController = VideoPlayerController.networkUrl(Uri.parse(url), httpHeaders: headers);
       controller = activeController;
       await activeController.initialize();
-      if (!mounted) return;
+      if (!mounted || requestId != _playRequestId) return;
       await activeController.play();
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(
