@@ -99,7 +99,7 @@ class Cs3CompatibilityAnalyzerTest {
             signed = true
         )
         val report = Cs3CompatibilityAnalyzer.analyzeBytes(zip)
-        assertEquals(PluginCompatibilityStatus.COMPATIBLE_READY, report.status)
+        assertEquals(PluginCompatibilityStatus.PENDING_APPROVAL, report.status)
         assertTrue("Expected jsoup to be present on classpath", report.missingDependencies.isEmpty())
         assertFalse(report.usesWebViewChallenge)
     }
@@ -220,6 +220,46 @@ class Cs3CompatibilityAnalyzerTest {
         assertEquals(true, probe["com.squareup.okhttp3:okhttp"])
         assertEquals(true, probe["androidx.preference:preference"])
         assertEquals(true, probe["androidx.appcompat:appcompat"])
+    }
+
+    @Test
+    fun signatureFilesAloneDoNotCountAsVerifiedSignature() {
+        val dex = buildMinimalDexWithStrings(listOf("Lokhttp3/OkHttpClient;"))
+        val archive = buildCs3Zip(
+            manifestJson = """{"pluginClassName":"com.example.Untrusted","name":"Untrusted","version":1}""",
+            dexBytes = dex,
+            signed = true
+        )
+
+        val inspection = Cs3StaticInspector.inspectBytes(archive)
+
+        assertTrue(inspection.isValidArchive)
+        assertTrue(inspection.signatureEntries.isNotEmpty())
+        assertFalse("Unverified signature files must not bypass SHA approval", inspection.hasSignature)
+        assertEquals(PluginCompatibilityStatus.PENDING_APPROVAL, Cs3CompatibilityAnalyzer.analyzeBytes(archive).status)
+    }
+
+    @Test
+    fun oversizedUnknownZipEntryIsRejectedByExpandedSizeLimit() {
+        val dex = buildMinimalDexWithStrings(listOf("Lokhttp3/OkHttpClient;"))
+        val archive = ByteArrayOutputStream().use { baos ->
+            ZipOutputStream(baos).use { zos ->
+                zos.putNextEntry(ZipEntry("manifest.json"))
+                zos.write("""{"pluginClassName":"com.example.Large","name":"Large","version":1}""".toByteArray())
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("classes.dex"))
+                zos.write(dex)
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("assets/large.bin"))
+                zos.write(ByteArray(17 * 1024 * 1024))
+                zos.closeEntry()
+            }
+            baos.toByteArray()
+        }
+
+        val inspection = Cs3StaticInspector.inspectBytes(archive)
+        assertFalse(inspection.isValidArchive)
+        assertTrue(inspection.error.orEmpty().contains("safe size limit"))
     }
 
     @Test
