@@ -1,37 +1,52 @@
 # 64 TV — Flutter-first rebuild
 
-This branch is the new Flutter/Dart application path. The legacy Android application remains untouched on `main` as the behavior reference and rollback path.
+This branch is the Flutter/Dart application path. The legacy Android implementation remains on `main` as the reference and rollback path. The new Flutter shell owns all primary UI; Kotlin is retained only for the Android CS3 runtime bridge.
 
 ## Implemented in this branch
 
-- Flutter app shell with Arabic RTL, black/gold theme, responsive home navigation and TV focus scaling.
-- Live TV playlist fetch from the existing public Supabase Storage text file.
-- M3U and simple text playlist parsing, including group names, logos, URL extraction and basic LIVE/MOVIE/SERIES classification.
-- Live TV category/channel layout and network video player with a mini-player and expand control.
-- Admin Room with remote catalog loading, custom repositories, local `.cs3` file import, static compatibility inspection, SHA-256 approval for unsigned files, explicit enable/disable and removal.
-- Android MethodChannel bridge to the repository's existing `cloudstream-runtime` module; Flutter CI generates the Android host, includes that module and compiles the bridge.
-- Movies and Series screens now consume the CS3 runtime catalog, load series seasons/episodes and resolve playback links through the existing plugin manager.
-- Live TV merges the Supabase playlist with enabled CS3 Live providers and resolves plugin playback through the same runtime.
-- Initial Quran screen with remote surah/ayah text loading, reciter selection and audio playback for 10 reciters.
-- Flutter tests for playlist parsing and the four primary home destinations.
-- GitHub Actions workflow for Dart analysis, Flutter tests and a generated Android debug APK build.
+- Arabic RTL Flutter app shell with a shared black/gold theme, responsive home, four main sections, focus scaling and a date/time header.
+- Original Live TV, Movies, Series and Quran card artwork reused from the legacy repository.
+- Persistent start-page preference and a separate Settings screen; Admin Room is opened from Settings.
+- Live TV reads the existing Supabase Storage `text.txt` playlist, parses M3U/simple text formats, categories, channel names and logos, and merges enabled CS3 Live content.
+- Live TV has separate category/channel focus, explicit OK-to-play behavior, first-channel focus after category changes, a mini-player, play/pause and animated fullscreen expansion.
+- Movies and Series consume real CS3 provider catalogs, show posters and metadata, support search, load series seasons/episodes and resolve plugin playback links.
+- Media playback has play/pause, seek slider and bounded 10-second skip controls, with controller cleanup on route exit and failure.
+- Quran loads the 114-surah index and Arabic ayah text from AlQuran Cloud, includes the 24-entry legacy reciter list, surah search, actual Mushaf page grouping/navigation, previous/next surah controls, audio progress/seek controls and progress-based current-ayah emphasis.
+- Admin Room supports local `.cs3` import, remote catalog/repository URLs, persistent custom repository URL, static compatibility report, SHA-256 approval for unsigned packages, explicit plugin activation/deactivation, removal and runtime diagnostics.
+- Admin Room checks GitHub Releases for the latest app version and opens the release APK/page externally. Installation remains an Android user-approved step; this is not a silent or in-app installer.
+- Android MethodChannel bridge reuses `cloudstream-runtime` for CS3 registration, DEX loading, content routing, series details and playback-link extraction.
+- CS3 module includes common AndroidX preference, fragment, appcompat, Material and lifecycle dependencies used by real provider plugins.
+- Flutter tests exist for playlist parsing, Quran models and the home shell. They are intentionally deferred until the feature implementation pass is complete.
 
-## Important migration status
+## CS3 security boundary
 
-This is still a partial migration, not feature parity and not ready to replace the existing Android app.
+- Plugins are stored disabled by default.
+- Unsigned CS3 files are allowed only after explicit approval of the exact SHA-256 digest; absence of a signature alone is not a rejection reason.
+- SHA-256 confirms file integrity after approval. It does not authenticate the publisher or prove the code is safe.
+- CS3 DEX executes inside the 64 TV process with host-app privileges. It is **not sandboxed**. Enable only plugins from sources you trust.
+- The runtime waits for plugin activation/synchronization to finish before the Admin Room reports the activation result.
 
-The Flutter Admin Room now calls the existing Android CS3 runtime for import, static checks, SHA-256 approval and explicit plugin enable/disable. The Android bridge is configured by CI and still needs a successful compile plus device-level verification. CS3 code executes in the host app process and is not sandboxed; users must only enable plugins from sources they trust. The Admin screen labels those actions as pending rather than pretending that a catalog entry is an installed plugin.
+## Remaining before release sign-off
 
-Movies and Series browsing/details, full Quran parity (including the complete original reciter list, page-based reading, timed verse highlighting and original player behavior), accounts/settings, app update/integrity services, informational match predictions, persistence, and end-to-end TV remote/device validation remain to be migrated.
+- Complete source-level parity inventory for legacy account/subscription, app-integrity, and informational match-prediction features. The legacy subscription implementation contains hard-coded local credentials; those must not be copied into the Flutter app as plaintext authentication.
+- Decide and implement a secure account/authentication backend if account login is still required.
+- Complete an in-app APK download/install flow if desired. Current update flow checks GitHub Releases and opens the APK/release externally; Android verifies package signature during manual installation.
+- Validate actual CS3 packages (including OscarTv and other user-selected packages), provider sync, headers, playback, storage persistence and failure recovery on Android.
+- Verify Quran audio URLs, reader behavior, page navigation and approximate progress-based ayah emphasis on device.
+- Restore automatic CI triggers and run one consolidated final pass: Dart format/analyze/tests, Kotlin/native tests, generated Android host build, APK artifact and repository diff review.
+- Install and test on a phone and Android TV/TV Box with D-pad/remote. No real-device validation is claimed until performed.
 
-The Android host is generated by CI using `flutter create`; it is not yet committed as a checked-in `android/` platform directory. For a local Android build, install Flutter stable and run:
+## Build
+
+Install Flutter stable and Android SDK. The CI helper generates the Android host, wires the existing CS3 module and registers the MethodChannel:
 
 ```sh
 flutter create --platforms=android --project-name sixty_four_tv --org com.sixtyfourtv .
+bash tool/configure_flutter_android.sh
 flutter pub get
 flutter analyze
 flutter test
 flutter build apk --debug
 ```
 
-Do not merge this PR as a release until CI passes and all required features have been migrated and verified on Android phone and Android TV/TV Box hardware.
+Do not merge this PR as a release or remove the legacy launcher until the consolidated CI pass and device-level parity checks succeed.
