@@ -79,6 +79,10 @@ KOTLIN
 
 MANIFEST="$ANDROID_DIR/app/src/main/AndroidManifest.xml"
 sed -i 's/android:label="[^"]*"/android:label="64 TV"/' "$MANIFEST"
+# IPTV playlists sometimes contain legacy HTTP streams; prefer HTTPS in user-configured sources.
+if ! grep -q 'android:usesCleartextTraffic' "$MANIFEST"; then
+  sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
+fi
 
 # Reuse the approved circular 64 TV logo for launcher artwork on every Android density.
 SOURCE_ICON="$ROOT_DIR/app/src/main/res/drawable/img_app_icon_clean_1781088825402.png"
