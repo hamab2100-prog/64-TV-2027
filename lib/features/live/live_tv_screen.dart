@@ -250,7 +250,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                       itemCount: visibleChannels.length,
                       itemBuilder: (context, index) {
                         final channel = visibleChannels[index];
-                        final selected = channel.url == _selectedChannel?.url;
+                        final selected = channel.url == _selectedChannel?.url && channel.pluginId == _selectedChannel?.pluginId;
                         return _focusTile(
                           selected: selected,
                           title: channel.title,
