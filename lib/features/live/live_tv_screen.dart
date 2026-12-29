@@ -16,6 +16,7 @@ class LiveTvScreen extends StatefulWidget {
 }
 
 class _LiveTvScreenState extends State<LiveTvScreen> {
+  static const _cs3 = MethodChannel('64tv/cs3');
   final _repository = PlaylistRepository();
   List<PlaylistItem> _channels = const [];
   String? _selectedGroup;
@@ -35,13 +36,40 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
 
   Future<void> _load() async {
     try {
-      final channels = await _repository.fetchLiveChannels();
+      final localChannels = await _repository.fetchLiveChannels();
+      List<PlaylistItem> pluginChannels = const [];
+      try {
+        final result = await _cs3.invokeListMethod<dynamic>('listContent', {'section': 'LIVE'});
+        pluginChannels = (result ?? const [])
+            .whereType<Map>()
+            .map((raw) {
+              final item = Map<String, dynamic>.from(raw);
+              final itemUrl = item['itemUrl']?.toString() ?? '';
+              final pluginId = item['pluginId']?.toString() ?? '';
+              return PlaylistItem(
+                title: item['title']?.toString() ?? 'قناة',
+                url: itemUrl,
+                pluginItemUrl: itemUrl,
+                pluginId: pluginId,
+                logoUrl: item['posterUrl']?.toString() ?? '',
+                groupName: (item['categoryName']?.toString().trim().isNotEmpty == true)
+                    ? item['categoryName'].toString()
+                    : (item['pluginName']?.toString() ?? 'إضافات CS3'),
+                category: 'LIVE',
+              );
+            })
+            .where((item) => item.url.isNotEmpty && (item.pluginId?.isNotEmpty ?? false))
+            .toList(growable: false);
+      } on PlatformException {
+        // Keep the public playlist usable if the optional native CS3 bridge is unavailable.
+      }
+      final channels = [...localChannels, ...pluginChannels];
       if (!mounted) return;
       setState(() {
         _channels = channels;
         _selectedGroup = channels.isEmpty ? null : channels.first.groupName;
         _loading = false;
-        _error = channels.isEmpty ? 'لم يتم العثور على قنوات في ملف القائمة.' : null;
+        _error = channels.isEmpty ? 'لم يتم العثور على قنوات في القائمة أو إضافات البث.' : null;
       });
     } catch (error) {
       if (!mounted) return;
@@ -53,18 +81,39 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   }
 
   Future<void> _play(PlaylistItem channel) async {
-    if (_selectedChannel?.url == channel.url && _player != null) {
+    if (_selectedChannel?.url == channel.url &&
+        _selectedChannel?.pluginId == channel.pluginId && _player != null) {
       _openFullScreen();
       return;
     }
     final old = _player;
-    final controller = VideoPlayerController.networkUrl(Uri.parse(channel.url));
     setState(() {
       _selectedChannel = channel;
-      _player = controller;
+      _player = null;
+      _error = null;
     });
     await old?.dispose();
     try {
+      var streamUrl = channel.url;
+      var headers = <String, String>{};
+      if (channel.pluginId != null) {
+        final playback = await _cs3.invokeMapMethod<String, dynamic>(
+          'resolvePlayableLinks',
+          {
+            'pluginId': channel.pluginId,
+            'itemUrl': channel.pluginItemUrl ?? channel.url,
+            'isEpisodeData': false,
+          },
+        );
+        streamUrl = playback?['primaryUrl']?.toString() ?? '';
+        final rawHeaders = playback?['headers'];
+        if (rawHeaders is Map) {
+          headers = rawHeaders.map((key, value) => MapEntry(key.toString(), value.toString()));
+        }
+        if (streamUrl.isEmpty) throw Exception('لم تُرجع إضافة البث رابطاً صالحاً.');
+      }
+      final controller = VideoPlayerController.networkUrl(Uri.parse(streamUrl), httpHeaders: headers);
+      if (mounted) setState(() => _player = controller);
       await controller.initialize();
       await controller.play();
       if (mounted) setState(() {});
