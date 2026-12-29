@@ -46,10 +46,12 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
       return;
     }
     final found = await StreamQualityDiscovery.discover(widget.candidates.first);
-    if (mounted) setState(() {
-      _qualities = found;
-      _selectedQuality ??= found.first.label;
-    });
+    if (mounted) {
+      setState(() {
+        _qualities = found;
+        _selectedQuality ??= found.first.label;
+      });
+    }
   }
 
   Future<void> _selectQuality(StreamQualityOption quality) async {
