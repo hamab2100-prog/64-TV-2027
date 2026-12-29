@@ -3,6 +3,13 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:video_player/video_player.dart';
 
+
+class InitializedStream {
+  const InitializedStream({required this.candidate, required this.controller});
+  final StreamCandidate candidate;
+  final VideoPlayerController controller;
+}
+
 class StreamCandidate {
   const StreamCandidate({required this.url, this.headers = const {}});
 
@@ -80,30 +87,26 @@ class StreamCandidate {
   static Future<VideoPlayerController> initializeFirstPlayable(
     List<StreamCandidate> candidates, {
     Duration timeout = const Duration(seconds: 30),
+  }) async => (await initializeFirstPlayableResult(candidates, timeout: timeout)).controller;
+
+  static Future<InitializedStream> initializeFirstPlayableResult(
+    List<StreamCandidate> candidates, {
+    Duration timeout = const Duration(seconds: 30),
   }) async {
-    if (candidates.isEmpty) {
-      throw Exception('لا يوجد مصدر تشغيل صالح.');
-    }
+    if (candidates.isEmpty) throw Exception('لا يوجد مصدر تشغيل صالح.');
     Object? lastError;
     for (final candidate in candidates) {
-      final controller = VideoPlayerController.networkUrl(
-        Uri.parse(candidate.url),
-        httpHeaders: candidate.headers,
-      );
+      final controller = VideoPlayerController.networkUrl(Uri.parse(candidate.url), httpHeaders: candidate.headers);
       try {
         await controller.initialize().timeout(timeout);
         if (controller.value.isInitialized && !controller.value.hasError) {
-          return controller;
+          return InitializedStream(candidate: candidate, controller: controller);
         }
         lastError = controller.value.errorDescription ?? 'المصدر لم يبدأ التشغيل';
       } catch (error) {
         lastError = error;
       }
-      try {
-        await controller.dispose();
-      } catch (_) {
-        // A timed-out platform initialization can already have released its texture.
-      }
+      try { await controller.dispose(); } catch (_) {}
     }
     throw Exception('تعذر تشغيل جميع المصادر المتاحة (${candidates.length}). $lastError');
   }
