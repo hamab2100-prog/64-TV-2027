@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../core/models/playlist_item.dart';
 
 /// Parser for the M3U and simple text formats used by the 64 TV playlist.
@@ -64,7 +66,7 @@ class PlaylistParser {
   }
 
   String _attribute(String line, String name) {
-    final match = RegExp('${RegExp.escape(name)}=["\\']([^"\\']*)["\\']', caseSensitive: false).firstMatch(line);
+    final match = RegExp("\u0024{RegExp.escape(name)}=[\\\"']([^\\\"']*)[\\\"']", caseSensitive: false).firstMatch(line);
     return match?.group(1)?.trim() ?? '';
   }
 
