@@ -963,6 +963,20 @@ class MultiPluginManagerTest {
     }
 
     @Test
+    fun registryStoreRecoversPreviousSnapshotFromBackup() {
+        val file = tempDir.newFile("recoverable_registry.json")
+        val store = PluginRegistryStore(file)
+        store.save(PluginRegistrySnapshot(plugins = listOf(record("first", "First"))))
+        store.save(PluginRegistrySnapshot(plugins = listOf(record("second", "Second"))))
+
+        file.writeText("{corrupt", Charsets.UTF_8)
+        val recovered = store.load()
+
+        assertEquals(listOf("first"), recovered.plugins.map { it.pluginId })
+        assertTrue(file.readText(Charsets.UTF_8).contains("first"))
+    }
+
+    @Test
     fun registryStoreInvokesOnErrorCallbackForCorruptJson() {
         val file = tempDir.newFile("corrupt_registry.json")
         file.writeText("{not valid json")
