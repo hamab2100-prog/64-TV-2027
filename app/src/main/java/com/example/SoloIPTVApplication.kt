@@ -6,11 +6,17 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import coil.request.CachePolicy
+import com.example.plugins.PluginHostController
 
 class SoloIPTVApplication : Application(), ImageLoaderFactory {
     companion object {
         lateinit var instance: SoloIPTVApplication
             private set
+    }
+
+    /** One CS3 host shared by the legacy Compose UI and the embedded Flutter screen. */
+    val pluginHostController: PluginHostController by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        PluginHostController(this)
     }
 
     override fun onCreate() {
