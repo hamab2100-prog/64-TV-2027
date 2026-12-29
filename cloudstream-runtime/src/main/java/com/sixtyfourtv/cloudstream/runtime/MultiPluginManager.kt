@@ -16,7 +16,7 @@ import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.utils.ExtractorLink
-import dalvik.system.PathClassLoader
+import dalvik.system.DexClassLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +47,7 @@ fun interface PluginProviderLoader {
 }
 
 /**
- * Production Android `.cs3` loader using `PathClassLoader` on a read-only DEX copy.
+ * Production Android `.cs3` loader using `DexClassLoader` on a read-only `.jar` copy.
  *
  * SECURITY NOTICE:
  * Calling `setReadOnly()` before `PathClassLoader` satisfies Android 14+ W^X enforcement only.
@@ -94,10 +94,17 @@ class AndroidCs3ProviderLoader(
             }
 
             if (!dexWorkDir.exists()) dexWorkDir.mkdirs()
-            val safeKey = inspection.sha256.take(16)
-            val readonlyArchive = File(dexWorkDir, "plugin_${safeKey}.cs3")
-            if (!readonlyArchive.exists() || readonlyArchive.length() != bytes.size.toLong()) {
-                val tmp = File(dexWorkDir, "plugin_${safeKey}.cs3.tmp")
+            val safeKey = inspection.sha256
+            // ART's dex path scanner recognizes .dex/.jar/.zip/.apk archives, not .cs3.
+            // Keep the original .cs3 file for registry/import semantics, but load a verified
+            // byte-identical .jar copy so classes.dex is discoverable by DexClassLoader.
+            val readonlyArchive = File(dexWorkDir, "plugin_${safeKey}.jar")
+            val cachedCopyMatches = readonlyArchive.isFile &&
+                readonlyArchive.length() == bytes.size.toLong() &&
+                runCatching { Cs3StaticInspector.computeSha256(readonlyArchive.readBytes()) == inspection.sha256 }
+                    .getOrDefault(false)
+            if (!cachedCopyMatches) {
+                val tmp = File(dexWorkDir, "plugin_${safeKey}.jar.tmp")
                 tmp.writeBytes(bytes)
                 if (readonlyArchive.exists()) {
                     readonlyArchive.setWritable(true)
@@ -111,9 +118,10 @@ class AndroidCs3ProviderLoader(
             readonlyArchive.setReadOnly()
 
             val optDir = File(dexWorkDir, "opt_${safeKey}").apply { if (!exists()) mkdirs() }
-            val classLoader = PathClassLoader(
+            val classLoader = DexClassLoader(
                 readonlyArchive.absolutePath,
                 optDir.absolutePath,
+                context.applicationInfo.nativeLibraryDir,
                 context.classLoader
             )
 
@@ -618,6 +626,11 @@ class MultiPluginManager(
                     e.message ?: e::class.java.simpleName
                 }
                 val safeMsg = PluginLogSanitizer.redact(rawErr)
+                // A provider may register APIs/extractors and then throw during Plugin.load().
+                // Unload partial registrations before exposing the failed state to other plugins.
+                runCatching { onUnload?.invoke(record.pluginId) }
+                APIHolder.unregisterByPlugin(record.pluginId)
+                activeProviders.remove(record.pluginId)
                 log("$SYNC_TAG plugin=${record.pluginId} failed: $safeMsg")
                 val stage = when {
                     e is SecurityException -> PluginLoadStage.PENDING_TRUST
@@ -872,11 +885,21 @@ class MultiPluginManager(
                 if (record != null && !record.allowsSection(section)) {
                     return@forEach
                 }
-                val items = state.sections[section]?.items.orEmpty()
-                items.forEach { item ->
-                    val key = canonicalDedupeKey(section, item.itemUrl, item.title, item.categoryName)
+
+                val effectiveSections = record?.effectiveSections().orEmpty()
+                val singleTarget = effectiveSections.singleOrNull()
+                // A single-section preset/manual route is an actual remap, not merely a filter.
+                // This matters when a provider's SearchResponse TvType differs from its intended section.
+                val sourceItems = if (singleTarget == section) {
+                    state.sections.values.flatMap { it.items }
+                } else {
+                    state.sections[section]?.items.orEmpty()
+                }
+                sourceItems.forEach { item ->
+                    val routedItem = if (item.section == section) item else item.copy(section = section)
+                    val key = canonicalDedupeKey(section, routedItem.itemUrl, routedItem.title, routedItem.categoryName)
                     if (seen.add(key)) {
-                        result.add(item)
+                        result.add(routedItem)
                     }
                 }
             }
