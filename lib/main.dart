@@ -308,7 +308,7 @@ class _TvNavigation extends StatelessWidget {
           border: Border.all(color: const Color(0xFF35312A)),
         ),
         child: Column(
-          children: _TvHomeShellStateSections.values.map((entry) {
+          children: _TvHomeShellSections.values.map((entry) {
             final active = entry.$1 == selected;
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
