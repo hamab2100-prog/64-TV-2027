@@ -1,5 +1,9 @@
 name: Flutter + Android integration
 
+concurrency:
+  group: 64tv-flutter-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [migration/flutter-foundation]
