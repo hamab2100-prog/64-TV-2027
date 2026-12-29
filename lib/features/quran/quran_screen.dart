@@ -77,6 +77,7 @@ class _QuranScreenState extends State<QuranScreen> {
   }
 
   Future<void> _loadAyahs(QuranSurah surah) async {
+    await audio.stop();
     setState(() { selected = surah; loadingText = true; error = null; });
     try {
       final result = await repository.fetchAyahs(surah.number);
@@ -194,10 +195,44 @@ class _QuranScreenState extends State<QuranScreen> {
               child: SingleChildScrollView(
                 child: Directionality(
                   textDirection: TextDirection.rtl,
-                  child: Text(
-                    ayahs.map((ayah) => '${ayah.text} ۞').join('  '),
-                    textAlign: TextAlign.justify,
-                    style: const TextStyle(fontSize: 23, height: 2, color: AppColors.text, fontFamily: 'serif'),
+                  child: StreamBuilder<Duration?>(
+                    stream: audio.durationStream,
+                    builder: (context, durationSnapshot) {
+                      final duration = durationSnapshot.data ?? Duration.zero;
+                      return StreamBuilder<Duration>(
+                        stream: audio.positionStream,
+                        builder: (context, positionSnapshot) {
+                          final position = positionSnapshot.data ?? Duration.zero;
+                          final activeIndex = audio.playing && duration.inMilliseconds > 0
+                              ? ((position.inMilliseconds / duration.inMilliseconds) * ayahs.length)
+                                  .floor()
+                                  .clamp(0, ayahs.isEmpty ? 0 : ayahs.length - 1)
+                              : -1;
+                          return RichText(
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.justify,
+                            text: TextSpan(
+                              children: [
+                                for (var index = 0; index < ayahs.length; index++)
+                                  TextSpan(
+                                    text: '${ayahs[index].text} ۞  ',
+                                    style: TextStyle(
+                                      color: index == activeIndex ? AppColors.goldBright : AppColors.text,
+                                      backgroundColor: index == activeIndex
+                                          ? AppColors.gold.withValues(alpha: .18)
+                                          : Colors.transparent,
+                                      fontWeight: index == activeIndex ? FontWeight.bold : FontWeight.normal,
+                                      fontSize: 23,
+                                      height: 2,
+                                      fontFamily: 'serif',
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
                 ),
               ),
@@ -220,7 +255,12 @@ class _QuranScreenState extends State<QuranScreen> {
             isExpanded: true,
             dropdownColor: AppColors.surface,
             items: reciters.map((item) => DropdownMenuItem(value: item, child: Text(item.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)))).toList(),
-            onChanged: (value) { if (value != null) setState(() => reciter = value); },
+            onChanged: (value) async {
+              if (value == null) return;
+              final wasPlaying = audio.playing;
+              setState(() => reciter = value);
+              if (wasPlaying) await _play();
+            },
           ),
         ),
       ),
