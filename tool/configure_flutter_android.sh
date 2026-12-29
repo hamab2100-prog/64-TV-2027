@@ -186,4 +186,32 @@ if ! grep -q 'androidx.core.content.FileProvider' "$MANIFEST"; then
   sed -i '/<\/application>/i\        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" /></provider>' "$MANIFEST"
 fi
 
+
+# Align every Android library plugin (not only :app) to the AAR metadata requirement.
+# Some Flutter plugins declare their own compileSdk (file_picker currently uses 34),
+# so setting only :app's compileSdk does not satisfy flutter_plugin_android_lifecycle.
+ROOT_GRADLE="$ANDROID_DIR/build.gradle.kts"
+if ! grep -q 'Align every Android library plugin' "$ROOT_GRADLE"; then
+  cat >> "$ROOT_GRADLE" <<'GRADLE'
+
+subprojects {
+    afterEvaluate {
+        val androidExtension = extensions.findByName("android")
+        if (androidExtension != null) {
+            val compileSdkSetter = androidExtension.javaClass.methods.firstOrNull { method ->
+                (method.name == "setCompileSdk" || method.name == "setCompileSdkVersion") &&
+                    method.parameterCount == 1 &&
+                    (method.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                     method.parameterTypes[0] == Int::class.javaObjectType)
+            }
+            if (compileSdkSetter == null) {
+                throw GradleException("Unable to set compileSdk=36 for Android module: $name")
+            }
+            compileSdkSetter.invoke(androidExtension, 36)
+        }
+    }
+}
+GRADLE
+fi
+
 echo "Configured Flutter Android host with the existing 64 TV CS3 runtime."
