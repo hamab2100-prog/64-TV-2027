@@ -37,8 +37,14 @@ jobs:
       - name: Run Flutter tests
         run: flutter test --no-pub
 
+      - name: Set up JDK 17 for Android Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Run CS3 Android runtime unit tests
-        run: cd android && ./gradlew :cloudstream-runtime:testDebugUnitTest --no-daemon
+        run: cd android && ./gradlew :cloudstream-runtime:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build Android debug APK
         run: flutter build apk --debug --no-pub
