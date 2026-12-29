@@ -165,14 +165,41 @@ class FlutterHomeActivity : FlutterActivity() {
                             args["pluginId"]?.toString().orEmpty(),
                             args["itemUrl"]?.toString().orEmpty()
                         ).getOrThrow()
-                        mapOf("details" to reflectiveWireMap(detail))
+                        mapOf(
+                            "details" to mapOf(
+                                "pluginId" to detail.pluginId,
+                                "itemUrl" to detail.itemUrl,
+                                "title" to detail.title,
+                                "plot" to detail.plot,
+                                "posterUrl" to detail.posterUrl,
+                                "backgroundUrl" to detail.backgroundUrl,
+                                "year" to detail.year,
+                                "rating" to detail.rating,
+                                "tags" to detail.tags,
+                                "isAnime" to detail.isAnime
+                            )
+                        )
                     }
                     "loadEpisodes" -> {
                         val detail = pluginHost.resolveSeriesDetails(
                             args["pluginId"]?.toString().orEmpty(),
                             args["itemUrl"]?.toString().orEmpty()
                         ).getOrThrow()
-                        mapOf("episodes" to reflectiveWireMap(detail))
+                        val episodes = detail.seasons.flatMap { (seasonNumber, seasonEpisodes) ->
+                            seasonEpisodes.map { episode ->
+                                mapOf(
+                                    "dataUrl" to episode.dataUrl,
+                                    "title" to episode.title,
+                                    "season" to seasonNumber,
+                                    "episodeNumber" to episode.episodeNumber,
+                                    "posterUrl" to episode.posterUrl,
+                                    "description" to episode.description,
+                                    "rating" to episode.rating,
+                                    "runtimeMinutes" to episode.runtimeMinutes
+                                )
+                            }
+                        }
+                        mapOf("episodes" to episodes)
                     }
                     "resolvePlayback" -> {
                         val playback = pluginHost.resolvePlayableLinks(
@@ -180,9 +207,35 @@ class FlutterHomeActivity : FlutterActivity() {
                             args["targetUrl"]?.toString().orEmpty(),
                             args["isEpisode"] as? Boolean ?: false
                         ).getOrThrow()
-                        mapOf("playback" to reflectiveWireMap(playback))
+                        mapOf(
+                            "playback" to mapOf(
+                                "pluginId" to playback.pluginId,
+                                "title" to playback.title,
+                                "combinedStreamUrl" to playback.combinedStreamUrl,
+                                "primaryUrl" to playback.primaryUrl,
+                                "headers" to playback.headers,
+                                "isM3u8" to playback.isM3u8,
+                                "isDash" to playback.isDash,
+                                "serverCount" to playback.serverCount,
+                                "subtitles" to playback.subtitles.map { pair ->
+                                    mapOf("language" to pair.first, "url" to pair.second)
+                                }
+                            )
+                        )
                     }
-                    "getSubtitles" -> mapOf("available" to false, "subtitles" to emptyList<Any>())
+                    "getSubtitles" -> {
+                        val playback = pluginHost.resolvePlayableLinks(
+                            args["pluginId"]?.toString().orEmpty(),
+                            args["targetUrl"]?.toString().orEmpty(),
+                            false
+                        ).getOrThrow()
+                        mapOf(
+                            "available" to playback.subtitles.isNotEmpty(),
+                            "subtitles" to playback.subtitles.map { pair ->
+                                mapOf("language" to pair.first, "url" to pair.second)
+                            }
+                        )
+                    }
                     "searchPlugin" -> throw UnsupportedOperationException(
                         "Plugin search has not yet been exposed by the native host."
                     )
