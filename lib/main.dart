@@ -1,5 +1,6 @@
 import 'core/theme/app_colors.dart';
 import 'features/live/live_tv_screen.dart';
+import 'features/admin/admin_room_screen.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -60,7 +61,7 @@ class _TvHomeShellState extends State<TvHomeShell> {
               final isTv = constraints.maxWidth >= 900;
               return Column(
                 children: [
-                  _TopBar(onSettings: () => _showMessage('الإعدادات')),
+                  _TopBar(onSettings: _openAdmin),
                   Expanded(
                     child: Row(
                       children: [
@@ -109,6 +110,12 @@ class _TvHomeShellState extends State<TvHomeShell> {
         TvSection.quran => 'سيتم نقل تجربة القرآن والتلاوات والقرّاء مع الحفاظ على وظائفها.',
         TvSection.home => '',
       };
+
+  void _openAdmin() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AdminRoomScreen()),
+    );
+  }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
