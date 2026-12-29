@@ -146,6 +146,9 @@ fi
 if ! grep -q 'android:networkSecurityConfig' "$MANIFEST"; then
   sed -i 's/<application/<application android:networkSecurityConfig="@xml\/network_security_config"/' "$MANIFEST"
 fi
+if ! grep -q 'android:allowBackup' "$MANIFEST"; then
+  sed -i 's/<application/<application android:allowBackup="false"/' "$MANIFEST"
+fi
 if ! grep -q 'android:usesCleartextTraffic' "$MANIFEST"; then
   sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
 fi
@@ -187,24 +190,39 @@ if ! grep -q 'androidx.core.content.FileProvider' "$MANIFEST"; then
 fi
 
 
-# Align Android application and library modules with the AAR metadata requirement.
-# Use plugins.withId so the configuration runs immediately when a plugin is already
-# applied, or as soon as it is applied later; do not use afterEvaluate.
+# Align every Android module after its own DSL has finished configuring compileSdk.
+# The state guard avoids calling afterEvaluate on Flutter plugin projects that Gradle
+# has already evaluated, while still overriding their build.gradle compileSdk=34 value.
 ROOT_GRADLE="$ANDROID_DIR/build.gradle.kts"
 if ! grep -q 'Align Android application and library modules' "$ROOT_GRADLE"; then
   cat >> "$ROOT_GRADLE" <<'GRADLE'
 
 subprojects {
-    // AGP's legacy DSL is deliberately enabled above because Flutter plugins
-    // still configure compileSdk through the legacy Android extension.
+    val targetProject = this
+
     plugins.withId("com.android.application") {
-        extensions.configure<com.android.build.gradle.AppExtension> {
-            compileSdkVersion(36)
+        val applyCompileSdk36 = {
+            targetProject.extensions.configure<com.android.build.gradle.AppExtension> {
+                compileSdkVersion(36)
+            }
+        }
+        if (targetProject.state.executed) {
+            applyCompileSdk36()
+        } else {
+            targetProject.afterEvaluate { applyCompileSdk36() }
         }
     }
+
     plugins.withId("com.android.library") {
-        extensions.configure<com.android.build.gradle.LibraryExtension> {
-            compileSdkVersion(36)
+        val applyCompileSdk36 = {
+            targetProject.extensions.configure<com.android.build.gradle.LibraryExtension> {
+                compileSdkVersion(36)
+            }
+        }
+        if (targetProject.state.executed) {
+            applyCompileSdk36()
+        } else {
+            targetProject.afterEvaluate { applyCompileSdk36() }
         }
     }
 }
