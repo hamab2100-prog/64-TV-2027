@@ -60,6 +60,7 @@ class _QuranScreenState extends State<QuranScreen> {
   bool readingMode = false;
   String? error;
   int? _selectedPage;
+  int _surahLoadRequest = 0;
   StreamSubscription<PlayerState>? _playerStateSubscription;
 
   @override
@@ -89,14 +90,23 @@ class _QuranScreenState extends State<QuranScreen> {
   }
 
   Future<void> _loadAyahs(QuranSurah surah) async {
+    final requestId = ++_surahLoadRequest;
     await audio.stop();
-    if (!mounted) return;
+    if (!mounted || requestId != _surahLoadRequest) return;
     setState(() { selected = surah; loadingText = true; ayahs = const []; error = null; });
     try {
       final result = await repository.fetchAyahs(surah.number);
-      if (mounted) setState(() { ayahs = result; _selectedPage = result.isEmpty ? null : result.first.page; loadingText = false; });
+      if (mounted && requestId == _surahLoadRequest) {
+        setState(() {
+          ayahs = result;
+          _selectedPage = result.isEmpty ? null : result.first.page;
+          loadingText = false;
+        });
+      }
     } catch (e) {
-      if (mounted) setState(() { loadingText = false; error = e.toString(); });
+      if (mounted && requestId == _surahLoadRequest) {
+        setState(() { loadingText = false; error = e.toString(); });
+      }
     }
   }
 
