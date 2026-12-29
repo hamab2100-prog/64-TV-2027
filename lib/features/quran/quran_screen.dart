@@ -16,30 +16,30 @@ class QuranScreen extends StatefulWidget {
 
 class _QuranScreenState extends State<QuranScreen> {
   static const reciters = <QuranReciter>[
-    QuranReciter(name: 'عبد الرحمن السديس', folder: 'sds', server: 11),
-    QuranReciter(name: 'مشاري بن راشد العفاسي', folder: 'afs', server: 8),
-    QuranReciter(name: 'محمود خليل الحصري', folder: 'husr', server: 13),
-    QuranReciter(name: 'محمد صديق المنشاوي', folder: 'minsh', server: 10),
-    QuranReciter(name: 'ماهر المعيقلي', folder: 'maher', server: 12),
-    QuranReciter(name: 'محمود علي البنا', folder: 'bna', server: 8),
-    QuranReciter(name: 'ياسر الدوسري', folder: 'yasser', server: 11),
-    QuranReciter(name: 'عبد الباسط عبد الصمد', folder: 'basit', server: 7),
-    QuranReciter(name: 'سعد الغامدي', folder: 's_gmd', server: 7),
-    QuranReciter(name: 'أحمد بن علي العجمي', folder: 'ajm', server: 10),
-    QuranReciter(name: 'ناصر القطامي', folder: 'qtm', server: 6),
-    QuranReciter(name: 'فارس عباد', folder: 'frs_a', server: 8),
-    QuranReciter(name: 'سعود الشريم', folder: 'shur', server: 7),
-    QuranReciter(name: 'رعد محمد الكردي', folder: 'raad', server: 16),
-    QuranReciter(name: 'خالد الجليل', folder: 'jlel', server: 10),
-    QuranReciter(name: 'هزاع البلوشي', folder: 'hazza', server: 11),
-    QuranReciter(name: 'وديع اليمني', folder: 'wde3', server: 6),
-    QuranReciter(name: 'إسلام صبحي', folder: 'shb', server: 14),
-    QuranReciter(name: 'علي جابر', folder: 'jabr', server: 11),
-    QuranReciter(name: 'صلاح بو خاطر', folder: 'bu_khtr', server: 8),
-    QuranReciter(name: 'أبو بكر الشاطري', folder: 'shatri', server: 11),
-    QuranReciter(name: 'إدريس أبكر', folder: 'abkr', server: 6),
-    QuranReciter(name: 'منصور السالمي', folder: 'mansor', server: 14),
-    QuranReciter(name: 'عبد الرشيد صوفي', folder: 'sof_g', server: 9),
+    QuranReciter(name: 'عبد الرحمن السديس', folder: 'sds', server: 11, imageUrl: 'https://www.assabile.com/media/photo/full_size/abdurrahman-as-sudais-40.png'),
+    QuranReciter(name: 'مشاري بن راشد العفاسي', folder: 'afs', server: 8, imageUrl: 'https://www.assabile.com/media/photo/full_size/mishary-rashid-alafasy-42.png'),
+    QuranReciter(name: 'محمود خليل الحصري', folder: 'husr', server: 13, imageUrl: 'https://www.assabile.com/media/photo/full_size/mahmoud-khalil-al-hussary-12.png'),
+    QuranReciter(name: 'محمد صديق المنشاوي', folder: 'minsh', server: 10, imageUrl: 'https://www.assabile.com/media/photo/full_size/mohamed-siddiq-el-minshawi-10.png'),
+    QuranReciter(name: 'ماهر المعيقلي', folder: 'maher', server: 12, imageUrl: 'https://www.assabile.com/media/photo/full_size/maher-al-mueaqly-1.png'),
+    QuranReciter(name: 'محمود علي البنا', folder: 'bna', server: 8, imageUrl: 'https://www.assabile.com/media/photo/full_size/mahmoud-ali-al-banna-21.png'),
+    QuranReciter(name: 'ياسر الدوسري', folder: 'yasser', server: 11, imageUrl: 'https://www.assabile.com/media/photo/full_size/yasser-al-dosari-808.png'),
+    QuranReciter(name: 'عبد الباسط عبد الصمد', folder: 'basit', server: 7, imageUrl: 'https://www.assabile.com/media/photo/full_size/abdul-basit-abdul-samad-11.png'),
+    QuranReciter(name: 'سعد الغامدي', folder: 's_gmd', server: 7, imageUrl: 'https://www.assabile.com/media/photo/full_size/saad-el-ghamidi-143.png'),
+    QuranReciter(name: 'أحمد بن علي العجمي', folder: 'ajm', server: 10, imageUrl: 'https://www.assabile.com/media/photo/full_size/ahmed-al-ajmi-6.png'),
+    QuranReciter(name: 'ناصر القطامي', folder: 'qtm', server: 6, imageUrl: 'https://www.assabile.com/media/photo/full_size/nasser-al-qatami-458.png'),
+    QuranReciter(name: 'فارس عباد', folder: 'frs_a', server: 8, imageUrl: 'https://www.assabile.com/media/photo/full_size/fares-abbad-24.png'),
+    QuranReciter(name: 'سعود الشريم', folder: 'shur', server: 7, imageUrl: 'https://www.assabile.com/media/photo/full_size/saud-shuraim-41.png'),
+    QuranReciter(name: 'رعد محمد الكردي', folder: 'raad', server: 16, imageUrl: 'https://www.assabile.com/media/photo/full_size/raad-mohammad-al-kurdi-12328.png'),
+    QuranReciter(name: 'خالد الجليل', folder: 'jlel', server: 10, imageUrl: 'https://www.assabile.com/media/photo/full_size/khalid-al-jalil-2226.png'),
+    QuranReciter(name: 'هزاع البلوشي', folder: 'hazza', server: 11, imageUrl: 'https://www.assabile.com/media/photo/full_size/hazza-al-balushi-11880.png'),
+    QuranReciter(name: 'وديع اليمني', folder: 'wde3', server: 6, imageUrl: 'https://www.assabile.com/media/photo/full_size/wadi-al-yamani-6569.png'),
+    QuranReciter(name: 'إسلام صبحي', folder: 'shb', server: 14, imageUrl: 'https://www.assabile.com/media/photo/full_size/islam-sobhi-12151.png'),
+    QuranReciter(name: 'علي جابر', folder: 'jabr', server: 11, imageUrl: 'https://www.assabile.com/media/photo/full_size/ali-jaber-39.png'),
+    QuranReciter(name: 'صلاح بو خاطر', folder: 'bu_khtr', server: 8, imageUrl: 'https://www.assabile.com/media/photo/full_size/salah-al-budair-545.png'),
+    QuranReciter(name: 'أبو بكر الشاطري', folder: 'shatri', server: 11, imageUrl: 'https://www.assabile.com/media/photo/full_size/abu-bakr-al-shatri-4.png'),
+    QuranReciter(name: 'إدريس أبكر', folder: 'abkr', server: 6, imageUrl: 'https://www.assabile.com/media/photo/full_size/idrees-abkar-2169.png'),
+    QuranReciter(name: 'منصور السالمي', folder: 'mansor', server: 14, imageUrl: 'https://www.assabile.com/media/photo/full_size/mansour-al-salimi-11116.png'),
+    QuranReciter(name: 'عبد الرشيد صوفي', folder: 'sof_g', server: 9, imageUrl: 'https://www.assabile.com/media/photo/full_size/abdirashid-ali-sufi-352.png'),
   ];
 
   final repository = QuranRepository();
@@ -290,7 +290,26 @@ class _QuranScreenState extends State<QuranScreen> {
             value: reciter,
             isExpanded: true,
             dropdownColor: AppColors.surface,
-            items: reciters.map((item) => DropdownMenuItem(value: item, child: Text(item.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)))).toList(),
+            items: reciters.map((item) => DropdownMenuItem(
+              value: item,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                ClipOval(
+                  child: Image.network(
+                    item.imageUrl,
+                    width: 30,
+                    height: 30,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox(
+                      width: 30,
+                      height: 30,
+                      child: Icon(Icons.person_rounded, color: AppColors.gold, size: 22),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(child: Text(item.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+              ]),
+            )).toList(),
             onChanged: (value) async {
               if (value == null) return;
               final wasPlaying = audio.playing;
