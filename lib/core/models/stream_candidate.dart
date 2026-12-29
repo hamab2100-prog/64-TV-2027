@@ -149,7 +149,7 @@ class StreamQualityDiscovery {
     final options = <StreamQualityOption>[
       StreamQualityOption(label: 'تلقائي', url: baseUri.toString(), isAuto: true),
     ];
-    final lines = manifest.replaceAll('\\r', '').split('\\n');
+    final lines = manifest.split('\\n').map((line) => line.replaceAll('\\r', '')).toList();
     Map<String, String>? pending;
     for (final raw in lines) {
       final line = raw.trim();
