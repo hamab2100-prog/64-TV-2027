@@ -11,14 +11,16 @@ This branch is the Flutter/Dart application path. The legacy Android implementat
 - Live TV reads the existing Supabase Storage `text.txt` playlist, parses M3U/simple text formats, categories, channel names, logos and per-channel HTTP headers, and merges enabled CS3 Live content.
 - Live TV has separate category/channel focus, explicit OK-to-play behavior, first-channel focus after category changes, a mini-player, play/pause and animated fullscreen expansion.
 - Movies and Series consume real CS3 provider catalogs, show posters and metadata, support search, load series seasons/episodes and resolve plugin playback links.
-- Media playback has play/pause, seek slider and bounded 10-second skip controls, with controller cleanup on route exit and failure.
+- Media playback has play/pause, seek slider and bounded 10-second skip controls. CS3 combined server URLs are parsed and initialization tries alternate sources when the first source fails.
 - Quran loads the 114-surah index and Arabic ayah text from AlQuran Cloud, includes the 24-entry legacy reciter list, surah search, actual Mushaf page grouping/navigation, previous/next surah controls, audio progress/seek controls and progress-based current-ayah emphasis.
 - Admin Room supports local `.cs3` import, remote catalog/repository URLs, persistent custom repository URL, static compatibility report, SHA-256 approval for unsigned packages, explicit plugin activation/deactivation, removal and runtime diagnostics.
 - Settings includes app identity and signing-certificate SHA-256 diagnostics; these are informational checks, not a claim that a device or app is tamper-proof.
-- Admin Room accepts direct remote `.cs3` URLs as well as repository/catalog URLs, and checks GitHub Releases, downloads APK assets in-app, verifies the optional SHA-256 digest, package identifier and signing certificate against the installed app, then opens Android's user-approved installer. It requests the unknown-app install permission only when Android requires it.
+- Admin Room accepts direct remote `.cs3` URLs and repository/catalog URLs; repository catalogs are expanded before the user selects an individual plugin, and remote plugin downloads require HTTPS. The update checker still points to a private GitHub repository, so release lookup needs a public update feed or authenticated backend before production.
 - Android MethodChannel bridge reuses `cloudstream-runtime` for CS3 registration, DEX loading, content routing, series details and playback-link extraction.
 - CS3 module includes common AndroidX preference, fragment, appcompat, Material and lifecycle dependencies used by real provider plugins.
-- Flutter tests exist for playlist parsing, Quran models and the home shell. They are intentionally deferred until the feature implementation pass is complete.
+- Flutter tests cover playlist parsing, Quran models, the home shell, nested add-on catalogs and multi-server playback URL parsing. Additional CS3 JVM regression tests cover archive limits, signature verification, registry recovery, provider cleanup and section routing; the audit additions have not yet been run.
+
+See [the detailed source audit and remaining blockers](docs/FLUTTER_CODE_AUDIT.md) before running the next APK build.
 
 ## CS3 security boundary
 
@@ -30,11 +32,11 @@ This branch is the Flutter/Dart application path. The legacy Android implementat
 
 ## Remaining before release sign-off
 
-- Complete source-level parity inventory for legacy account/subscription and decide whether to add a general football match-information area. The previous local subscription list contains embedded credentials and must not be copied into the Flutter app as plaintext authentication. The legacy subscription implementation contains hard-coded local credentials; those must not be copied into the Flutter app as plaintext authentication.
+- Complete source-level parity inventory for legacy account/subscription. No verified authentication/subscription backend endpoint or schema is present in this branch; local hard-coded credentials must not be copied into the Flutter app as plaintext authentication.
 - Decide and implement a secure account/authentication backend if account login is still required.
 - Validate actual CS3 packages (including OscarTv and other user-selected packages), provider sync, headers, playback, storage persistence and failure recovery on Android.
 - Verify Quran audio URLs, reader behavior, page navigation and approximate progress-based ayah emphasis on device. Any future football estimates must remain informational only, must not include betting/wagering flows, and must not present fabricated probabilities as verified analysis.
-- Automatic CI triggers are enabled for the migration branch and PR to main. Run one consolidated final pass: Dart analysis/tests, Kotlin/native tests, generated Android host build, APK artifact and repository diff review.
+- GitHub Actions is manual-only while the source audit is in progress. After the source fixes are reviewed together, run one consolidated final pass: Dart analysis/tests, Kotlin/native tests, generated Android host build, APK artifact and repository diff review.
 - Install and test on a phone and Android TV/TV Box with D-pad/remote. No real-device validation is claimed until performed.
 
 ## Build
