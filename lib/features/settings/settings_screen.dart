@@ -36,7 +36,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final package = await PackageInfo.fromPlatform();
     if (!mounted) return;
     setState(() {
-      _startSection = prefs.getString('64tv.start_section') ?? 'home';
+      final savedSection = prefs.getString('64tv.start_section');
+      _startSection = _startOptions.containsKey(savedSection) ? savedSection! : 'home';
       _version = '${package.version}+${package.buildNumber}';
       _loading = false;
     });
