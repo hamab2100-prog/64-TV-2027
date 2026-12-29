@@ -1,44 +1,53 @@
-name: Flutter foundation
+name: Flutter + Android integration
 
 on:
   push:
     branches: [migration/flutter-foundation]
     paths:
       - 'flutter_app/**'
+      - 'app/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle/**'
       - '.github/workflows/flutter-foundation.yml'
   pull_request:
     branches: [migration/flutter-foundation]
     paths:
       - 'flutter_app/**'
+      - 'app/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle/**'
       - '.github/workflows/flutter-foundation.yml'
   workflow_dispatch:
 
 jobs:
   analyze-test-build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: flutter_app
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-      - name: Generate Android runner
-        run: flutter create --platforms=android --project-name sixty_four_tv .
-      - name: Resolve packages
+      - name: Generate Flutter add-to-app module
+        working-directory: flutter_app
+        run: flutter create --template=module --org com.sixtyfourtv --project-name sixty_four_tv .
+      - name: Resolve Flutter module packages
+        working-directory: flutter_app
         run: flutter pub get
-      - name: Analyze
+      - name: Analyze Flutter
+        working-directory: flutter_app
         run: flutter analyze
-      - name: Test
+      - name: Test Flutter
+        working-directory: flutter_app
         run: flutter test
-      - name: Build debug APK
-        run: flutter build apk --debug
-      - name: Upload debug APK
+      - name: Build integrated Android app
+        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Upload integrated debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: 64tv-flutter-debug-apk
-          path: flutter_app/build/app/outputs/flutter-apk/app-debug.apk
+          name: 64tv-integrated-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
