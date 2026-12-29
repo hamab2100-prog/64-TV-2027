@@ -1009,10 +1009,13 @@ class MultiPluginManagerTest {
     fun registryStoreInvokesOnErrorCallbackForCorruptJson() {
         val file = tempDir.newFile("corrupt_registry.json")
         file.writeText("{not valid json")
-        var capturedError = ""
-        val store = PluginRegistryStore(file, onError = { capturedError = it })
+        val capturedErrors = mutableListOf<String>()
+        val store = PluginRegistryStore(file, onError = { capturedErrors.add(it) })
         val snapshot = store.load()
         assertTrue(snapshot.plugins.isEmpty())
-        assertTrue("Expected error callback to be invoked", capturedError.contains("Failed to read plugin registry"))
+        assertTrue(
+            "Expected corrupt primary registry to be reported",
+            capturedErrors.any { it.contains("Failed to read plugin registry") }
+        )
     }
 }
