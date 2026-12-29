@@ -79,7 +79,7 @@ class _QuranScreenState extends State<QuranScreen> {
 
   Future<void> _loadAyahs(QuranSurah surah) async {
     await audio.stop();
-    setState(() { selected = surah; loadingText = true; error = null; });
+    setState(() { selected = surah; loadingText = true; ayahs = const []; error = null; });
     try {
       final result = await repository.fetchAyahs(surah.number);
       if (mounted) setState(() { ayahs = result; _selectedPage = result.isEmpty ? null : result.first.page; loadingText = false; });
@@ -194,7 +194,9 @@ class _QuranScreenState extends State<QuranScreen> {
           ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
           : selected == null
               ? const Center(child: Text('اختر سورة'))
-              : Column(children: [
+              : error != null && ayahs.isEmpty
+                  ? Center(child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)))
+                  : Column(children: [
                   Text(selected!.name, style: const TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.bold)),
                   Text('${selected!.ayahCount} آية', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                   if (readingMode && pages.isNotEmpty)
