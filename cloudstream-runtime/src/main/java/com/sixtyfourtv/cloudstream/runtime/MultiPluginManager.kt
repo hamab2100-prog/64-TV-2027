@@ -891,7 +891,8 @@ class MultiPluginManager(
                 // With no single target assignment, preserve each item's detected section so
                 // mixed Live/VOD providers never leak content across the app's sections.
                 val sourceItems = if (record?.assignedSections?.size == 1 &&
-                    record.assignedSections.contains(section)
+                    record.assignedSections.contains(section) &&
+                    !record.detectedSections.contains(section)
                 ) {
                     state.sections.values.flatMap { it.items }
                 } else {
