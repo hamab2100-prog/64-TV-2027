@@ -144,6 +144,8 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
       );
     } on PlatformException catch (error) {
       if (mounted) _message(error.message ?? 'تعذر تحميل تفاصيل المسلسل.');
+    } catch (error) {
+      if (mounted) _message(error.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -242,6 +244,8 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
                           FilledButton(onPressed: _load, child: const Text('إعادة تحميل')),
                         ]),
                       ))
+                    : _visibleItems.isEmpty
+                    ? const Center(child: Text('لا توجد نتائج مطابقة لبحثك.', style: TextStyle(color: AppColors.muted)))
                     : LayoutBuilder(builder: (context, constraints) {
                         final columns = constraints.maxWidth > 1000 ? 5 : constraints.maxWidth > 650 ? 4 : 2;
                         return GridView.builder(
@@ -354,14 +358,14 @@ class _PluginVideoPlayer extends StatelessWidget {
           Row(children: [
             Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-            IconButton(onPressed: () => controller.seekTo(value.position - const Duration(seconds: 10)),
+            IconButton(onPressed: () => controller.seekTo(Duration(milliseconds: (value.position.inMilliseconds - 10000).clamp(0, value.duration.inMilliseconds))),
               color: Colors.white, icon: const Icon(Icons.replay_10_rounded)),
             IconButton.filled(
               onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
               style: IconButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
               icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
             ),
-            IconButton(onPressed: () => controller.seekTo(value.position + const Duration(seconds: 10)),
+            IconButton(onPressed: () => controller.seekTo(Duration(milliseconds: (value.position.inMilliseconds + 10000).clamp(0, value.duration.inMilliseconds))),
               color: Colors.white, icon: const Icon(Icons.forward_10_rounded)),
           ]),
           Row(children: [
