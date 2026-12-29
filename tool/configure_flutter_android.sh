@@ -10,9 +10,9 @@ test -f "$ANDROID_DIR/app/build.gradle.kts"
 # Flutter's newest template currently selects AGP 9, whose deprecated-DSL checks
 # reject the existing CloudStream Android library DSL. Pin a compatible AGP 8.13
 # toolchain for this host until the runtime module is migrated to AGP 9's new DSL.
-sed -i 's/id("com.android.application") version "[^"]*"/id("com.android.application") version "8.13.2"/' \
+sed -i 's/id("com.android.application") version "[^"]*"/id("com.android.application") version "9.1.1"/' \
   "$ANDROID_DIR/settings.gradle.kts"
-sed -i 's#gradle-[0-9.]*-\(all\|bin\)\.zip#gradle-8.13-\1.zip#' \
+sed -i 's#gradle-[0-9.]*-\(all\|bin\)\.zip#gradle-9.3.1-\1.zip#' \
   "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties"
 sed -i '/^android\.builtInKotlin=/d; /^android\.newDsl=/d' "$ANDROID_DIR/gradle.properties"
 
@@ -31,29 +31,12 @@ cp "$ROOT_DIR/gradle/libs.versions.toml" "$ANDROID_DIR/gradle/libs.versions.toml
 # Do not request a second, versioned AGP alias from the included library module:
 # Gradle cannot compare that request with Flutter's classpath-loaded plugin.
 sed -i \
-  -e 's/alias(libs.plugins.android.library)/id("com.android.library")\n    id("org.jetbrains.kotlin.android")/' \
+  -e 's/alias(libs.plugins.android.library)/id("com.android.library")/' \
+  -e 's/^android {/extensions.configure<com.android.build.api.dsl.LibraryExtension> {/' \
   -e 's/compileSdk { version = release(36) { minorApiLevel = 1 } }/compileSdk = 36/' \
   "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"
 
-# Match Kotlin bytecode target to the runtime module's Java 11 compatibility.
-if ! grep -q 'KotlinCompile' "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"; then
-  python3 - "$ROOT_DIR/cloudstream-runtime/build.gradle.kts" <<'PY'
-import sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-source = path.read_text()
-block = """tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
-    }
-}
-
-"""
-source = source.replace("dependencies {", block + "dependencies {", 1)
-path.write_text(source)
-PY
-fi
+# AGP 9 built-in Kotlin inherits the bytecode target from Android compileOptions.
 
 if ! grep -q 'include(":cloudstream-runtime")' "$ANDROID_DIR/settings.gradle.kts"; then
   cat >> "$ANDROID_DIR/settings.gradle.kts" <<'GRADLE'
