@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +17,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  static const _native = MethodChannel('64tv/cs3');
   static const _startOptions = <String, String>{
     'home': 'الرئيسية',
     'live': 'البث المباشر',
@@ -27,6 +29,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _startSection = 'home';
   String _version = '...';
   bool _loading = true;
+  bool _checkingIntegrity = false;
   final _playlistController = TextEditingController(text: PlaylistRepository.defaultPlaylistUrl);
 
   @override
@@ -52,6 +55,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _playlistController.dispose();
     super.dispose();
+  }
+
+  Future<void> _inspectAppIntegrity() async {
+    setState(() => _checkingIntegrity = true);
+    try {
+      final report = await _native.invokeMapMethod<String, dynamic>('inspectAppIntegrity');
+      if (!mounted || report == null) return;
+      final certificates = (report['signingCertSha256'] as List<dynamic>? ?? const [])
+          .map((value) => value.toString())
+          .toList(growable: false);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: const Text('تقرير سلامة التطبيق'),
+          content: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('اسم الحزمة: ${report['packageName'] ?? 'غير متاح'}', textDirection: TextDirection.ltr),
+              Text('الإصدار: ${report['versionName'] ?? ''} (${report['versionCode'] ?? ''})'),
+              Text('نوع البناء: ${report['isDebuggable'] == true ? 'تطوير / Debug' : 'إصدار عادي / Release'}'),
+              const SizedBox(height: 10),
+              const Text('بصمة شهادة التوقيع SHA-256:', style: TextStyle(color: AppColors.goldBright)),
+              const SizedBox(height: 6),
+              if (certificates.isEmpty)
+                const Text('تعذر قراءة شهادة التوقيع.')
+              else
+                ...certificates.map((value) => SelectableText(value, textDirection: TextDirection.ltr)),
+              const SizedBox(height: 10),
+              const Text(
+                'هذا التقرير تشخيص محلي فقط؛ لا يثبت سلامة نظام الجهاز ولا يمنع تعديل التطبيق أو تجاوز الفحوصات.',
+                style: TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق'))],
+        ),
+      );
+    } on PlatformException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message ?? 'تعذر فحص سلامة التطبيق.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _checkingIntegrity = false);
+    }
   }
 
   Future<void> _savePlaylistUrl() async {
@@ -153,6 +200,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Text('64 TV', style: TextStyle(color: AppColors.goldBright, fontSize: 22, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
               Text('الإصدار $_version', style: const TextStyle(color: AppColors.muted)),
+              const SizedBox(height: 10),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.verified_user_outlined, color: AppColors.gold),
+                title: const Text('فحص هوية الحزمة وشهادة التوقيع'),
+                subtitle: const Text('عرض معرّف التطبيق وبصمة SHA-256 لشهادة التوقيع'),
+                trailing: _checkingIntegrity
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.gold))
+                    : const Icon(Icons.chevron_left_rounded, color: AppColors.gold),
+                onTap: _checkingIntegrity ? null : _inspectAppIntegrity,
+              ),
               const SizedBox(height: 10),
               const Text(
                 'واجهة Flutter موحدة للهاتف والتلفاز. يتم تشغيل إضافات CS3 داخل عملية التطبيق ولا تعمل ضمن بيئة عزل أمنية.',
