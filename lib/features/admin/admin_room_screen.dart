@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
@@ -155,11 +157,26 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
       final selection = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['cs3'],
-        withData: true,
+        withReadStream: true,
       );
       if (selection == null) return;
       final file = selection.files.single;
-      final bytes = file.bytes;
+      const maxBytes = 20 * 1024 * 1024;
+      if (file.size <= 0 || file.size > maxBytes) {
+        _notice('يجب أن يكون حجم ملف CS3 بين 1 بايت و20 MB.');
+        return;
+      }
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && file.readStream != null) {
+        final builder = BytesBuilder(copy: false);
+        var total = 0;
+        await for (final chunk in file.readStream!) {
+          total += chunk.length;
+          if (total > maxBytes) throw Exception('حجم ملف CS3 يتجاوز 20 MB.');
+          builder.add(chunk);
+        }
+        bytes = builder.takeBytes();
+      }
       if (bytes == null || bytes.isEmpty) {
         _notice('تعذر قراءة الملف المختار. أعد اختياره.');
         return;
