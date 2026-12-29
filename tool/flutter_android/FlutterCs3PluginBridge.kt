@@ -401,7 +401,9 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
             // silently loading or has already failed during DEX/provider initialization.
             manager.launchSyncPlugin(next).join()
         } else {
-            manager.syncPlugin(next)
+            // Unregister provider classes and cancel any in-flight sync while retaining cache.
+            manager.removePlugin(pluginId, clearCache = false)
+            manager.markDisabled(next)
         }
         return listPlugins().first { it["pluginId"] == pluginId }
     }
