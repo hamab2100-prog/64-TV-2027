@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import '../lib/data/addon_repository.dart';
+import 'package:sixty_four_tv/data/addon_repository.dart';
 
 void main() {
   test('loads nested pluginLists and resolves relative CS3 URLs', () async {
