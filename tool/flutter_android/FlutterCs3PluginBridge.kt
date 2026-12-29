@@ -440,7 +440,11 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
             .get()
             .build()
 
-        http.newCall(request).execute().use { response ->
+        val updater = http.newBuilder()
+            .readTimeout(120, TimeUnit.SECONDS)
+            .callTimeout(10, TimeUnit.MINUTES)
+            .build()
+        updater.newCall(request).execute().use { response ->
             require(response.isSuccessful) { "فشل تنزيل التحديث (HTTP ${response.code})." }
             val body = response.body ?: error("ملف التحديث فارغ.")
             require(body.contentLength() <= 0 || body.contentLength() <= MAX_APK_BYTES) {
