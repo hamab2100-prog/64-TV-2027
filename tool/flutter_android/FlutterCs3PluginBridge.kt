@@ -303,7 +303,7 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         repoUrl: String
     ): List<Map<String, Any?>> {
         val url = PluginRepositoryParser.normalizeUrl(rawUrl)
-        require(PluginRepositoryParser.isValidHttpUrl(url) && PluginRepositoryParser.isDirectCs3Url(url)) {
+        require(PluginRepositoryParser.isValidHttpUrl(url) && Uri.parse(url).scheme.equals("https", true) && PluginRepositoryParser.isDirectCs3Url(url)) {
             "اختر إضافة CS3 من قائمة المستودع أولاً؛ لا يتم تنزيل المستودع كاملاً دفعة واحدة"
         }
         val bytes = fetchBytes(url, MAX_CS3_BYTES)
