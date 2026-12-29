@@ -61,7 +61,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
             })
             .where((item) => item.url.isNotEmpty && (item.pluginId?.isNotEmpty ?? false))
             .toList(growable: false);
-      } on PlatformException {
+      } catch (_) {
         // Keep the public playlist usable if the optional native CS3 bridge is unavailable.
       }
       final channels = [...localChannels, ...pluginChannels];
@@ -115,6 +115,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         }
         if (streamUrl.isEmpty) throw Exception('لم تُرجع إضافة البث رابطاً صالحاً.');
       }
+      if (!mounted) return;
       final controller = VideoPlayerController.networkUrl(Uri.parse(streamUrl), httpHeaders: headers);
       pendingController = controller;
       await controller.initialize();
