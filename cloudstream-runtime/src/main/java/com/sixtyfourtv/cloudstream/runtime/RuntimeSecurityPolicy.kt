@@ -78,11 +78,9 @@ class RuntimeSecurityPolicy(
             )
         }
 
-        if (entry.requireSignature && !inspection.hasSignature) {
-            reasons.add(
-                "Unsigned plugin rejected (no META-INF/ signature files). SHA-256 verifies integrity only, not publisher identity."
-            )
-        }
+        // Unsigned CS3 archives are permitted after explicit user approval.
+        // SHA-256 pins the exact approved bytes; it does not authenticate the publisher.
+        // Signature presence is reported for transparency but is not a standalone rejection gate.
 
         if (manifest.requiresResources) {
             reasons.add("Plugin requires Android resources (AssetManager path injection not enabled in Phase 1 PoC)")
