@@ -22,6 +22,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Generate Android platform host
+        run: flutter create --platforms=android --project-name sixty_four_tv --org com.sixtyfourtv .
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -30,3 +33,13 @@ jobs:
 
       - name: Run Flutter tests
         run: flutter test --no-pub
+
+      - name: Build Android debug APK
+        run: flutter build apk --debug --no-pub
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: 64-tv-flutter-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
