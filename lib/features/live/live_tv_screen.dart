@@ -113,10 +113,19 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         if (streamUrl.isEmpty) throw Exception('لم تُرجع إضافة البث رابطاً صالحاً.');
       }
       final controller = VideoPlayerController.networkUrl(Uri.parse(streamUrl), httpHeaders: headers);
-      if (mounted) setState(() => _player = controller);
-      await controller.initialize();
-      await controller.play();
-      if (mounted) setState(() {});
+      try {
+        await controller.initialize();
+        if (!mounted) {
+          await controller.dispose();
+          return;
+        }
+        setState(() => _player = controller);
+        await controller.play();
+        if (mounted) setState(() {});
+      } catch (_) {
+        await controller.dispose();
+        rethrow;
+      }
     } catch (error) {
       if (mounted) {
         setState(() => _error = 'تعذر تشغيل القناة: $error');
