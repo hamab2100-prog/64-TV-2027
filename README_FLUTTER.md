@@ -7,7 +7,7 @@ This branch is the Flutter/Dart application path. The legacy Android implementat
 - Arabic RTL Flutter app shell with a shared black/gold theme, responsive home, four main sections, focus scaling and a date/time header.
 - Original Live TV, Movies, Series and Quran card artwork reused from the legacy repository.
 - Persistent start-page preference, configurable Live TV playlist URL and a separate Settings screen; Admin Room is opened from Settings.
-- Live TV reads the existing Supabase Storage `text.txt` playlist, parses M3U/simple text formats, categories, channel names and logos, and merges enabled CS3 Live content.
+- Live TV reads the existing Supabase Storage `text.txt` playlist, parses M3U/simple text formats, categories, channel names, logos and per-channel HTTP headers, and merges enabled CS3 Live content.
 - Live TV has separate category/channel focus, explicit OK-to-play behavior, first-channel focus after category changes, a mini-player, play/pause and animated fullscreen expansion.
 - Movies and Series consume real CS3 provider catalogs, show posters and metadata, support search, load series seasons/episodes and resolve plugin playback links.
 - Media playback has play/pause, seek slider and bounded 10-second skip controls, with controller cleanup on route exit and failure.
