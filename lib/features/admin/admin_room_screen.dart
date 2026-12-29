@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/models/addon_item.dart';
 import '../../core/theme/app_colors.dart';
@@ -37,7 +38,18 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
   @override
   void initState() {
     super.initState();
-    _loadCatalog();
+    _restoreCatalogSource();
+  }
+
+  Future<void> _restoreCatalogSource() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('64tv.cs3.catalog_url');
+    if (!mounted) return;
+    if (saved != null && saved.isNotEmpty) {
+      _activeUrl = saved;
+      _urlController.text = saved;
+    }
+    await _loadCatalog();
   }
 
   Future<void> _checkForUpdates() async {
@@ -279,6 +291,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
       return;
     }
     setState(() => _activeUrl = uri.toString());
+    SharedPreferences.getInstance().then((prefs) => prefs.setString('64tv.cs3.catalog_url', _activeUrl));
     _loadCatalog();
   }
 
