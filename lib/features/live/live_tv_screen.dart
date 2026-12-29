@@ -342,7 +342,10 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: focused || selected ? AppColors.gold : Colors.transparent),
+                      border: Border.all(color: Colors.transparent),
+                      boxShadow: focused
+                          ? [BoxShadow(color: AppColors.gold.withValues(alpha: .22), blurRadius: 18, offset: const Offset(0, 6))]
+                          : const [],
                     ),
                     child: Row(children: [
                       if (imageUrl != null && imageUrl.isNotEmpty) ...[
