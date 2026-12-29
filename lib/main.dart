@@ -200,7 +200,6 @@ class _TopBar extends StatelessWidget {
             ),
             const Spacer(),
             IconButton(
-              autofocus: true,
               tooltip: 'الإعدادات',
               onPressed: onSettings,
               icon: const Icon(Icons.settings_outlined, color: AppColors.gold),
@@ -253,6 +252,7 @@ class _HomePage extends StatelessWidget {
                         title: card.title,
                         subtitle: card.subtitle,
                         icon: card.icon,
+                        autofocus: !isTv && index == 0,
                         onPressed: () => onOpen(card.section),
                       );
                     },
@@ -271,11 +271,13 @@ class _SectionCard extends StatefulWidget {
     required this.subtitle,
     required this.icon,
     required this.onPressed,
+    this.autofocus = false,
   });
   final String title;
   final String subtitle;
   final IconData icon;
   final VoidCallback onPressed;
+  final bool autofocus;
 
   @override
   State<_SectionCard> createState() => _SectionCardState();
@@ -290,6 +292,7 @@ class _SectionCardState extends State<_SectionCard> {
         duration: const Duration(milliseconds: 170),
         curve: Curves.easeOutCubic,
         child: Focus(
+          autofocus: widget.autofocus,
           onFocusChange: (value) => setState(() => focused = value),
           child: InkWell(
             onTap: widget.onPressed,
