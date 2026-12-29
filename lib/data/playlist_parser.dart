@@ -20,6 +20,7 @@ class PlaylistParser {
       if (line.isEmpty) continue;
 
       if (line.startsWith('#EXTINF:',)) {
+        headers.clear();
         final comma = line.lastIndexOf(',');
         title = comma >= 0 ? line.substring(comma + 1).trim() : _attribute(line, 'tvg-name');
         logo = _attribute(line, 'tvg-logo');
