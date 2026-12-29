@@ -18,7 +18,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
   String _section = 'all';
   bool _loading = false;
   String? _error;
-  String? _activeUrl;
+  String _activeUrl = AddonRepository.defaultCatalogUrl;
 
   List<AddonItem> get _visible => _section == 'all'
       ? _addons
@@ -27,7 +27,6 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
   @override
   void initState() {
     super.initState();
-    _activeUrl = AddonRepository.defaultCatalogUrl;
     _loadCatalog();
   }
 
@@ -37,7 +36,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
       _error = null;
     });
     try {
-      final result = await _repository.fetchCatalog(_activeUrl!);
+      final result = await _repository.fetchCatalog(_activeUrl);
       if (!mounted) return;
       setState(() {
         _addons = result;
