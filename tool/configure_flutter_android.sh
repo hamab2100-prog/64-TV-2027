@@ -190,43 +190,4 @@ if ! grep -q 'androidx.core.content.FileProvider' "$MANIFEST"; then
 fi
 
 
-# Align every Android module after its own DSL has finished configuring compileSdk.
-# The state guard avoids calling afterEvaluate on Flutter plugin projects that Gradle
-# has already evaluated, while still overriding their build.gradle compileSdk=34 value.
-ROOT_GRADLE="$ANDROID_DIR/build.gradle.kts"
-if ! grep -q 'Align Android application and library modules' "$ROOT_GRADLE"; then
-  cat >> "$ROOT_GRADLE" <<'GRADLE'
-
-subprojects {
-    val targetProject = this
-
-    plugins.withId("com.android.application") {
-        val applyCompileSdk36 = {
-            targetProject.extensions.configure<com.android.build.gradle.AppExtension> {
-                compileSdkVersion(36)
-            }
-        }
-        if (targetProject.state.executed) {
-            applyCompileSdk36()
-        } else {
-            targetProject.afterEvaluate { applyCompileSdk36() }
-        }
-    }
-
-    plugins.withId("com.android.library") {
-        val applyCompileSdk36 = {
-            targetProject.extensions.configure<com.android.build.gradle.LibraryExtension> {
-                compileSdkVersion(36)
-            }
-        }
-        if (targetProject.state.executed) {
-            applyCompileSdk36()
-        } else {
-            targetProject.afterEvaluate { applyCompileSdk36() }
-        }
-    }
-}
-GRADLE
-fi
-
 echo "Configured Flutter Android host with the existing 64 TV CS3 runtime."
