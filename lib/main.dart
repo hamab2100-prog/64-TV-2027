@@ -67,14 +67,6 @@ class _TvHomeShellState extends State<TvHomeShell> {
     if (mounted && matches.isNotEmpty) setState(() => selected = matches.first);
   }
 
-  static const sections = <TvSection, ({String title, IconData icon})>{
-    TvSection.home: (title: 'الرئيسية', icon: Icons.home_rounded),
-    TvSection.live: (title: 'البث المباشر', icon: Icons.live_tv_rounded),
-    TvSection.movies: (title: 'الأفلام', icon: Icons.movie_rounded),
-    TvSection.series: (title: 'المسلسلات', icon: Icons.video_library_rounded),
-    TvSection.quran: (title: 'القرآن الكريم', icon: Icons.menu_book_rounded),
-  };
-
   @override
   Widget build(BuildContext context) => Scaffold(
         body: SafeArea(
@@ -117,11 +109,7 @@ class _TvHomeShellState extends State<TvHomeShell> {
                                                     section: 'SERIES',
                                                     title: 'المسلسلات',
                                                   )
-                                                : _PlaceholderSection(
-                                        key: ValueKey(selected),
-                                        title: sections[selected]!.title,
-                                        description: _description(selected),
-                                      ),
+                                                : const SizedBox.shrink(),
                           ),
                         ),
                       ],
@@ -139,13 +127,6 @@ class _TvHomeShellState extends State<TvHomeShell> {
         ),
       );
 
-  String _description(TvSection section) => switch (section) {
-        TvSection.live => 'سيتم ربط القنوات والتصنيفات ومشغل البث في مرحلة نقل محرك Live TV.',
-        TvSection.movies => 'سيتم ربط مكتبة الأفلام ومصادر إضافات CS3.',
-        TvSection.series => 'سيتم ربط المسلسلات والمواسم والحلقات ومصادر CS3.',
-        TvSection.quran => 'سيتم نقل تجربة القرآن والتلاوات والقرّاء مع الحفاظ على وظائفها.',
-        TvSection.home => '',
-      };
 
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
@@ -420,38 +401,6 @@ abstract final class _TvHomeShellSections {
     (TvSection.series, 'المسلسلات', Icons.video_library_rounded),
     (TvSection.quran, 'القرآن الكريم', Icons.menu_book_rounded),
   ];
-}
-
-class _PlaceholderSection extends StatelessWidget {
-  const _PlaceholderSection({super.key, required this.title, required this.description});
-  final String title;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 700),
-          margin: const EdgeInsets.all(28),
-          padding: const EdgeInsets.all(36),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFF35312A)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.construction_rounded, color: AppColors.gold, size: 46),
-              const SizedBox(height: 18),
-              Text(title, style: const TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              Text(description, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 16, height: 1.7)),
-              const SizedBox(height: 12),
-              const Text('هذه شاشة تأسيسية؛ لم يتم نقل الوظائف القديمة إليها بعد.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.text, fontSize: 13)),
-            ],
-          ),
-        ),
-      );
 }
 
 class _BottomNavigation extends StatelessWidget {
