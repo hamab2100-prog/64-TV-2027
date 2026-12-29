@@ -1,13 +1,15 @@
 class QuranSurah {
-  const QuranSurah({required this.number, required this.name, required this.ayahCount});
+  const QuranSurah({required this.number, required this.name, required this.ayahCount, this.revelationType = ''});
   final int number;
   final String name;
   final int ayahCount;
+  final String revelationType;
 
   factory QuranSurah.fromJson(Map<String, dynamic> json) => QuranSurah(
         number: (json['number'] as num).toInt(),
         name: json['name'] as String? ?? '',
         ayahCount: (json['numberOfAyahs'] as num?)?.toInt() ?? 0,
+        revelationType: json['revelationType'] as String? ?? '',
       );
 }
 
