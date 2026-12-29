@@ -1,8 +1,10 @@
 name: Flutter validation
 
-# Keep validation manual while the source audit and migration fixes are in progress.
-# Re-enable push/PR triggers only after the consolidated audit is complete.
+# Validate every completed implementation push on the active Flutter migration branch.
 on:
+  push:
+    branches:
+      - flutter-native-rebuild
   workflow_dispatch:
 permissions:
   contents: read
