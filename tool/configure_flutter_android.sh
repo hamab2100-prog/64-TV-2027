@@ -50,6 +50,8 @@ cp "$ROOT_DIR/tool/flutter_android/FlutterCs3PluginBridge.kt" "$KOTLIN_DIR/Flutt
 cat > "$KOTLIN_DIR/MainActivity.kt" <<'KOTLIN'
 package com.sixtyfourtv.sixty_four_tv
 
+import android.os.Bundle
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
