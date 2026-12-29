@@ -101,7 +101,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     VideoPlayerController? pendingController;
     try {
       var streamUrl = channel.url;
-      var headers = <String, String>{};
+      var headers = Map<String, String>.from(channel.headers);
       if (channel.pluginId != null) {
         final playback = await _cs3.invokeMapMethod<String, dynamic>(
           'resolvePlayableLinks',
