@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/theme/app_colors.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key, required this.onOpenAdmin});
+  final VoidCallback onOpenAdmin;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  static const _startOptions = <String, String>{
+    'home': 'الرئيسية',
+    'live': 'البث المباشر',
+    'movies': 'الأفلام',
+    'series': 'المسلسلات',
+    'quran': 'القرآن الكريم',
+  };
+
+  String _startSection = 'home';
+  String _version = '...';
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final package = await PackageInfo.fromPlatform();
+    if (!mounted) return;
+    setState(() {
+      _startSection = prefs.getString('64tv.start_section') ?? 'home';
+      _version = '${package.version}+${package.buildNumber}';
+      _loading = false;
+    });
+  }
+
+  Future<void> _saveStartSection(String? value) async {
+    if (value == null || !_startOptions.containsKey(value)) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('64tv.start_section', value);
+    if (mounted) setState(() => _startSection = value);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('الإعدادات'),
+      foregroundColor: AppColors.goldBright,
+      backgroundColor: AppColors.background,
+    ),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          _panel(
+            icon: Icons.home_rounded,
+            title: 'صفحة بدء التشغيل',
+            child: _loading
+                ? const LinearProgressIndicator(color: AppColors.gold)
+                : DropdownButtonFormField<String>(
+                    value: _startSection,
+                    dropdownColor: AppColors.surface,
+                    decoration: const InputDecoration(
+                      labelText: 'افتح التطبيق على',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _startOptions.entries.map((entry) => DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    )).toList(),
+                    onChanged: _saveStartSection,
+                  ),
+          ),
+          const SizedBox(height: 12),
+          _panel(
+            icon: Icons.tune_rounded,
+            title: 'إدارة التطبيق',
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.extension_rounded, color: AppColors.gold),
+                title: const Text('غرفة الإدارة'),
+                subtitle: const Text('تحديث التطبيق وإدارة إضافات CS3 والمستودعات'),
+                trailing: const Icon(Icons.chevron_left_rounded, color: AppColors.gold),
+                onTap: widget.onOpenAdmin,
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _panel(
+            icon: Icons.info_outline_rounded,
+            title: 'حول 64 TV',
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('64 TV', style: TextStyle(color: AppColors.goldBright, fontSize: 22, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Text('الإصدار $_version', style: const TextStyle(color: AppColors.muted)),
+              const SizedBox(height: 10),
+              const Text(
+                'واجهة Flutter موحدة للهاتف والتلفاز. يتم تشغيل إضافات CS3 داخل عملية التطبيق ولا تعمل ضمن بيئة عزل أمنية.',
+                style: TextStyle(color: AppColors.muted, height: 1.6),
+              ),
+            ]),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _panel({required IconData icon, required String title, required Widget child}) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFF51452B)),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(icon, color: AppColors.gold),
+        const SizedBox(width: 10),
+        Text(title, style: const TextStyle(color: AppColors.goldBright, fontSize: 17, fontWeight: FontWeight.bold)),
+      ]),
+      const SizedBox(height: 14),
+      child,
+    ]),
+  );
+}
