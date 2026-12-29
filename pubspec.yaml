@@ -21,3 +21,9 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - app/src/main/res/drawable/img_app_icon_clean_1781088825402.png
+    - app/src/main/res/drawable/img_card_gold_livetv_1786575188848.jpg
+    - app/src/main/res/drawable/img_card_gold_quran_1786575221982.jpg
+    - app/src/main/res/drawable/img_card_movies_match_livetv_1786575783849.jpg
+    - app/src/main/res/drawable/img_card_series_match_livetv_1786575801402.jpg
