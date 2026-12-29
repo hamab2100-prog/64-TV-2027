@@ -21,6 +21,21 @@ https://stream.example/news
     expect(items.last.groupName, 'أخبار');
   });
 
+  test('preserves per-channel HTTP headers from M3U options', () {
+    const source = '''
+#EXTM3U
+#EXTINF:-1 group-title="رياضة",قناة محمية
+#EXTVLCOPT:http-user-agent=64TV-Test-Agent
+#EXTVLCOPT:http-referrer=https://ref.example/
+https://stream.example/live.m3u8
+''';
+    final items = parser.parse(source);
+
+    expect(items, hasLength(1));
+    expect(items.single.headers['User-Agent'], '64TV-Test-Agent');
+    expect(items.single.headers['Referer'], 'https://ref.example/');
+  });
+
   test('parses simple text group declarations and URL lines', () {
     const source = '''
 [قنوات الجزائر]
