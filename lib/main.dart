@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'core/theme/app_colors.dart';
 import 'features/admin/admin_room_screen.dart';
 import 'features/live/live_tv_screen.dart';
+import 'features/media/plugin_media_screen.dart';
 import 'features/quran/quran_screen.dart';
 
 void main() {
@@ -87,7 +88,19 @@ class _TvHomeShellState extends State<TvHomeShell> {
                                     ? const LiveTvScreen(key: ValueKey('live-tv'))
                                     : selected == TvSection.quran
                                         ? const QuranScreen(key: ValueKey('quran'))
-                                        : _PlaceholderSection(
+                                        : selected == TvSection.movies
+                                            ? const PluginMediaScreen(
+                                                key: ValueKey('movies'),
+                                                section: 'MOVIE',
+                                                title: 'الأفلام',
+                                              )
+                                            : selected == TvSection.series
+                                                ? const PluginMediaScreen(
+                                                    key: ValueKey('series'),
+                                                    section: 'SERIES',
+                                                    title: 'المسلسلات',
+                                                  )
+                                                : _PlaceholderSection(
                                         key: ValueKey(selected),
                                         title: sections[selected]!.title,
                                         description: _description(selected),
