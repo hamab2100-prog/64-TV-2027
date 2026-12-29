@@ -8,7 +8,7 @@ test -f "$ANDROID_DIR/settings.gradle.kts"
 test -f "$ANDROID_DIR/app/build.gradle.kts"
 
 # Flutter 3.50.4 requires Gradle 9.3.1+. Use AGP 9.1.1 and migrate the included
-# CloudStream library to the public AGP DSL and built-in Kotlin below.
+# CloudStream library to the public AGP DSL while retaining Kotlin plugin compatibility.
 sed -i 's/id("com.android.application") version "[^"]*"/id("com.android.application") version "9.1.1"/' \
   "$ANDROID_DIR/settings.gradle.kts"
 sed -i 's#gradle-[0-9.]*-\(all\|bin\)\.zip#gradle-9.3.1-\1.zip#' \
@@ -16,7 +16,7 @@ sed -i 's#gradle-[0-9.]*-\(all\|bin\)\.zip#gradle-9.3.1-\1.zip#' \
 # Flutter plugins still use the legacy Kotlin Android plugin. Keep AGP 9's
 # compatibility switches enabled until those third-party plugins migrate.
 if ! grep -q '^android\.builtInKotlin=' "$ANDROID_DIR/gradle.properties"; then
-  printf '\\nandroid.builtInKotlin=false\\nandroid.newDsl=false\\n' >> "$ANDROID_DIR/gradle.properties"
+  printf '\nandroid.builtInKotlin=false\nandroid.newDsl=false\n' >> "$ANDROID_DIR/gradle.properties"
 fi
 
 # Preserve the legacy Android package identifier so a correctly signed release can
@@ -34,7 +34,7 @@ cp "$ROOT_DIR/gradle/libs.versions.toml" "$ANDROID_DIR/gradle/libs.versions.toml
 # Do not request a second, versioned AGP alias from the included library module:
 # Gradle cannot compare that request with Flutter's classpath-loaded plugin.
 sed -i \
-  -e 's/alias(libs.plugins.android.library)/id("com.android.library")\\n    id("org.jetbrains.kotlin.android")/' \
+  -e 's/alias(libs.plugins.android.library)/id("com.android.library")\n    id("org.jetbrains.kotlin.android")/' \
   -e 's/^android {/extensions.configure<com.android.build.api.dsl.LibraryExtension> {/' \
   -e 's/compileSdk { version = release(36) { minorApiLevel = 1 } }/compileSdk = 36/' \
   "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"
