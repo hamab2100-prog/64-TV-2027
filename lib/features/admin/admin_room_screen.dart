@@ -122,7 +122,6 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
         _addons = result;
         _loading = false;
       });
-      await _loadInstalledPlugins();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -130,6 +129,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
         _loading = false;
       });
     }
+    await _loadInstalledPlugins();
   }
 
 
