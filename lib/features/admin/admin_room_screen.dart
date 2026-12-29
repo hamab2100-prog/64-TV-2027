@@ -362,13 +362,13 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
                 onTap: _pickAndImportCs3,
               ),
               const SizedBox(height: 22),
-              const Text('إضافة رابط مستودع', style: TextStyle(color: AppColors.goldBright, fontSize: 19, fontWeight: FontWeight.bold)),
+              const Text('رابط مستودع أو ملف CS3', style: TextStyle(color: AppColors.goldBright, fontSize: 19, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               TextField(
                 controller: _urlController,
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
-                  hintText: 'https://example.com/plugins.json',
+                  hintText: 'https://example.com/plugins.json أو plugin.cs3',
                   filled: true,
                   fillColor: AppColors.surface,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
