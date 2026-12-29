@@ -5,6 +5,8 @@ class PlaylistItem {
     this.logoUrl = '',
     this.groupName = 'Other',
     this.category = 'LIVE',
+    this.pluginId,
+    this.pluginItemUrl,
   });
 
   final String title;
@@ -12,4 +14,6 @@ class PlaylistItem {
   final String logoUrl;
   final String groupName;
   final String category;
+  final String? pluginId;
+  final String? pluginItemUrl;
 }
