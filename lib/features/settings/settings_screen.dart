@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../data/playlist_repository.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.onOpenAdmin});
@@ -24,6 +25,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _startSection = 'home';
   String _version = '...';
   bool _loading = true;
+  final _playlistController = TextEditingController(text: PlaylistRepository.defaultPlaylistUrl);
 
   @override
   void initState() {
@@ -39,8 +41,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final savedSection = prefs.getString('64tv.start_section');
       _startSection = _startOptions.containsKey(savedSection) ? savedSection! : 'home';
       _version = '${package.version}+${package.buildNumber}';
+      _playlistController.text = prefs.getString('64tv.live_playlist_url') ?? PlaylistRepository.defaultPlaylistUrl;
       _loading = false;
     });
+  }
+
+  @override
+  void dispose() {
+    _playlistController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _savePlaylistUrl() async {
+    final uri = Uri.tryParse(_playlistController.text.trim());
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل رابط HTTP أو HTTPS صالحاً.')));
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('64tv.live_playlist_url', uri.toString());
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ مصدر قائمة البث. سيُستخدم عند تحديث القنوات.')));
+    }
   }
 
   Future<void> _saveStartSection(String? value) async {
@@ -79,6 +101,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     )).toList(),
                     onChanged: _saveStartSection,
                   ),
+          ),
+          const SizedBox(height: 12),
+          _panel(
+            icon: Icons.live_tv_rounded,
+            title: 'مصدر قائمة البث المباشر',
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TextField(
+                controller: _playlistController,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(
+                  labelText: 'رابط ملف text.txt أو M3U',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
+                  onPressed: _savePlaylistUrl,
+                  child: const Text('حفظ مصدر البث'),
+                ),
+              ),
+            ]),
           ),
           const SizedBox(height: 12),
           _panel(
