@@ -46,40 +46,38 @@ jobs:
       - name: Run CS3 Android runtime unit tests
         run: cd android && ./gradlew :cloudstream-runtime:testDebugUnitTest --no-daemon --stacktrace
 
-      # Build one APK per Android CPU ABI. Devices install only the matching APK.
-      # Android 7.0 remains the minimum OS version (API 24).
+      # Produce exactly one release APK for modern 64-bit Android phones.
+      # Only ARM64 native libraries are packaged; no ABI split or extra APKs.
+      # Android 7.0 remains the minimum OS version (API 24), where supported
+      # ARM64 devices can install this build.
       # Keep R8/resource shrinking disabled until dynamic CS3 DEX loading has
       # dedicated release-mode compatibility tests and explicit keep rules.
-      - name: Build ABI-specific Android release APKs
-        run: flutter build apk --release --split-per-abi --no-pub
+      - name: Build single ARM64 Android release APK
+        run: flutter build apk --release --target-platform android-arm64 --no-pub
 
-      - name: Verify APK sizes and ABI contents
+      - name: Verify single APK size and ARM64 contents
         shell: bash
         run: |
           set -euo pipefail
-          out="build/app/outputs/flutter-apk"
+          apk="build/app/outputs/flutter-apk/app-release.apk"
           limit=$((35 * 1024 * 1024))
-          found=0
-          for abi in armeabi-v7a arm64-v8a x86_64; do
-            apk="$out/app-$abi-release.apk"
-            if [ -f "$apk" ]; then
-              found=1
-              bytes=$(stat -c '%s' "$apk")
-              mib=$(awk -v n="$bytes" 'BEGIN { printf "%.2f", n/1048576 }')
-              printf '%s: %s bytes (%s MiB)\n' "$abi" "$bytes" "$mib"
-              if [ "$bytes" -gt "$limit" ]; then
-                echo "::error::64 TV $abi APK exceeds the 35 MiB limit."
-                exit 1
-              fi
-            fi
-          done
-          test "$found" -eq 1
-          printf '\nAPK outputs:\n'
-          ls -lh "$out"/app-*-release.apk
+          test -s "$apk"
+          bytes=$(stat -c '%s' "$apk")
+          mib=$(awk -v n="$bytes" 'BEGIN { printf "%.2f", n/1048576 }')
+          printf 'Single ARM64 APK: %s bytes (%s MiB)\n' "$bytes" "$mib"
+          unzip -l "$apk" | grep -E 'lib/arm64-v8a/' | head -30
+          if unzip -l "$apk" | grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/'; then
+            echo "::error::Unexpected non-ARM64 native ABI found in APK."
+            exit 1
+          fi
+          if [ "$bytes" -gt "$limit" ]; then
+            echo "::error::64 TV ARM64 APK exceeds the 35 MiB target."
+            exit 1
+          fi
 
-      - name: Upload ABI-specific release APKs
+      - name: Upload single ARM64 release APK
         uses: actions/upload-artifact@v4
         with:
-          name: 64-tv-abi-release-apks
-          path: build/app/outputs/flutter-apk/app-*-release.apk
+          name: 64-tv-arm64-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
