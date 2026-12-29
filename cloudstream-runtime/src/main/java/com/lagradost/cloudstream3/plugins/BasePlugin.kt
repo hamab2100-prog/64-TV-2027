@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.utils.ExtractorApi
-import com.lagradost.cloudstream3.utils.extractorApis
 
 const val PLUGIN_TAG = "PluginInstance"
 
@@ -23,7 +22,7 @@ abstract class BasePlugin {
 
     fun registerExtractorAPI(element: ExtractorApi) {
         element.sourcePlugin = this.filename
-        extractorApis.add(element)
+        APIHolder.registerExtractorApi(element)
     }
 
     @Throws(Throwable::class)
