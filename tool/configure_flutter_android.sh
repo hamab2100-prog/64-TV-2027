@@ -117,6 +117,7 @@ if [ -f "$SOURCE_ICON" ]; then
   for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
     mkdir -p "$ANDROID_DIR/app/src/main/res/mipmap-$density"
     cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/mipmap-$density/ic_launcher.png"
+    cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/mipmap-$density/ic_launcher_round.png"
   done
   mkdir -p "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26"
   cat > "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" <<'XML'
