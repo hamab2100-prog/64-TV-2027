@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -104,7 +106,7 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
                       children: episodes.map((episode) => ListTile(
                         leading: const Icon(Icons.play_circle_outline, color: AppColors.gold),
                         title: Text(episode['title']?.toString() ?? 'حلقة'),
-                        subtitle: Text('الحلقة ' + (episode['episodeNumber']?.toString() ?? '')),
+                        subtitle: Text('الحلقة ${episode['episodeNumber'] ?? ''}'),
                         onTap: () {
                           Navigator.pop(dialogContext);
                           _play(
