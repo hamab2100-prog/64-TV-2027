@@ -93,6 +93,8 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       _error = null;
     });
     await old?.dispose();
+    if (!mounted) return;
+    VideoPlayerController? pendingController;
     try {
       var streamUrl = channel.url;
       var headers = <String, String>{};
@@ -113,26 +115,18 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         if (streamUrl.isEmpty) throw Exception('لم تُرجع إضافة البث رابطاً صالحاً.');
       }
       final controller = VideoPlayerController.networkUrl(Uri.parse(streamUrl), httpHeaders: headers);
-      try {
-        await controller.initialize();
-        if (!mounted) {
-          await controller.dispose();
-          return;
-        }
-        setState(() => _player = controller);
-        await controller.play();
-        if (mounted) setState(() {});
-      } catch (_) {
-        await controller.dispose();
-        rethrow;
-      }
+      pendingController = controller;
+      await controller.initialize();
+      if (!mounted) return;
+      setState(() => _player = controller);
+      await controller.play();
+      pendingController = null;
+      if (mounted) setState(() {});
     } catch (error) {
-      if (mounted) {
-        setState(() => _error = 'تعذر تشغيل القناة: $error');
-      }
+      await pendingController?.dispose();
+      if (mounted) setState(() { _player = null; _error = 'تعذر تشغيل القناة: $error'; });
     }
   }
-
   @override
   void dispose() {
     _repository.dispose();
@@ -255,7 +249,13 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                 Text(_selectedChannel!.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
                 const Text('اضغط OK على القناة نفسها لتوسيع المشغل', style: TextStyle(color: AppColors.muted, fontSize: 12)),
               ])),
-              IconButton(onPressed: () => _player!.value.isPlaying ? _player!.pause() : _player!.play(), icon: Icon(_player!.value.isPlaying ? Icons.pause : Icons.play_arrow)),
+              ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: _player!,
+                builder: (context, value, _) => IconButton(
+                  onPressed: () => value.isPlaying ? _player!.pause() : _player!.play(),
+                  icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
+                ),
+              ),
               IconButton(onPressed: _openFullScreen, icon: const Icon(Icons.fullscreen)),
             ]),
           ),
