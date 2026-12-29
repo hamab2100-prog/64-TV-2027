@@ -470,6 +470,13 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
             .callTimeout(10, TimeUnit.MINUTES)
             .build()
         updater.newCall(request).execute().use { response ->
+            val finalUrl = response.request.url
+            val finalHost = finalUrl.host.lowercase()
+            require(finalUrl.isHttps && (
+                finalHost == "github.com" ||
+                    finalHost == "githubusercontent.com" ||
+                    finalHost.endsWith(".githubusercontent.com")
+            )) { "تم تحويل رابط التحديث إلى مضيف غير موثوق." }
             require(response.isSuccessful) { "فشل تنزيل التحديث (HTTP ${response.code})." }
             val body = response.body ?: error("ملف التحديث فارغ.")
             require(body.contentLength() <= 0 || body.contentLength() <= MAX_APK_BYTES) {
