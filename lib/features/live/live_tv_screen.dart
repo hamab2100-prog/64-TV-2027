@@ -98,7 +98,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       _player = null;
       _error = null;
     });
-    await old?.dispose();
+    try {
+      await old?.dispose();
+    } catch (_) {
+      // A replaced stream may already have been disposed by its own route lifecycle.
+    }
     if (!mounted || requestId != _playRequestId) return;
     VideoPlayerController? controller;
     var published = false;
