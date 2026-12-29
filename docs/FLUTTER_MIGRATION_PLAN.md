@@ -1,0 +1,56 @@
+# 64 TV — Flutter-first migration contract
+
+## Product requirement
+
+The target is a complete Flutter/Dart application, not a Flutter screen embedded in the existing Compose application. The current Android implementation is the behavioral reference until each capability has been migrated and verified. The legacy Android implementation must remain available during migration and must not be deleted as part of the foundation phase.
+
+A migration item is complete only when its user-visible behavior, data flow, persistence, error handling, remote-control behavior, and relevant tests are present in the Flutter-first application.
+
+## Existing capability inventory
+
+The current repository contains the following implementation areas. These are migration inputs, not optional features:
+
+| Area | Existing implementation/reference | Required Flutter result |
+|---|---|---|
+| App shell and navigation | `DashboardScreen.kt`, `MainActivity.kt`, `IPTVViewModel.kt` | Flutter app shell, shared navigation state, responsive phone/TV layouts, Arabic RTL |
+| Live TV data and playlists | `PlaylistRepository.kt`, `CategoryListScreen.kt` | Dynamic category/channel parsing, logos, loading/error/empty states, selection and persistence |
+| Live TV viewing | `LiveTvThreeColumnView.kt`, `LiveMiniPlayer.kt`, `VideoPlayer.kt` | Category/channel navigation, mini-player, explicit OK-to-play behavior, expand-to-fullscreen, playback recovery |
+| Movies and series | `FreeMediaRepository.kt`, `MediaHomeScreen.kt`, `MediaDetailsScreen.kt`, `PluginMediaDetailsContent.kt` | Real content from configured sources/plugins, browse/search/details, seasons/episodes where supplied, playback |
+| CS3 / CloudStream plugins | `PluginHostController.kt`, `AddonsRepository.kt`, `cloudstream-runtime/` | Install/import, repository URL discovery, plugin registry, compatibility diagnostics, section routing, logs and lifecycle |
+| Plugin trust and integrity | `Cs3StaticInspector.kt`, `Cs3CompatibilityAnalyzer.kt`, `RuntimeSecurityPolicy.kt`, `MultiPluginManager.kt` | Preserve approval and integrity checks; unsigned packages are not rejected solely for lacking a signature; SHA-256 is integrity, not publisher authentication |
+| Quran | `QuranOverlay.kt`, `ArabicTranslationEngine.kt` | Preserve reciters, audio, surah navigation/search, reading mode, text pages, timed verse highlighting and remote navigation |
+| Admin room | `AdminPanelScreen.kt`, `AdminAddonsScreen.kt`, `AdminPluginSections.kt` | App update, upload CS3, add repository URL, plugin list and section routing, diagnostics |
+| Playback and web content | `EmbedPlayer.kt`, `StreamPlaybackUtils.kt`, `PlatformWebViewScreen.kt`, `PlayerScreen.kt` | Native-backed playback adapter where needed, stream/extractor handling, subtitles/audio controls and lifecycle |
+| Accounts and preferences | `LoginScreen.kt`, `SettingsScreen.kt`, `SubscriptionManager.kt`, `AppDatabase.kt` | Preserve login/settings/preferences and persisted user data, subject to current product behavior |
+| Informational match predictions | `MatchService.kt`, `MatchPrediction.kt`, `FootballMatch.kt` | Informational forecasts only; no betting, odds, wagering or payment flow |
+| App maintenance | `ApkUpdateResolver.kt`, `AppIntegrityVerifier.kt`, `SecurityUtils.kt` | App update, integrity and network/security behavior retained and surfaced safely |
+
+## Target architecture
+
+- Flutter/Dart owns the launch experience, all primary screens, navigation, focus state, responsive layout, design system and presentation logic.
+- Organize Dart code by feature and shared domain contracts (for example: `core/`, `features/live_tv/`, `features/movies/`, `features/series/`, `features/quran/`, `features/plugins/`, `features/admin/`, `features/player/`).
+- Use repositories/services behind typed interfaces so UI widgets do not perform networking, parsing, plugin loading or database work directly.
+- Keep Android/Kotlin only for capabilities that genuinely require Android APIs or the existing CS3 runtime/player. Expose those capabilities through documented, versioned MethodChannel/EventChannel contracts. Kotlin must not own or render the main app UI.
+- Keep data models, loading/error states and navigation contracts consistent across all sections.
+- Design for Arabic RTL, black/gold premium styling, TV landscape, phone portrait/landscape, TV Box and D-pad/remote focus. Focus movement must be predictable and animated without causing accidental playback.
+- Preserve the existing Quran visual/interaction behavior while adapting it to the shared Flutter design system without removing its distinctive reading and playback features.
+
+## Delivery phases and exit criteria
+
+1. **Inventory and baseline:** map all screens, routes, repositories, persistence, network endpoints, plugin contracts, player behavior and tests from the legacy app. Record any behavior that cannot be inferred from source and verify it against the running app.
+2. **Flutter foundation:** add a genuine Flutter Android platform scaffold, app architecture, routing, theme, localization/RTL, responsive breakpoints, focus/remote primitives and CI. The project must analyze, test and build an Android debug APK in CI.
+3. **Data and domain migration:** port typed models, parsing, repositories, persistence and error handling. Keep legacy adapters until Flutter equivalents are tested.
+4. **Feature migration:** migrate Live TV, Movies, Series, Quran, CS3/plugin management, Admin Room, account/settings and maintenance flows. No section is considered migrated if it is only a placeholder.
+5. **Playback and native bridge:** implement and document the smallest necessary native bridge for CS3 execution and Android playback. Verify lifecycle, errors, back navigation and resource cleanup on actual Android hardware.
+6. **Parity and release validation:** run Dart analysis/tests, Android build, native unit tests and integration tests; compare every legacy feature against the migration checklist; test phone, Android TV/TV Box and remote navigation. Do not remove the legacy implementation until parity is demonstrated and the owner approves the cutover.
+
+## Non-negotiable acceptance criteria
+
+- The new Flutter app can launch independently as the primary app.
+- All existing user-facing features listed above are implemented or explicitly documented as blocked with evidence; none are silently dropped.
+- Real repositories and plugin data are connected; mock/demo content is not presented as completed functionality.
+- D-pad/remote controls work through all major flows, including dialogs, lists, player controls and back navigation.
+- Navigation and transitions are smooth, focus is visible and animated, and no accidental playback occurs from arrow-key movement.
+- Phone and TV layouts adapt without clipping or off-screen controls.
+- CI runs formatting/analyzer, unit/widget tests and an Android debug build. Report actual results; never mark an unrun test as passed.
+- Legacy code remains intact until the new Flutter path has proven feature parity and the migration cutover is approved.
