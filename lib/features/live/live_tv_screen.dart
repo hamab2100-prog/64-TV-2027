@@ -20,6 +20,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   String? _selectedGroup;
   PlaylistItem? _selectedChannel;
   VideoPlayerController? _player;
+  final FocusNode _firstChannelFocus = FocusNode(debugLabel: 'first-live-channel');
   bool _loading = true;
   String? _error;
 
@@ -77,6 +78,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   void dispose() {
     _repository.dispose();
     _player?.dispose();
+    _firstChannelFocus.dispose();
     super.dispose();
   }
 
@@ -137,7 +139,12 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                         return _focusTile(
                           selected: selected,
                           title: name,
-                          onPressed: () => setState(() => _selectedGroup = name),
+                          onPressed: () {
+                            setState(() => _selectedGroup = name);
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) _firstChannelFocus.requestFocus();
+                            });
+                          },
                         );
                       },
                     ),
@@ -155,6 +162,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                           selected: selected,
                           title: channel.title,
                           subtitle: channel.groupName,
+                          focusNode: index == 0 ? _firstChannelFocus : null,
                           onPressed: () => _play(channel),
                         );
                       },
@@ -194,11 +202,21 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     ]),
   );
 
-  Widget _focusTile({required bool selected, required String title, String? subtitle, required VoidCallback onPressed}) =>
+  Widget _focusTile({required bool selected, required String title, String? subtitle, FocusNode? focusNode, required VoidCallback onPressed}) =>
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Focus(
+          focusNode: focusNode,
           onFocusChange: (_) => setState(() {}),
+          onKeyEvent: (node, event) {
+            if (event is KeyDownEvent &&
+                (event.logicalKey == LogicalKeyboardKey.enter ||
+                 event.logicalKey == LogicalKeyboardKey.select)) {
+              onPressed();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
           child: Builder(builder: (context) {
             final focused = Focus.of(context).hasFocus;
             return AnimatedScale(
@@ -208,7 +226,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                 color: selected || focused ? AppColors.gold.withValues(alpha: .16) : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
                 child: InkWell(
-                  autofocus: false,
+                  canRequestFocus: false,
                   onTap: onPressed,
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
