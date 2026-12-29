@@ -76,6 +76,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         _loading = false;
         _error = channels.isEmpty ? 'لم يتم العثور على قنوات في القائمة أو إضافات البث.' : null;
       });
+      if (channels.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _firstChannelFocus.requestFocus();
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
