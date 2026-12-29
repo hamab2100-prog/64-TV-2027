@@ -15,6 +15,11 @@ sed -i 's#gradle-[0-9.]*-\(all\|bin\)\.zip#gradle-9.3.1-\1.zip#' \
   "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties"
 sed -i '/^android\.builtInKotlin=/d; /^android\.newDsl=/d' "$ANDROID_DIR/gradle.properties"
 
+# AGP 9 provides built-in Kotlin; remove the legacy Kotlin Gradle plugin
+# from the generated host and its plugin-management declaration.
+sed -i '/id("org.jetbrains.kotlin.android")/d; /id("kotlin-android")/d' \
+  "$ANDROID_DIR/settings.gradle.kts" "$ANDROID_DIR/app/build.gradle.kts"
+
 # Preserve the legacy Android package identifier so a correctly signed release can
 # upgrade the existing 64 TV installation instead of creating a second app.
 sed -i 's/applicationId = ".*"/applicationId = "com.aistudio.soloiptv.knfby"/' \
