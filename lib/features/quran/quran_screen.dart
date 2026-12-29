@@ -68,7 +68,7 @@ class _QuranScreenState extends State<QuranScreen> {
     super.initState();
     _playerStateSubscription = audio.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.completed) {
-        _playNextSurah();
+        unawaited(_playNextSurah());
       }
     });
     _loadSurahs();
@@ -83,7 +83,7 @@ class _QuranScreenState extends State<QuranScreen> {
         selected = result.isEmpty ? null : result.first;
         loading = false;
       });
-      if (selected != null) _loadAyahs(selected!);
+      if (selected != null) unawaited(_loadAyahs(selected!));
     } catch (e) {
       if (mounted) setState(() { loading = false; error = e.toString(); });
     }
@@ -138,8 +138,9 @@ class _QuranScreenState extends State<QuranScreen> {
 
   @override
   void dispose() {
-    _playerStateSubscription?.cancel();
-    audio.dispose();
+    final subscription = _playerStateSubscription;
+    if (subscription != null) unawaited(subscription.cancel());
+    unawaited(audio.dispose());
     repository.dispose();
     _searchController.dispose();
     super.dispose();
