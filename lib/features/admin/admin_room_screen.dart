@@ -3,10 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/addon_item.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/addon_repository.dart';
+import '../../data/app_update_repository.dart';
 
 class AdminRoomScreen extends StatefulWidget {
   const AdminRoomScreen({super.key});
@@ -18,11 +20,13 @@ class AdminRoomScreen extends StatefulWidget {
 class _AdminRoomScreenState extends State<AdminRoomScreen> {
   static const _cs3 = MethodChannel('64tv/cs3');
   final _repository = AddonRepository();
+  final _updateRepository = AppUpdateRepository();
   final _urlController = TextEditingController(text: AddonRepository.defaultCatalogUrl);
   List<AddonItem> _addons = const [];
   List<Map<String, dynamic>> _installedPlugins = const [];
   String _section = 'all';
   bool _loading = false;
+  bool _checkingUpdate = false;
   String? _error;
   String _activeUrl = AddonRepository.defaultCatalogUrl;
 
@@ -34,6 +38,64 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
   void initState() {
     super.initState();
     _loadCatalog();
+  }
+
+  Future<void> _checkForUpdates() async {
+    setState(() => _checkingUpdate = true);
+    try {
+      final info = await _updateRepository.checkLatest();
+      if (!mounted) return;
+      setState(() => _checkingUpdate = false);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: Text(info.updateAvailable ? 'يتوفر تحديث جديد' : 'التطبيق محدّث'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('الإصدار المثبت: ${info.currentVersion}'),
+                Text('أحدث إصدار: ${info.latestVersion}'),
+                if (info.assetName != null) Text('ملف التثبيت: ${info.assetName}'),
+                if (info.sha256 != null) ...[
+                  const SizedBox(height: 8),
+                  const Text('بصمة الملف المنشورة:'),
+                  SelectableText(info.sha256!, textDirection: TextDirection.ltr),
+                ],
+                if (info.releaseNotes.trim().isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(info.releaseNotes, maxLines: 10, overflow: TextOverflow.ellipsis),
+                ],
+                const SizedBox(height: 10),
+                const Text(
+                  'سيتم فتح رابط GitHub لتنزيل APK. التثبيت يتم بموافقتك عبر Android، ويجب أن يكون ملف التحديث موقّعاً بنفس شهادة التطبيق المثبت.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق')),
+            if (info.releaseUrl.isNotEmpty)
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
+                onPressed: () async {
+                  final target = info.updateAvailable && info.downloadUrl != null ? info.downloadUrl! : info.releaseUrl;
+                  await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                },
+                child: Text(info.updateAvailable && info.downloadUrl != null ? 'تنزيل APK' : 'فتح صفحة الإصدار'),
+              ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _checkingUpdate = false);
+      _notice(error.toString().replaceFirst('Exception: ', ''));
+    }
   }
 
   Future<void> _loadCatalog() async {
@@ -223,6 +285,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
   @override
   void dispose() {
     _repository.dispose();
+    _updateRepository.dispose();
     _urlController.dispose();
     super.dispose();
   }
@@ -241,8 +304,8 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
               _adminAction(
                 icon: Icons.system_update_alt_rounded,
                 title: 'تحديث التطبيق',
-                detail: 'سيتم ربط فحص الإصدار وتنزيل التحديث بعد نقل خدمة التحديث الأصلية.',
-                onTap: () => _notice('خدمة تحديث APK لم تُنقل بعد إلى Flutter.'),
+                detail: _checkingUpdate ? 'جارٍ فحص أحدث إصدار...' : 'فحص إصدارات GitHub وفتح ملف APK عند توفره.',
+                onTap: _checkingUpdate ? () {} : _checkForUpdates,
               ),
               const SizedBox(height: 10),
               _adminAction(
