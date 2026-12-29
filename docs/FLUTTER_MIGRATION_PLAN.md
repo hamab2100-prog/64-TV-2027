@@ -130,3 +130,13 @@ The automated workflow was temporarily changed to manual dispatch during this im
 - Settings now persist a configurable Live TV playlist URL; the default remains the existing public Supabase Storage `text.txt` URL.
 - Admin Room accepts both catalog/repository URLs and direct remote `.cs3` URLs. The CS3 runtime unloads and unregisters providers when a plugin is disabled while preserving its cache.
 - A debug APK is not suitable for upgrading a release-signed installation. The original upload/signing keystore and credentials are not in the repository; a production update must be signed with the same certificate. Do not add that keystore or its passwords to Git.
+
+
+## Final feature hardening before validation
+
+- Home and top-bar artwork is bundled locally from the existing 64 TV image assets; the UI no longer depends on network access to display the four home cards or brand logo.
+- Live TV playlist parsing now carries per-channel HTTP headers from `#EXTVLCOPT` and `#EXTHTTP` metadata into the Flutter player, with a 10 MB playlist response cap.
+- Settings persists the playlist URL; the repository URL is also persisted in Admin Room. Remote catalog responses are capped at 2 MB.
+- Local CS3 imports use the file picker's read stream and enforce the 20 MB limit while reading, rather than loading arbitrarily large files into memory first.
+- Quran selector includes the original reciter portraits; the reader uses the API's Mushaf page number and progress-based current-ayah emphasis.
+- The final workflow now includes Flutter analysis/tests, CS3 Android runtime unit tests and Android debug APK assembly. Automatic triggers remain paused until the implementation pass is complete.
