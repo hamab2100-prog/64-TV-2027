@@ -32,29 +32,21 @@ sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' \
 # every Android library/application module to API 36 avoids AAR metadata failures
 # when a transitive plugin (for example flutter_plugin_android_lifecycle) requires it.
 ROOT_ANDROID_BUILD="$ANDROID_DIR/build.gradle.kts"
-if ! grep -q "Force Android subprojects to the same compile SDK" "$ROOT_ANDROID_BUILD"; then
+if ! grep -q "Set Android library compile SDK when its plugin is applied" "$ROOT_ANDROID_BUILD"; then
   cat >> "$ROOT_ANDROID_BUILD" <<'GRADLE'
 
-// Force Android subprojects to the same compile SDK as the host application.
-// Reflection keeps this generated host compatible with both AGP 8 and AGP 9 DSLs.
-gradle.projectsEvaluated {
-    allprojects.forEach { androidProject ->
-        val androidExtension = androidProject.extensions.findByName("android") ?: return@forEach
-        val methods = androidExtension.javaClass.methods
-        val compileSdkSetter = methods.firstOrNull {
+// Set Android library compile SDK when its plugin is applied, before AGP locks its DSL.
+// Flutter plugins such as file_picker can otherwise retain an older default than the app.
+subprojects {
+    plugins.withId("com.android.library") {
+        val androidExtension = extensions.findByName("android")
+            ?: error("Android library extension was not created for $name")
+        val setter = androidExtension.javaClass.methods.firstOrNull {
             it.name == "setCompileSdk" && it.parameterCount == 1 &&
                 (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
                  it.parameterTypes[0] == Int::class.javaObjectType)
-        }
-        if (compileSdkSetter != null) {
-            compileSdkSetter.invoke(androidExtension, 36)
-        } else {
-            val legacySetter = methods.firstOrNull {
-                it.name == "setCompileSdkVersion" && it.parameterCount == 1 &&
-                    it.parameterTypes[0] == String::class.java
-            }
-            legacySetter?.invoke(androidExtension, "android-36")
-        }
+        } ?: error("No compileSdk setter found for $name")
+        setter.invoke(androidExtension, 36)
     }
 }
 GRADLE
