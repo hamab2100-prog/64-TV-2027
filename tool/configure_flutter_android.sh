@@ -15,7 +15,7 @@ cp "$ROOT_DIR/gradle/libs.versions.toml" "$ANDROID_DIR/gradle/libs.versions.toml
 # Do not request a second, versioned AGP alias from the included library module:
 # Gradle cannot compare that request with Flutter's classpath-loaded plugin.
 sed -i \
-  -e 's/alias(libs.plugins.android.library)/id("com.android.library")\\n    id("org.jetbrains.kotlin.android")/' \
+  -e 's/alias(libs.plugins.android.library)/id("com.android.library")\n    id("org.jetbrains.kotlin.android")/' \
   -e 's/compileSdk { version = release(36) { minorApiLevel = 1 } }/compileSdk = 36/' \
   "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"
 
