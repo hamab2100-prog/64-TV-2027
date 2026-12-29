@@ -195,14 +195,16 @@ if ! grep -q 'Align Android application and library modules' "$ROOT_GRADLE"; the
   cat >> "$ROOT_GRADLE" <<'GRADLE'
 
 subprojects {
+    // AGP's legacy DSL is deliberately enabled above because Flutter plugins
+    // still configure compileSdk through the legacy Android extension.
     plugins.withId("com.android.application") {
-        extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
-            compileSdk = 36
+        extensions.configure<com.android.build.gradle.AppExtension> {
+            compileSdkVersion(36)
         }
     }
     plugins.withId("com.android.library") {
-        extensions.configure<com.android.build.api.dsl.LibraryExtension> {
-            compileSdk = 36
+        extensions.configure<com.android.build.gradle.LibraryExtension> {
+            compileSdkVersion(36)
         }
     }
 }
