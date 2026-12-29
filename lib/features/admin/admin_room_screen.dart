@@ -322,9 +322,22 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
     final pluginId = plugin['pluginId']?.toString() ?? '';
     if (pluginId.isEmpty) return;
     try {
-      await _cs3.invokeMethod('refreshPlugin', {'pluginId': pluginId});
+      await _cs3.invokeListMethod<dynamic>('refreshPlugin', {'pluginId': pluginId});
       await _loadInstalledPlugins();
-      if (mounted) _notice('اكتمل طلب تحديث محتوى الإضافة.');
+      final refreshed = _installedPlugins.cast<Map<String, dynamic>?>().firstWhere(
+        (entry) => entry?['pluginId']?.toString() == pluginId,
+        orElse: () => null,
+      );
+      final stage = refreshed?['runtimeStage']?.toString() ?? '';
+      final error = (refreshed?['runtimeError'] ?? refreshed?['lastError'])?.toString();
+      if (!mounted) return;
+      if (stage == 'ERROR') {
+        _notice(error?.isNotEmpty == true ? error! : 'فشل تحديث محتوى الإضافة.');
+      } else if (stage == 'CACHED') {
+        _notice('تعذر جلب محتوى جديد؛ ما زالت النسخة المحفوظة متاحة.');
+      } else {
+        _notice('اكتمل تحديث محتوى الإضافة.');
+      }
     } on PlatformException catch (error) {
       if (mounted) _notice(error.message ?? 'تعذر تحديث محتوى الإضافة.');
     } catch (error) {
