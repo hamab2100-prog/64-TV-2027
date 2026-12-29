@@ -71,7 +71,7 @@ class PlaylistParser {
   }
 
   String? _extractUrl(String line) {
-    final match = RegExp('''${RegExp.escape(name)}=["']([^"']*)["']''', caseSensitive: false).firstMatch(line);
+    final match = RegExp(r'https?://[^\s,]+', caseSensitive: false).firstMatch(line);
     return match?.group(0)?.replaceAll(RegExp(r"""["']+$"""), '');
   }
 
