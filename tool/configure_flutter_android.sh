@@ -79,6 +79,27 @@ KOTLIN
 
 MANIFEST="$ANDROID_DIR/app/src/main/AndroidManifest.xml"
 sed -i 's/android:label="[^"]*"/android:label="64 TV"/' "$MANIFEST"
+
+# Reuse the approved circular 64 TV logo for launcher artwork on every Android density.
+SOURCE_ICON="$ROOT_DIR/app/src/main/res/drawable/img_app_icon_clean_1781088825402.png"
+if [ -f "$SOURCE_ICON" ]; then
+  mkdir -p "$ANDROID_DIR/app/src/main/res/drawable"
+  cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/drawable/ic_launcher_foreground.png"
+  for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+    mkdir -p "$ANDROID_DIR/app/src/main/res/mipmap-$density"
+    cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/mipmap-$density/ic_launcher.png"
+  done
+  mkdir -p "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26"
+  cat > "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/black" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+XML
+  cp "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" \
+    "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml"
+fi
 if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
   sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
 fi
