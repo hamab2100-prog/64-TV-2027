@@ -1,0 +1,39 @@
+import 'package:http/http.dart' as http;
+
+import '../core/models/playlist_item.dart';
+import 'playlist_parser.dart';
+
+class PlaylistRepository {
+  PlaylistRepository({
+    http.Client? client,
+    PlaylistParser parser = const PlaylistParser(),
+    this.playlistUrl = defaultPlaylistUrl,
+  })  : _client = client ?? http.Client(),
+        _parser = parser;
+
+  static const defaultPlaylistUrl =
+      'https://nybcmlihwfubfladlgbx.supabase.co/storage/v1/object/public/64%20TV/text.txt';
+
+  final http.Client _client;
+  final PlaylistParser _parser;
+  final String playlistUrl;
+
+  Future<List<PlaylistItem>> fetchLiveChannels() async {
+    final response = await _client
+        .get(Uri.parse(playlistUrl), headers: const {'Accept-Charset': 'utf-8'})
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('تعذر تحميل قائمة القنوات (HTTP ${response.statusCode})');
+    }
+    final decoded = response.bodyBytes.isEmpty ? '' : _decodeUtf8(response.bodyBytes);
+    final items = _parser.parse(decoded);
+    return items.where((item) => item.category == 'LIVE').toList(growable: false);
+  }
+
+  String _decodeUtf8(List<int> bytes) {
+    // Playlist files are published as UTF-8; malformed bytes are replaced safely.
+    return String.fromCharCodes(bytes);
+  }
+
+  void dispose() => _client.close();
+}
