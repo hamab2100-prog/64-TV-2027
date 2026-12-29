@@ -14,13 +14,15 @@ class QuranSurah {
 }
 
 class QuranAyah {
-  const QuranAyah({required this.number, required this.text});
+  const QuranAyah({required this.number, required this.text, this.page = 0});
   final int number;
   final String text;
+  final int page;
 
   factory QuranAyah.fromJson(Map<String, dynamic> json) => QuranAyah(
         number: (json['numberInSurah'] as num).toInt(),
         text: json['text'] as String? ?? '',
+        page: (json['page'] as num?)?.toInt() ?? 0,
       );
 }
 
