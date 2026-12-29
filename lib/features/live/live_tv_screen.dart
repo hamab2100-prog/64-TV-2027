@@ -232,6 +232,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                           selected: selected,
                           title: channel.title,
                           subtitle: channel.groupName,
+                          imageUrl: channel.logoUrl,
                           focusNode: index == 0 ? _firstChannelFocus : null,
                           onPressed: () => _play(channel),
                         );
