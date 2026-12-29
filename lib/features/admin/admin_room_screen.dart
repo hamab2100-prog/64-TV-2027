@@ -384,8 +384,8 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
               _adminAction(
                 icon: Icons.system_update_alt_rounded,
                 title: 'تحديث التطبيق',
-                detail: _checkingUpdate ? 'جارٍ فحص أحدث إصدار...' : 'فحص إصدارات GitHub وفتح ملف APK عند توفره.',
-                onTap: (_checkingUpdate || _installingUpdate) ? () {} : _checkForUpdates,
+                detail: _checkingUpdate ? 'جارٍ فحص أحدث إصدار...' : _installingUpdate ? 'جار تنزيل التحديث والتحقق منه...' : 'فحص الإصدار وتنزيل APK والتحقق من توقيعه قبل التثبيت.',
+                onTap: (_checkingUpdate || _installingUpdate) ? null : _checkForUpdates,
               ),
               const SizedBox(height: 10),
               _adminAction(
@@ -454,10 +454,11 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
         onSelected: (_) => setState(() => _section = value),
       );
 
-  Widget _adminAction({required IconData icon, required String title, required String detail, required VoidCallback onTap}) =>
+  Widget _adminAction({required IconData icon, required String title, required String detail, required VoidCallback? onTap}) =>
       Card(
         color: AppColors.surface,
         child: ListTile(
+          autofocus: title == 'تحديث التطبيق',
           leading: Icon(icon, color: AppColors.gold, size: 30),
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
           subtitle: Text(detail, style: const TextStyle(color: AppColors.muted)),
