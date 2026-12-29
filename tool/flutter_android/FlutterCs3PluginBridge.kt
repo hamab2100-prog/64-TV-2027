@@ -21,6 +21,8 @@ import com.sixtyfourtv.cloudstream.runtime.PluginLoadStage
 import com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer
 import com.sixtyfourtv.cloudstream.runtime.PluginRegistryStore
 import com.sixtyfourtv.cloudstream.runtime.PluginRepositoryParser
+import com.sixtyfourtv.cloudstream.runtime.PluginRoutingProfile
+import com.sixtyfourtv.cloudstream.runtime.PluginRoutingResolver
 import com.sixtyfourtv.cloudstream.runtime.PluginRepositoryRecord
 import com.sixtyfourtv.cloudstream.runtime.PluginSectionKey
 import com.sixtyfourtv.cloudstream.runtime.PluginSourceType
@@ -49,6 +51,13 @@ import java.util.concurrent.TimeUnit
  * SHA-256 digest, and the user must separately enable the plugin.
  */
 class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler {
+    companion object {
+        private val DEFAULT_ROUTING_PROFILES = listOf(
+            PluginRoutingProfile(matchKey = "oscartv", targetSections = setOf(PluginSectionKey.LIVE)),
+            PluginRoutingProfile(matchKey = "faselhd", targetSections = setOf(PluginSectionKey.MOVIE, PluginSectionKey.SERIES))
+        )
+    }
+
     private val app = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -77,23 +86,37 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
 
     init {
         CloudStreamApp.context = app
+        val initialRegistry = registry.load()
+        if (initialRegistry.defaultRoutingProfiles.isEmpty()) {
+            registry.save(
+                initialRegistry.copy(
+                    schemaVersion = maxOf(initialRegistry.schemaVersion, 2),
+                    defaultRoutingProfiles = DEFAULT_ROUTING_PROFILES
+                )
+            )
+        }
         registry.load().plugins.filter { it.enabled }.forEach { record ->
-            val actualSha = runCatching {
+            val inspection = runCatching {
                 val file = File(record.localFilePath)
                 require(file.isFile) { "CS3 file is missing" }
-                Cs3CompatibilityAnalyzer.analyzeBytes(file.readBytes(), app.classLoader).inspection.sha256
+                Cs3CompatibilityAnalyzer.analyzeBytes(file.readBytes(), app.classLoader).inspection
             }.getOrNull()
+            val actualSha = inspection?.sha256
             val digestMatches = actualSha != null && actualSha.equals(record.sha256, true)
-            val unsignedApprovalMatches = record.hasSignature ||
-                (record.userApprovedUnsigned && record.approvedSha256.equals(actualSha, true))
-            if (digestMatches && unsignedApprovalMatches) {
+            val archiveValid = inspection?.isValidArchive == true && inspection.hasValidDex
+            val signatureMatches = inspection != null && inspection.hasSignature == record.hasSignature
+            val approvalMatches = inspection?.hasSignature == true ||
+                (inspection?.hasSignature == false &&
+                    record.userApprovedUnsigned &&
+                    record.approvedSha256.equals(actualSha, true))
+            if (digestMatches && archiveValid && signatureMatches && approvalMatches) {
                 manager.launchSyncPlugin(record)
             } else {
                 registry.upsertPlugin(record.copy(
                     enabled = false,
                     userApprovedUnsigned = false,
                     approvedSha256 = "",
-                    lastError = "تم إيقاف الإضافة تلقائياً لأن ملفها أو بصمة الموافقة لم تعد مطابقة. أعد استيراد الملف وراجعه قبل الموافقة مجدداً."
+                    lastError = "تم إيقاف الإضافة تلقائياً لأن سلامة الأرشيف أو بصمة الموافقة أو حالة التوقيع لم تعد مطابقة. أعد استيراد الملف وراجعه قبل الموافقة مجدداً."
                 ))
             }
         }
@@ -106,7 +129,15 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
                     "listPlugins" -> withContext(Dispatchers.IO) { listPlugins() }
                     "addUrl" -> withContext(Dispatchers.IO) {
                         val url = call.argument<String>("url") ?: error("رابط الإضافة مطلوب")
-                        addUrl(url)
+                        addUrl(
+                            rawUrl = url,
+                            displayName = call.argument<String>("name").orEmpty(),
+                            description = call.argument<String>("description").orEmpty(),
+                            version = call.argument<Number>("version")?.toInt() ?: 1,
+                            iconUrl = call.argument<String>("iconUrl").orEmpty(),
+                            tvTypes = call.argument<List<String>>("tvTypes").orEmpty(),
+                            repoUrl = call.argument<String>("repoUrl").orEmpty()
+                        )
                     }
                     "importCs3" -> withContext(Dispatchers.IO) {
                         val bytes = call.argument<ByteArray>("bytes") ?: error("لم يتم استلام ملف CS3")
@@ -121,6 +152,15 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
                     }
                     "removePlugin" -> withContext(Dispatchers.IO) {
                         removePlugin(call.requiredString("pluginId"))
+                    }
+                    "updatePluginRouting" -> withContext(Dispatchers.IO) {
+                        val sections = call.argument<List<String>>("sections").orEmpty()
+                            .mapNotNull { PluginSectionKey.fromRaw(it) }.toSet()
+                        updatePluginRouting(
+                            pluginId = call.requiredString("pluginId"),
+                            sections = sections,
+                            manual = call.argument<Boolean>("manual") != false
+                        )
                     }
                     "downloadAndInstallApk" -> withContext(Dispatchers.IO) {
                         downloadAndInstallApk(
@@ -221,6 +261,10 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
                 "compatibilityNote" to record.compatibilityNote,
                 "missingDependencies" to record.missingDependencies,
                 "sections" to record.effectiveSections().map { it.wireValue },
+                "detectedSections" to record.detectedSections.map { it.wireValue },
+                "isManualRouting" to record.isManualRouting,
+                "repoUrl" to record.repoUrl,
+                "lastError" to record.lastError,
                 "runtimeStage" to (state?.stage?.name ?: PluginLoadStage.IDLE.name),
                 "runtimeError" to state?.errorMessage,
                 "warning" to state?.warningMessage
@@ -251,59 +295,74 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
     private fun findPlugin(pluginId: String): RegisteredPluginRecord =
         registry.load().plugins.firstOrNull { it.pluginId == pluginId } ?: error("الإضافة غير مسجلة")
 
-    private fun addUrl(rawUrl: String): List<Map<String, Any?>> {
+    private fun addUrl(
+        rawUrl: String,
+        displayName: String,
+        description: String,
+        version: Int,
+        iconUrl: String,
+        tvTypes: List<String>,
+        repoUrl: String
+    ): List<Map<String, Any?>> {
         val url = PluginRepositoryParser.normalizeUrl(rawUrl)
-        require(PluginRepositoryParser.isValidHttpUrl(url)) { "رابط المستودع غير صالح" }
-        val now = System.currentTimeMillis()
-        val result = addUrlRecursive(url, 0)
-        registry.upsertRepository(
-            PluginRepositoryRecord(
-                repoUrl = url,
-                title = PluginRepositoryParser.inferPluginNameFromUrl(url),
-                lastSyncedAtMs = now,
-                discoveredPluginCount = result.size
-            )
+        require(PluginRepositoryParser.isValidHttpUrl(url) && PluginRepositoryParser.isDirectCs3Url(url)) {
+            "اختر إضافة CS3 من قائمة المستودع أولاً؛ لا يتم تنزيل المستودع كاملاً دفعة واحدة"
+        }
+        val bytes = fetchBytes(url, MAX_CS3_BYTES)
+        val fallbackName = displayName.ifBlank { PluginRepositoryParser.inferPluginNameFromUrl(url) }
+        val record = registerBytes(
+            bytes = bytes,
+            fileName = "$fallbackName.cs3",
+            sourceType = if (repoUrl.isBlank()) PluginSourceType.REMOTE_CS3 else PluginSourceType.REPOSITORY_ITEM,
+            sourceUrl = url,
+            repoUrl = repoUrl,
+            displayName = fallbackName,
+            description = description,
+            version = version,
+            iconUrl = iconUrl,
+            tvTypes = tvTypes
         )
-        return result
+        return listOf(record)
     }
 
-    private fun addUrlRecursive(url: String, depth: Int): List<Map<String, Any?>> {
-        require(depth <= 3) { "تجاوز المستودع الحد الأقصى للتداخل" }
-        if (PluginRepositoryParser.isDirectCs3Url(url)) {
-            val bytes = fetchBytes(url, MAX_CS3_BYTES)
-            val record = registerBytes(
-                bytes,
-                PluginRepositoryParser.inferPluginNameFromUrl(url) + ".cs3",
-                PluginSourceType.REMOTE_CS3,
-                url,
-                ""
+    private fun updatePluginRouting(
+        pluginId: String,
+        sections: Set<PluginSectionKey>,
+        manual: Boolean
+    ): Map<String, Any?> {
+        val current = findPlugin(pluginId)
+        val declared = current.detectedSections + PluginSectionKey.detectFromTvTypes(current.tvTypes)
+        val updated = if (manual) {
+            current.copy(
+                detectedSections = declared,
+                assignedSections = sections,
+                isManualRouting = true,
+                updatedAtMs = System.currentTimeMillis()
             )
-            return listOf(record)
+        } else {
+            val internalName = current.pluginClassName.substringAfterLast('.')
+                .removeSuffix("Plugin").removeSuffix("Provider")
+            val (profileDetected, assigned) = PluginRoutingResolver.resolveInitialRouting(
+                displayName = current.displayName,
+                internalName = internalName,
+                tvTypes = current.tvTypes,
+                profiles = registry.load().defaultRoutingProfiles
+            )
+            current.copy(
+                detectedSections = declared + profileDetected,
+                assignedSections = assigned,
+                isManualRouting = false,
+                updatedAtMs = System.currentTimeMillis()
+            )
         }
-        val body = fetchText(url)
-        return when (val parsed = PluginRepositoryParser.parseBody(url, body)) {
-            is ParsedRepositoryResult.Invalid -> error(parsed.reason)
-            is ParsedRepositoryResult.DirectCs3 -> addUrlRecursive(parsed.url, depth + 1)
-            is ParsedRepositoryResult.PluginLists -> parsed.listUrls.take(20).flatMap { addUrlRecursive(it, depth + 1) }
-            is ParsedRepositoryResult.Catalog -> parsed.plugins
-                .filter { it.status > 0 }
-                .take(MAX_PLUGINS_PER_REPOSITORY)
-                .map { plugin ->
-                    val bytes = fetchBytes(plugin.url, MAX_CS3_BYTES)
-                    registerBytes(
-                        bytes,
-                        plugin.displayName + ".cs3",
-                        PluginSourceType.REPOSITORY_ITEM,
-                        plugin.url,
-                        url,
-                        plugin.displayName,
-                        plugin.description,
-                        plugin.version,
-                        plugin.iconUrl,
-                        plugin.tvTypes
-                    )
-                }
-        }
+        registry.upsertPlugin(updated)
+        manager.updateRecordRouting(updated)
+        return mapOf(
+            "pluginId" to updated.pluginId,
+            "sections" to updated.effectiveSections().map { it.wireValue },
+            "detectedSections" to updated.detectedSections.map { it.wireValue },
+            "isManualRouting" to updated.isManualRouting
+        )
     }
 
     private fun registerBytes(
@@ -331,13 +390,30 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         val sha = inspection.sha256
         val pluginId = "cs3_${sha.take(20)}"
         val target = File(pluginDir, "$pluginId.cs3")
-        if (!target.exists() || target.length() != bytes.size.toLong()) {
-            target.writeBytes(bytes)
+        val existingMatches = target.isFile && target.length() == bytes.size.toLong() &&
+            runCatching { Cs3CompatibilityAnalyzer.analyzeBytes(target.readBytes(), app.classLoader).inspection.sha256 == sha }
+                .getOrDefault(false)
+        if (!existingMatches) {
+            val temporary = File(pluginDir, "$pluginId.cs3.tmp")
+            temporary.writeBytes(bytes)
+            if (target.exists() && !target.delete()) {
+                temporary.delete()
+                error("تعذر استبدال ملف الإضافة الموجود")
+            }
+            require(temporary.renameTo(target)) { "تعذر حفظ ملف الإضافة بشكل آمن" }
         }
-        val sections = PluginSectionKey.detectFromTvTypes(tvTypes)
+        val effectiveName = manifest.name?.takeIf { it.isNotBlank() } ?: displayName
+        val internalName = pluginClassName.substringAfterLast('.')
+            .removeSuffix("Plugin").removeSuffix("Provider")
+        val (sections, assignedSections) = PluginRoutingResolver.resolveInitialRouting(
+            displayName = effectiveName,
+            internalName = internalName,
+            tvTypes = tvTypes,
+            profiles = registry.load().defaultRoutingProfiles
+        )
         val record = RegisteredPluginRecord(
             pluginId = pluginId,
-            displayName = manifest.name?.takeIf { it.isNotBlank() } ?: displayName,
+            displayName = effectiveName,
             description = description,
             version = version,
             versionName = manifest.version?.toString().orEmpty(),
@@ -355,7 +431,7 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
             sizeBytes = inspection.sizeBytes,
             tvTypes = tvTypes,
             detectedSections = sections,
-            assignedSections = sections,
+            assignedSections = assignedSections,
             compatibilityStatus = report.status,
             missingDependencies = report.missingDependencies,
             optionalMissingDependencies = report.optionalMissingDependencies,
@@ -385,7 +461,11 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         val record = findPlugin(pluginId)
         require(!record.hasSignature) { "هذه الإضافة موقعة ولا تحتاج موافقة الإضافات غير الموقعة" }
         val bytes = File(record.localFilePath).readBytes()
-        val currentSha = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, app.classLoader).inspection.sha256
+        val inspection = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, app.classLoader).inspection
+        require(inspection.isValidArchive && inspection.hasValidDex && !inspection.hasSignature) {
+            "تعذر اعتماد الملف: الأرشيف غير صالح أو يحمل توقيعاً موثقاً"
+        }
+        val currentSha = inspection.sha256
         require(currentSha.equals(sha256, true) && currentSha.equals(record.sha256, true)) {
             "بصمة SHA-256 لا تطابق الملف الحالي؛ أعد استيراد الإضافة"
         }
@@ -400,16 +480,22 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
 
     private suspend fun setEnabled(pluginId: String, enabled: Boolean): Map<String, Any?> {
         val record = findPlugin(pluginId)
-        if (enabled && !record.hasSignature) {
-            val approved = record.userApprovedUnsigned && record.approvedSha256.equals(record.sha256, true)
-            require(approved) { "يجب الموافقة على بصمة SHA-256 لهذه الإضافة غير الموقعة أولاً" }
-        }
         if (enabled) {
             require(record.missingDependencies.isEmpty()) {
                 "اعتماديات الإضافة الأساسية ناقصة: ${record.missingDependencies.joinToString()}"
             }
-            val currentSha = Cs3CompatibilityAnalyzer.analyzeBytes(File(record.localFilePath).readBytes(), app.classLoader).inspection.sha256
-            require(currentSha.equals(record.sha256, true)) { "تغير ملف الإضافة بعد فحصه؛ أعد استيراده" }
+            val file = File(record.localFilePath)
+            require(file.isFile) { "ملف الإضافة غير موجود؛ أعد استيراده" }
+            val inspection = Cs3CompatibilityAnalyzer.analyzeBytes(file.readBytes(), app.classLoader).inspection
+            require(inspection.isValidArchive && inspection.hasValidDex) { "ملف الإضافة غير صالح؛ أعد استيراده" }
+            require(inspection.sha256.equals(record.sha256, true)) { "تغير ملف الإضافة بعد فحصه؛ أعد استيراده" }
+            require(inspection.hasSignature == record.hasSignature) {
+                "حالة التوقيع الموثق تغيرت؛ أعد استيراد الإضافة وفحصها من جديد"
+            }
+            if (!inspection.hasSignature) {
+                val approved = record.userApprovedUnsigned && record.approvedSha256.equals(inspection.sha256, true)
+                require(approved) { "يجب الموافقة على بصمة SHA-256 لهذه الإضافة غير الموقعة أولاً" }
+            }
         }
         val next = record.copy(enabled = enabled, updatedAtMs = System.currentTimeMillis())
         registry.upsertPlugin(next)
@@ -418,6 +504,14 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
             // This prevents the Admin Room from reporting success while the plugin is still
             // silently loading or has already failed during DEX/provider initialization.
             manager.launchSyncPlugin(next).join()
+            val runtime = manager.states.value[pluginId]
+            if (runtime?.stage == PluginLoadStage.ERROR || runtime?.stage == PluginLoadStage.PENDING_TRUST) {
+                val reason = runtime.errorMessage ?: "فشل تحميل الإضافة أو مزامنة محتواها"
+                val failed = next.copy(enabled = false, lastError = reason, updatedAtMs = System.currentTimeMillis())
+                registry.upsertPlugin(failed)
+                manager.removePlugin(pluginId, clearCache = false)
+                manager.markDisabled(failed)
+            }
         } else {
             // Unregister provider classes and cancel any in-flight sync while retaining cache.
             manager.removePlugin(pluginId, clearCache = false)
