@@ -1018,4 +1018,42 @@ class MultiPluginManagerTest {
             capturedErrors.any { it.contains("Failed to read plugin registry") }
         )
     }
+ 
+    @Test
+    fun awaitPendingSyncsReturnsEveryItemAcrossPaginatedCatalog() = runBlocking {
+        val provider = FakeProvider(
+            name = "PagedCatalog",
+            supportedTypes = setOf(TvType.Live),
+            mainPage = listOf(MainPageData("All channels", "all")),
+            pageHandler = { page, _ ->
+                val first = (page - 1) * 30 + 1
+                val last = if (page == 3) 70 else page * 30
+                val items = (first..last).map { index ->
+                    newLiveSearchResponse(
+                        "Channel $index",
+                        "https://paged.example/channel/$index",
+                        TvType.Live,
+                        fix = false
+                    )
+                }
+                HomePageResponse(
+                    listOf(HomePageList("All channels", items)),
+                    hasNext = page < 3
+                )
+            }
+        )
+        val manager = MultiPluginManager(
+            providerLoader = { listOf(provider) },
+            cacheStore = InMemoryPluginCacheStore()
+        )
+
+        manager.launchSyncPlugin(record("p_paged", "PagedCatalog"))
+        manager.awaitPendingSyncs()
+
+        val items = manager.getMergedSectionItems(PluginSectionKey.LIVE)
+        assertEquals("All pages must be present, not only the first 30 items", 70, items.size)
+        assertEquals("Channel 70", items.last().title)
+        manager.shutdown()
+    }
+
 }
