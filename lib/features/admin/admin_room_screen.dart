@@ -162,8 +162,8 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
       if (selection == null) return;
       final file = selection.files.single;
       const maxBytes = 20 * 1024 * 1024;
-      if (file.size <= 0 || file.size > maxBytes) {
-        _notice('يجب أن يكون حجم ملف CS3 بين 1 بايت و20 MB.');
+      if (file.size > maxBytes) {
+        _notice('يجب ألا يتجاوز حجم ملف CS3 مقدار 20 MB.');
         return;
       }
       Uint8List? bytes = file.bytes;
