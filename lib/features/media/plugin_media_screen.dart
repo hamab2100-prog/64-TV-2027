@@ -1,0 +1,326 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
+
+import '../../core/theme/app_colors.dart';
+
+class PluginMediaScreen extends StatefulWidget {
+  const PluginMediaScreen({super.key, required this.section, required this.title});
+  final String section;
+  final String title;
+
+  @override
+  State<PluginMediaScreen> createState() => _PluginMediaScreenState();
+}
+
+class _PluginMediaScreenState extends State<PluginMediaScreen> {
+  static const _channel = MethodChannel('64tv/cs3');
+  List<Map<String, dynamic>> _items = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant PluginMediaScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.section != widget.section) _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final result = await _channel.invokeListMethod<dynamic>(
+        'listContent',
+        {'section': widget.section},
+      );
+      if (!mounted) return;
+      setState(() {
+        _items = (result ?? const [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList(growable: false);
+        _loading = false;
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.message ?? 'تعذر الاتصال بمحرك الإضافات.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = error.toString(); });
+    }
+  }
+
+  Future<void> _openItem(Map<String, dynamic> item) async {
+    if (widget.section == 'SERIES') {
+      await _showSeries(item);
+    } else {
+      await _play(item['pluginId']?.toString() ?? '', item['itemUrl']?.toString() ?? '', false,
+          item['title']?.toString() ?? '64 TV');
+    }
+  }
+
+  Future<void> _showSeries(Map<String, dynamic> item) async {
+    try {
+      final detail = await _channel.invokeMapMethod<String, dynamic>(
+        'resolveSeriesDetails',
+        {'pluginId': item['pluginId'], 'itemUrl': item['itemUrl']},
+      );
+      if (!mounted || detail == null) return;
+      final seasons = (detail['seasons'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((value) => Map<String, dynamic>.from(value))
+          .toList(growable: false);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: Text(detail['title']?.toString() ?? item['title']?.toString() ?? 'المسلسل'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if ((detail['plot']?.toString() ?? '').isNotEmpty)
+                    Text(detail['plot'].toString(), style: const TextStyle(color: AppColors.muted)),
+                  const SizedBox(height: 12),
+                  ...seasons.map((season) {
+                    final number = season['season']?.toString() ?? '1';
+                    final episodes = (season['episodes'] as List<dynamic>? ?? const [])
+                        .whereType<Map>()
+                        .map((value) => Map<String, dynamic>.from(value))
+                        .toList(growable: false);
+                    return ExpansionTile(
+                      title: Text('الموسم $number'),
+                      children: episodes.map((episode) => ListTile(
+                        leading: const Icon(Icons.play_circle_outline, color: AppColors.gold),
+                        title: Text(episode['title']?.toString() ?? 'حلقة'),
+                        subtitle: Text('الحلقة ' + (episode['episodeNumber']?.toString() ?? '')),
+                        onTap: () {
+                          Navigator.pop(dialogContext);
+                          _play(
+                            item['pluginId']?.toString() ?? '',
+                            episode['dataUrl']?.toString() ?? '',
+                            true,
+                            episode['title']?.toString() ?? 'حلقة',
+                          );
+                        },
+                      )).toList(),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق'))],
+        ),
+      );
+    } on PlatformException catch (error) {
+      if (mounted) _message(error.message ?? 'تعذر تحميل تفاصيل المسلسل.');
+    }
+  }
+
+  Future<void> _play(String pluginId, String itemUrl, bool isEpisode, String title) async {
+    if (pluginId.isEmpty || itemUrl.isEmpty) {
+      _message('بيانات تشغيل هذا العنصر غير مكتملة.');
+      return;
+    }
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'resolvePlayableLinks',
+        {'pluginId': pluginId, 'itemUrl': itemUrl, 'isEpisodeData': isEpisode},
+      );
+      if (!mounted || result == null) return;
+      final url = result['primaryUrl']?.toString() ?? '';
+      if (url.isEmpty) throw Exception('لم تُرجع الإضافة رابط تشغيل صالحاً.');
+      final rawHeaders = result['headers'];
+      final headers = rawHeaders is Map
+          ? rawHeaders.map((key, value) => MapEntry(key.toString(), value.toString()))
+          : <String, String>{};
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url), httpHeaders: headers);
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      await controller.play();
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => _PluginVideoPlayer(controller: controller, title: title),
+      ));
+      await controller.dispose();
+    } on PlatformException catch (error) {
+      if (mounted) _message(error.message ?? 'تعذر استخراج رابط التشغيل.');
+    } catch (error) {
+      if (mounted) _message(error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  void _message(String value) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
+        child: Row(children: [
+          Icon(widget.section == 'MOVIE' ? Icons.movie_rounded : Icons.video_library_rounded,
+              color: AppColors.gold, size: 28),
+          const SizedBox(width: 12),
+          Text(widget.title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+          const Spacer(),
+          IconButton(onPressed: _load, tooltip: 'تحديث المحتوى', icon: const Icon(Icons.refresh)),
+        ]),
+      ),
+      Expanded(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
+            : _error != null
+                ? Center(child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+                      const SizedBox(height: 12),
+                      FilledButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+                    ]),
+                  ))
+                : _items.isEmpty
+                    ? Center(child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.extension_off_rounded, color: AppColors.gold, size: 42),
+                          const SizedBox(height: 12),
+                          const Text('لا يوجد محتوى حالياً', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          const Text('أضف مستودع CS3 من غرفة الإدارة، ثم افحص الإضافة ووافق عليها وشغّلها لعرض محتواها هنا.',
+                              textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+                          const SizedBox(height: 14),
+                          FilledButton(onPressed: _load, child: const Text('إعادة تحميل')),
+                        ]),
+                      ))
+                    : LayoutBuilder(builder: (context, constraints) {
+                        final columns = constraints.maxWidth > 1000 ? 5 : constraints.maxWidth > 650 ? 4 : 2;
+                        return GridView.builder(
+                          padding: const EdgeInsets.all(18),
+                          itemCount: _items.length,
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: columns,
+                            crossAxisSpacing: 14,
+                            mainAxisSpacing: 14,
+                            childAspectRatio: .68,
+                          ),
+                          itemBuilder: (context, index) {
+                            final item = _items[index];
+                            final poster = item['posterUrl']?.toString() ?? '';
+                            return _MediaCard(
+                              title: item['title']?.toString() ?? 'بدون عنوان',
+                              subtitle: item['categoryName']?.toString() ?? item['pluginName']?.toString() ?? '',
+                              poster: poster,
+                              onTap: () => _openItem(item),
+                            );
+                          },
+                        );
+                      }),
+      ),
+    ],
+  );
+}
+
+class _MediaCard extends StatefulWidget {
+  const _MediaCard({required this.title, required this.subtitle, required this.poster, required this.onTap});
+  final String title;
+  final String subtitle;
+  final String poster;
+  final VoidCallback onTap;
+
+  @override
+  State<_MediaCard> createState() => _MediaCardState();
+}
+
+class _MediaCardState extends State<_MediaCard> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+    scale: _focused ? 1.04 : 1,
+    duration: const Duration(milliseconds: 160),
+    child: Focus(
+      onFocusChange: (value) => setState(() => _focused = value),
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _focused ? AppColors.gold : const Color(0xFF35312A), width: _focused ? 2 : 1),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: widget.poster.isEmpty
+                  ? const ColoredBox(color: AppColors.surfaceRaised, child: Center(child: Icon(Icons.movie_rounded, color: AppColors.gold, size: 40)))
+                  : Image.network(widget.poster, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const ColoredBox(color: AppColors.surfaceRaised, child: Center(child: Icon(Icons.movie_rounded, color: AppColors.gold, size: 40)))),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PluginVideoPlayer extends StatelessWidget {
+  const _PluginVideoPlayer({required this.controller, required this.title});
+  final VideoPlayerController controller;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    body: SafeArea(child: Stack(children: [
+      Center(child: controller.value.isInitialized
+          ? AspectRatio(aspectRatio: controller.value.aspectRatio == 0 ? 16 / 9 : controller.value.aspectRatio,
+              child: VideoPlayer(controller))
+          : const CircularProgressIndicator(color: AppColors.gold)),
+      Positioned(top: 10, right: 10, child: IconButton.filledTonal(
+        autofocus: true,
+        onPressed: () => Navigator.pop(context),
+        icon: const Icon(Icons.close_rounded),
+      )),
+      Positioned(left: 16, right: 16, bottom: 12, child: Row(children: [
+        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        ValueListenableBuilder<VideoPlayerValue>(
+          valueListenable: controller,
+          builder: (context, value, _) => IconButton.filled(
+            onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
+            style: IconButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
+            icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+          ),
+        ),
+      ])),
+    ])),
+  );
+}
