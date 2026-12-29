@@ -120,3 +120,13 @@ The automated workflow was temporarily changed to manual dispatch during this im
 - Decide whether informational football predictions remain part of the requested product scope; if added, they must remain informational and contain no betting/wagering flows.
 - Device-level validation of CS3 DEX loading, real plugins, player headers/streams, Quran audio, TV remote focus and orientation.
 - Consolidated final tests, APK artifact, release signature verification and owner-approved cutover.
+
+
+## Identity, data-source and final packaging updates
+
+- The generated Android host now resets `applicationId` to the legacy package `com.aistudio.soloiptv.knfby`, so a release built with the original signing certificate can update the existing installation rather than create a second app.
+- Flutter package version is advanced to `1.1.0+2` (version code 2, above the legacy version code 1).
+- The Android setup script applies the existing circular 64 TV logo to generated launcher resources and sets the launcher label to `64 TV`.
+- Settings now persist a configurable Live TV playlist URL; the default remains the existing public Supabase Storage `text.txt` URL.
+- Admin Room accepts both catalog/repository URLs and direct remote `.cs3` URLs. The CS3 runtime unloads and unregisters providers when a plugin is disabled while preserving its cache.
+- A debug APK is not suitable for upgrading a release-signed installation. The original upload/signing keystore and credentials are not in the repository; a production update must be signed with the same certificate. Do not add that keystore or its passwords to Git.
