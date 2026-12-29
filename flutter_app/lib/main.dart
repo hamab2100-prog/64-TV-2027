@@ -256,7 +256,7 @@ class _SideNavigation extends StatelessWidget {
     unselectedLabelTextStyle: const TextStyle(color: TvPalette.muted),
     labelType: NavigationRailLabelType.all,
     destinations: _MainShellState.sections.entries.map((entry) =>
-      NavigationRailDestination(icon: Icon(entry.value.$2), label: Text(entry.value.$1))).toList(),
+      NavigationRailDestination(icon: Icon(entry.value.$2), label: entry.value.$1)).toList(),
   );
 }
 
