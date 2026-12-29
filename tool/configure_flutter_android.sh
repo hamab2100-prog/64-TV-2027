@@ -174,17 +174,37 @@ if ! grep -q 'android:usesCleartextTraffic' "$MANIFEST"; then
   sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
 fi
 
-# Reuse the approved circular 64 TV logo for launcher artwork on every Android density.
+# The source asset has a .png filename but is JPEG-encoded. Decode and
+# re-encode it as real PNG files before placing it in Android resource folders.
 SOURCE_ICON="$ROOT_DIR/app/src/main/res/drawable/img_app_icon_clean_1781088825402.png"
 if [ -f "$SOURCE_ICON" ]; then
-  mkdir -p "$ANDROID_DIR/app/src/main/res/drawable"
-  cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/drawable/ic_launcher_foreground.png"
-  cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/drawable/img_app_icon_clean_1781088825402.png"
-  for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-    mkdir -p "$ANDROID_DIR/app/src/main/res/mipmap-$density"
-    cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/mipmap-$density/ic_launcher.png"
-    cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/mipmap-$density/ic_launcher_round.png"
-  done
+  python3 -m pip install --quiet Pillow
+  python3 - "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res" <<'PY'
+from PIL import Image, ImageOps
+from pathlib import Path
+import sys
+
+source = Path(sys.argv[1])
+res = Path(sys.argv[2])
+with Image.open(source) as raw:
+    image = raw.convert("RGBA")
+    # Keep the complete approved logo visible on a square black canvas.
+    side = max(image.width, image.height)
+    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 255))
+    canvas.alpha_composite(ImageOps.contain(image, (side, side)).convert("RGBA"),
+                           ((side - ImageOps.contain(image, (side, side)).width) // 2,
+                            (side - ImageOps.contain(image, (side, side)).height) // 2))
+    foreground = canvas.resize((512, 512), Image.Resampling.LANCZOS)
+    (res / "drawable").mkdir(parents=True, exist_ok=True)
+    foreground.save(res / "drawable/ic_launcher_foreground.png", format="PNG", optimize=True)
+    sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+    for density, size in sizes.items():
+        folder = res / f"mipmap-{density}"
+        folder.mkdir(parents=True, exist_ok=True)
+        icon = canvas.resize((size, size), Image.Resampling.LANCZOS)
+        icon.save(folder / "ic_launcher.png", format="PNG", optimize=True)
+        icon.save(folder / "ic_launcher_round.png", format="PNG", optimize=True)
+PY
   mkdir -p "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26"
   cat > "$ANDROID_DIR/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
