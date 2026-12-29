@@ -1,8 +1,15 @@
 package com.sixtyfourtv.sixty_four_tv
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.FileProvider
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.sixtyfourtv.cloudstream.runtime.AndroidCs3ProviderLoader
 import com.sixtyfourtv.cloudstream.runtime.Cs3CompatibilityAnalyzer
@@ -30,6 +37,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -113,6 +121,12 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
                     }
                     "removePlugin" -> withContext(Dispatchers.IO) {
                         removePlugin(call.requiredString("pluginId"))
+                    }
+                    "downloadAndInstallApk" -> withContext(Dispatchers.IO) {
+                        downloadAndInstallApk(
+                            call.requiredString("url"),
+                            call.argument<String>("sha256").orEmpty()
+                        )
                     }
                     "listContent" -> withContext(Dispatchers.IO) {
                         listContent(call.argument<String>("section") ?: "MOVIE")
@@ -411,6 +425,124 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         return listPlugins().first { it["pluginId"] == pluginId }
     }
 
+    private fun downloadAndInstallApk(rawUrl: String, expectedSha256: String): Map<String, Any?> {
+        val uri = Uri.parse(rawUrl.trim())
+        require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()) {
+            "رابط تحديث التطبيق يجب أن يستخدم HTTPS."
+        }
+
+        val updateDir = File(app.cacheDir, "updates").apply { mkdirs() }
+        val apkFile = File(updateDir, "64tv-update.apk")
+        val digest = MessageDigest.getInstance("SHA-256")
+        val request = Request.Builder()
+            .url(uri.toString())
+            .header("User-Agent", "64TV-Android-Updater")
+            .get()
+            .build()
+
+        http.newCall(request).execute().use { response ->
+            require(response.isSuccessful) { "فشل تنزيل التحديث (HTTP ${response.code})." }
+            val body = response.body ?: error("ملف التحديث فارغ.")
+            require(body.contentLength() <= 0 || body.contentLength() <= MAX_APK_BYTES) {
+                "حجم ملف التحديث يتجاوز الحد المسموح (250 MB)."
+            }
+            var total = 0L
+            FileOutputStream(apkFile).use { output ->
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_APK_BYTES) { "حجم ملف التحديث يتجاوز الحد المسموح (250 MB)." }
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                    output.flush()
+                }
+            }
+        }
+
+        val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+        if (expectedSha256.isNotBlank()) {
+            val normalizedExpected = expectedSha256.trim().removePrefix("sha256:").replace(":", "")
+            require(actualSha256.equals(normalizedExpected, true)) {
+                "فشل التحقق من SHA-256 لملف التحديث؛ تم رفض التثبيت."
+            }
+        }
+
+        @Suppress("DEPRECATION")
+        val archiveInfo = app.packageManager.getPackageArchiveInfo(
+            apkFile.absolutePath,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES
+            else PackageManager.GET_SIGNATURES
+        ) ?: error("الملف الذي تم تنزيله ليس APK صالحاً.")
+
+        require(archiveInfo.packageName == app.packageName) {
+            "معرّف الحزمة في التحديث لا يطابق تطبيق 64 TV المثبت."
+        }
+
+        @Suppress("DEPRECATION")
+        val installedInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        } else {
+            app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SIGNATURES)
+        }
+        val installedSigners = signingCertificateDigests(installedInfo)
+        val updateSigners = signingCertificateDigests(archiveInfo)
+        require(installedSigners.isNotEmpty() && updateSigners.isNotEmpty() &&
+            installedSigners.intersect(updateSigners).isNotEmpty()) {
+            "شهادة توقيع التحديث لا تطابق شهادة التطبيق المثبت؛ لن يتم فتح التثبيت."
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !app.packageManager.canRequestPackageInstalls()
+        ) {
+            val settingsIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${app.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(settingsIntent)
+            return mapOf(
+                "status" to "permission_required",
+                "message" to "اسمح لـ64 TV بتثبيت التحديثات من هذا المصدر، ثم أعد الضغط على تنزيل وتثبيت."
+            )
+        }
+
+        val apkUri = FileProvider.getUriForFile(
+            app,
+            "${app.packageName}.fileprovider",
+            apkFile
+        )
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        app.startActivity(installIntent)
+        return mapOf(
+            "status" to "installer_opened",
+            "message" to "تم التحقق من ملف التحديث وفتح مثبت Android.",
+            "sha256" to actualSha256
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signingCertificateDigests(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo ?: return emptySet()
+            if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners
+            else signingInfo.signingCertificateHistory
+        } else {
+            info.signatures.orEmpty()
+        }
+        return signatures.map { signature ->
+            MessageDigest.getInstance("SHA-256")
+                .digest(signature.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+        }.toSet()
+    }
+
     private suspend fun removePlugin(pluginId: String): Boolean {
         val record = findPlugin(pluginId)
         manager.removePlugin(pluginId, clearCache = true)
@@ -476,6 +608,7 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
     companion object {
         private const val MAX_CS3_BYTES = 20 * 1024 * 1024
         private const val MAX_REPOSITORY_BYTES = 2 * 1024 * 1024
+        private const val MAX_APK_BYTES = 250L * 1024L * 1024L
         private const val MAX_PLUGINS_PER_REPOSITORY = 100
     }
 }
