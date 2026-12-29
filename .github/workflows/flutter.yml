@@ -26,6 +26,9 @@ jobs:
       - name: Generate Android platform host
         run: flutter create --platforms=android --project-name sixty_four_tv --org com.sixtyfourtv .
 
+      - name: Connect existing CS3 Android runtime
+        run: bash tool/configure_flutter_android.sh
+
       - name: Install dependencies
         run: flutter pub get
 
