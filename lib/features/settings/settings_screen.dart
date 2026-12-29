@@ -9,10 +9,8 @@ import '../../core/theme/app_colors.dart';
 import '../../data/playlist_repository.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.onOpenAdmin, required this.onLogout, required this.session});
+  const SettingsScreen({super.key, required this.onOpenAdmin});
   final VoidCallback onOpenAdmin;
-  final VoidCallback onLogout;
-  final Map<String, dynamic> session;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -134,18 +132,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          _panel(
-            icon: Icons.account_circle_rounded,
-            title: 'الحساب الحالي',
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(widget.session['username']?.toString() ?? 'مستخدم', style: const TextStyle(color: AppColors.goldBright, fontSize: 18, fontWeight: FontWeight.bold)),
-              Text(widget.session['plan']?.toString() ?? 'اشتراك 64 TV', style: const TextStyle(color: AppColors.muted)),
-              Text('الصلاحية: ${widget.session['expirationDate'] ?? 'غير محدد'}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: widget.onLogout, icon: const Icon(Icons.logout_rounded), label: const Text('تسجيل الخروج'), style: OutlinedButton.styleFrom(foregroundColor: Colors.orangeAccent))),
-            ]),
-          ),
-          const SizedBox(height: 12),
           _panel(
             icon: Icons.home_rounded,
             title: 'صفحة بدء التشغيل',
