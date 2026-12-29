@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../core/models/playlist_item.dart';
 
 /// Parser for the M3U and simple text formats used by the 64 TV playlist.
@@ -11,6 +13,7 @@ class PlaylistParser {
     var group = 'Other';
     var title = '';
     var logo = '';
+    final headers = <String, String>{};
 
     for (final raw in lines) {
       final line = raw.trim();
@@ -54,9 +57,11 @@ class PlaylistParser {
         logoUrl: logo,
         groupName: group,
         category: _classify(resolvedTitle, group, uri, defaultCategory),
+        headers: Map<String, String>.unmodifiable(headers),
       ));
       title = '';
       logo = '';
+      headers.clear();
     }
 
     final seen = <String>{};
