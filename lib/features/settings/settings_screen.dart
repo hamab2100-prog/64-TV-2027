@@ -191,21 +191,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ]),
           ),
-          const SizedBox(height: 12),
-          _panel(
-            icon: Icons.tune_rounded,
-            title: 'إدارة التطبيق',
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.extension_rounded, color: AppColors.gold),
-                title: const Text('غرفة الإدارة'),
-                subtitle: const Text('تحديث التطبيق وإدارة إضافات CS3 والمستودعات'),
-                trailing: const Icon(Icons.chevron_left_rounded, color: AppColors.gold),
-                onTap: widget.onOpenAdmin,
-              ),
-            ]),
-          ),
+          if (const ['hama', 'admin'].contains(widget.session['username']?.toString().toLowerCase() ?? '')) ...[
+            const SizedBox(height: 12),
+            _panel(
+              icon: Icons.tune_rounded,
+              title: 'إدارة التطبيق',
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.extension_rounded, color: AppColors.gold),
+                  title: const Text('غرفة الإدارة'),
+                  subtitle: const Text('تحديث التطبيق وإدارة إضافات CS3 والمستودعات'),
+                  trailing: const Icon(Icons.chevron_left_rounded, color: AppColors.gold),
+                  onTap: widget.onOpenAdmin,
+                ),
+              ]),
+            ),
+          ],
           const SizedBox(height: 12),
           _panel(
             icon: Icons.info_outline_rounded,
