@@ -114,7 +114,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         streamUrl = playback?['primaryUrl']?.toString() ?? '';
         final rawHeaders = playback?['headers'];
         if (rawHeaders is Map) {
-          headers = rawHeaders.map((key, value) => MapEntry(key.toString(), value.toString()));
+          headers.addAll(rawHeaders.map((key, value) => MapEntry(key.toString(), value.toString())));
         }
         if (streamUrl.isEmpty) throw Exception('لم تُرجع إضافة البث رابطاً صالحاً.');
       }
