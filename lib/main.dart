@@ -53,6 +53,7 @@ class TvHomeShell extends StatefulWidget {
 
 class _TvHomeShellState extends State<TvHomeShell> {
   TvSection selected = TvSection.home;
+  int _mediaRevision = 0;
 
   @override
   void initState() {
@@ -94,7 +95,7 @@ class _TvHomeShellState extends State<TvHomeShell> {
                                     onOpen: (value) => setState(() => selected = value),
                                   )
                                 : selected == TvSection.live
-                                    ? const LiveTvScreen(key: ValueKey('live-tv'))
+                                    ? LiveTvScreen(key: ValueKey('live-tv-$_mediaRevision'))
                                     : selected == TvSection.quran
                                         ? const QuranScreen(key: ValueKey('quran'))
                                         : selected == TvSection.movies
@@ -142,10 +143,13 @@ class _TvHomeShellState extends State<TvHomeShell> {
     await _restoreStartSection();
   }
 
-  void _openAdmin() {
-    Navigator.of(context).push(
+  Future<void> _openAdmin() async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const AdminRoomScreen()),
     );
+    if (mounted && (selected == TvSection.live || selected == TvSection.movies || selected == TvSection.series)) {
+      setState(() => _mediaRevision++);
+    }
   }
 
 }
