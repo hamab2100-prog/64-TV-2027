@@ -233,3 +233,23 @@ fi
 
 
 echo "Configured Flutter Android host with the existing 64 TV CS3 runtime."
+
+# Preserve dynamically loaded CS3 plugin classes and avoid R8 resolving optional OkHttp TLS providers.
+# CS3 providers are loaded dynamically from external DEX files. R8 cannot see
+# those classes during static analysis, and shrinking can remove host APIs that
+# plugins access reflectively. Keep release bytecode/resources intact; the
+# separate 45 MiB gate will verify the actual resulting APK size.
+if ! grep -q '64TV_KEEP_DYNAMIC_CS3_CLASSES' "$ANDROID_DIR/app/build.gradle.kts"; then
+  cat >> "$ANDROID_DIR/app/build.gradle.kts" <<'GRADLE'
+
+// 64TV_KEEP_DYNAMIC_CS3_CLASSES
+android {
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+    }
+}
+GRADLE
+fi
