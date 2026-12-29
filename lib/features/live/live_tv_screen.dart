@@ -60,7 +60,6 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     setState(() {
       _selectedChannel = channel;
       _player = controller;
-      _fullScreen = false;
     });
     await old?.dispose();
     try {
