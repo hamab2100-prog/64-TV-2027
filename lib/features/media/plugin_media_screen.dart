@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/models/stream_candidate.dart';
 
 class PluginMediaScreen extends StatefulWidget {
   const PluginMediaScreen({super.key, required this.section, required this.title});
@@ -167,15 +168,22 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
         {'pluginId': pluginId, 'itemUrl': itemUrl, 'isEpisodeData': isEpisode},
       );
       if (!mounted || requestId != _playRequestId || result == null) return;
-      final url = result['primaryUrl']?.toString() ?? '';
-      if (url.isEmpty) throw Exception('لم تُرجع الإضافة رابط تشغيل صالحاً.');
+      final url = result['primaryUrl']?.toString();
+      final combinedUrl = result['combinedStreamUrl']?.toString() ?? '';
+      if ((url?.isNotEmpty ?? false) == false && combinedUrl.isEmpty) {
+        throw Exception('لم تُرجع الإضافة رابط تشغيل صالحاً.');
+      }
       final rawHeaders = result['headers'];
       final headers = rawHeaders is Map
           ? rawHeaders.map((key, value) => MapEntry(key.toString(), value.toString()))
           : <String, String>{};
-      final activeController = VideoPlayerController.networkUrl(Uri.parse(url), httpHeaders: headers);
+      final candidates = StreamCandidate.parse(
+        combinedUrl,
+        fallbackUrl: url,
+        fallbackHeaders: headers,
+      );
+      final activeController = await StreamCandidate.initializeFirstPlayable(candidates);
       controller = activeController;
-      await activeController.initialize();
       if (!mounted || requestId != _playRequestId) return;
       await activeController.play();
       if (!mounted) return;
