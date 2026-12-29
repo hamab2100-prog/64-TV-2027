@@ -20,6 +20,17 @@ void main() {
     expect(candidates[1].headers.containsKey('Authorization'), isFalse);
   });
 
+  test('keeps the same URL when server headers differ', () {
+    final candidates = StreamCandidate.parse(
+      'https://same.example/live.m3u8|Referer=https%3A%2F%2Fone.example'
+      '|https://same.example/live.m3u8|Referer=https%3A%2F%2Ftwo.example',
+    );
+
+    expect(candidates, hasLength(2));
+    expect(candidates[0].headers['Referer'], 'https://one.example');
+    expect(candidates[1].headers['Referer'], 'https://two.example');
+  });
+
   test('uses primary URL and headers when combined URL is empty', () {
     final candidates = StreamCandidate.parse(
       '',
