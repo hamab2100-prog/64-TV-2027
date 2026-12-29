@@ -183,9 +183,9 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
         builder: (_) => _PluginVideoPlayer(controller: activeController, title: title),
       ));
     } on PlatformException catch (error) {
-      if (mounted) _message(error.message ?? 'تعذر استخراج رابط التشغيل.');
+      if (mounted && requestId == _playRequestId) _message(error.message ?? 'تعذر استخراج رابط التشغيل.');
     } catch (error) {
-      if (mounted) _message(error.toString().replaceFirst('Exception: ', ''));
+      if (mounted && requestId == _playRequestId) _message(error.toString().replaceFirst('Exception: ', ''));
     } finally {
       await controller?.dispose();
     }
