@@ -320,12 +320,12 @@ class _SectionCardState extends State<_SectionCard> {
                   end: Alignment.bottomLeft,
                   colors: [AppColors.surfaceRaised, AppColors.surface, AppColors.background],
                 ),
-                border: Border.all(
-                  color: focused ? AppColors.goldBright : const Color(0xFF35312A),
-                  width: focused ? 2.2 : 1,
-                ),
+                border: Border.all(color: const Color(0xFF35312A), width: 1),
                 boxShadow: focused
-                    ? [BoxShadow(color: AppColors.gold.withValues(alpha: .22), blurRadius: 24)]
+                    ? [
+                        BoxShadow(color: AppColors.gold.withValues(alpha: .28), blurRadius: 28, spreadRadius: 1, offset: const Offset(0, 9)),
+                        const BoxShadow(color: Colors.black87, blurRadius: 12, offset: Offset(0, 8)),
+                      ]
                     : const [],
               ),
               child: Row(
