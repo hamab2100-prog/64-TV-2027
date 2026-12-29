@@ -211,10 +211,10 @@ class FlutterHomeActivity : FlutterActivity() {
 
     private fun reflectiveWireMap(value: Any): Map<String, Any?> {
         val names = listOf(
-            "id", "pluginId", "title", "name", "description", "url", "itemUrl",
-            "posterUrl", "backdropUrl", "logoUrl", "category", "categoryName",
-            "year", "rating", "streamUrl", "combinedStreamUrl", "headers",
-            "isEpisode", "season", "episode"
+            "id", "pluginId", "title", "name", "description", "overview", "plot", "url", "itemUrl",
+            "posterUrl", "backdropUrl", "backgroundUrl", "logoUrl", "category", "categoryName",
+            "year", "rating", "streamUrl", "streamVideoUrl", "combinedStreamUrl", "headers",
+            "type", "releaseDate", "isEpisode", "season", "episode", "episodeNumber", "dataUrl"
         )
         return names.mapNotNull { name ->
             val getter = "get" + name.replaceFirstChar { it.uppercase() }
