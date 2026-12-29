@@ -31,6 +31,9 @@ class PlaylistRepository {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('تعذر تحميل قائمة القنوات (HTTP ${response.statusCode})');
     }
+    if (response.bodyBytes.length > 10 * 1024 * 1024) {
+      throw Exception('ملف قائمة البث أكبر من الحد المسموح (10 MB).');
+    }
     final decoded = response.bodyBytes.isEmpty ? '' : _decodeUtf8(response.bodyBytes);
     final items = _parser.parse(decoded);
     return items.where((item) => item.category == 'LIVE').toList(growable: false);
