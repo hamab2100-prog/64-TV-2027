@@ -143,6 +143,7 @@ sed -i 's/android:label="[^"]*"/android:label="64 TV"/' "$MANIFEST"
 # Keep the Android TV launcher entry and its original 64 TV banner artwork.
 mkdir -p "$RES_DIR/drawable" "$RES_DIR/xml" "$RES_DIR/values"
 cp "$ROOT_DIR/app/src/main/res/drawable/tv_banner.xml" "$RES_DIR/drawable/tv_banner.xml"
+sed -i 's#@drawable/img_app_icon_clean_1781088825402#@drawable/ic_launcher_foreground#' "$RES_DIR/drawable/tv_banner.xml"
 cat > "$RES_DIR/xml/file_paths.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
