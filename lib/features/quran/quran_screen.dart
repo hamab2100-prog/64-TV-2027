@@ -301,14 +301,14 @@ class _QuranScreenState extends State<QuranScreen> {
                     TextButton.icon(
                       onPressed: selectedSurahIndex > 0 ? () => _loadAyahs(surahs[selectedSurahIndex - 1]) : null,
                       icon: const Icon(Icons.arrow_forward_rounded),
-                      label: const Text('السورة السابقة'),
+                      label: const Text('السابقة'),
                     ),
                     TextButton.icon(
                       onPressed: selectedSurahIndex >= 0 && selectedSurahIndex < surahs.length - 1
                           ? () => _loadAyahs(surahs[selectedSurahIndex + 1])
                           : null,
                       icon: const Icon(Icons.arrow_back_rounded),
-                      label: const Text('السورة التالية'),
+                      label: const Text('التالية'),
                     ),
                   ]),
                   Expanded(
@@ -356,13 +356,13 @@ class _QuranScreenState extends State<QuranScreen> {
                       TextButton.icon(
                         onPressed: currentPageIndex > 0 ? () => setState(() => _selectedPage = pages[currentPageIndex - 1]) : null,
                         icon: const Icon(Icons.arrow_forward_rounded),
-                        label: const Text('الصفحة السابقة'),
+                        label: const Text('السابق'),
                       ),
                       Text('${currentPageIndex + 1} / ${pages.length}', style: const TextStyle(color: AppColors.muted)),
                       TextButton.icon(
                         onPressed: currentPageIndex >= 0 && currentPageIndex < pages.length - 1 ? () => setState(() => _selectedPage = pages[currentPageIndex + 1]) : null,
                         icon: const Icon(Icons.arrow_back_rounded),
-                        label: const Text('الصفحة التالية'),
+                        label: const Text('التالي'),
                       ),
                     ]),
                 ]),
