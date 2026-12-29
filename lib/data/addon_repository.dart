@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -17,15 +18,23 @@ class AddonRepository {
     if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
       throw const FormatException('رابط قائمة الإضافات غير صالح.');
     }
-    final response = await _client.get(uri, headers: const {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 25));
+    final request = http.Request('GET', uri)..headers['Accept'] = 'application/json';
+    final response = await _client.send(request).timeout(const Duration(seconds: 25));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('تعذر جلب قائمة الإضافات (HTTP ${response.statusCode})');
     }
-    if (response.bodyBytes.length > 2 * 1024 * 1024) {
-      throw Exception('قائمة الإضافات أكبر من الحد المسموح (2 MB).');
+    const maxBytes = 2 * 1024 * 1024;
+    final builder = BytesBuilder(copy: false);
+    var totalBytes = 0;
+    await for (final chunk in response.stream.timeout(const Duration(seconds: 25))) {
+      totalBytes += chunk.length;
+      if (totalBytes > maxBytes) {
+        throw Exception('قائمة الإضافات أكبر من الحد المسموح (2 MB).');
+      }
+      builder.add(chunk);
     }
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
+    final bytes = builder.takeBytes();
+    final decoded = jsonDecode(utf8.decode(bytes, allowMalformed: true));
     final List<dynamic> entries;
     if (decoded is List) {
       entries = decoded;
