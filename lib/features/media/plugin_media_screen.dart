@@ -153,6 +153,10 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
         return;
       }
       await controller.play();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => _PluginVideoPlayer(controller: controller, title: title),
       ));
