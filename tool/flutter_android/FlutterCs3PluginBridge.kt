@@ -69,8 +69,21 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
     init {
         CloudStreamApp.context = app
         registry.load().plugins.filter { it.enabled }.forEach { record ->
-            if (record.hasSignature || (record.userApprovedUnsigned && record.approvedSha256.equals(record.sha256, true))) {
+            val actualSha = runCatching {
+                val file = File(record.localFilePath)
+                require(file.isFile) { "CS3 file is missing" }
+                Cs3CompatibilityAnalyzer.analyzeBytes(file.readBytes(), app.classLoader).inspection.sha256
+            }.getOrNull()
+            val digestMatches = actualSha != null && actualSha.equals(record.sha256, true)
+            val unsignedApprovalMatches = record.hasSignature ||
+                (record.userApprovedUnsigned && record.approvedSha256.equals(actualSha, true))
+            if (digestMatches && unsignedApprovalMatches) {
                 manager.launchSyncPlugin(record)
+            } else {
+                registry.upsertPlugin(record.copy(
+                    enabled = false,
+                    lastError = "تم إيقاف الإضافة تلقائياً لأن ملفها أو بصمة الموافقة لم تعد مطابقة."
+                ))
             }
         }
     }
@@ -184,6 +197,7 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
                 "hasSignature" to record.hasSignature,
                 "enabled" to record.enabled,
                 "userApprovedUnsigned" to record.userApprovedUnsigned,
+                "requiresApproval" to (!record.hasSignature && !record.userApprovedUnsigned),
                 "approvedSha256" to record.approvedSha256,
                 "compatibilityStatus" to record.compatibilityStatus.name,
                 "compatibilityNote" to record.compatibilityNote,
@@ -252,7 +266,7 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         return when (val parsed = PluginRepositoryParser.parseBody(url, body)) {
             is ParsedRepositoryResult.Invalid -> error(parsed.reason)
             is ParsedRepositoryResult.DirectCs3 -> addUrlRecursive(parsed.url, depth + 1)
-            is ParsedRepositoryResult.PluginLists -> parsed.listUrls.flatMap { addUrlRecursive(it, depth + 1) }
+            is ParsedRepositoryResult.PluginLists -> parsed.listUrls.take(20).flatMap { addUrlRecursive(it, depth + 1) }
             is ParsedRepositoryResult.Catalog -> parsed.plugins
                 .filter { it.status > 0 }
                 .take(MAX_PLUGINS_PER_REPOSITORY)
@@ -298,7 +312,6 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
 
         val sha = inspection.sha256
         val pluginId = "cs3_${sha.take(20)}"
-        val safeName = fileName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").take(80).ifBlank { "plugin.cs3" }
         val target = File(pluginDir, "$pluginId.cs3")
         if (!target.exists() || target.length() != bytes.size.toLong()) {
             target.writeBytes(bytes)
@@ -382,7 +395,7 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         }
         val next = record.copy(enabled = enabled, updatedAtMs = System.currentTimeMillis())
         registry.upsertPlugin(next)
-        if (enabled) manager.syncPlugin(next) else manager.syncPlugin(next)
+        if (enabled) manager.launchSyncPlugin(next) else manager.syncPlugin(next)
         return listPlugins().first { it["pluginId"] == pluginId }
     }
 
@@ -398,9 +411,23 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         val request = Request.Builder().url(url).header("Accept", "application/json").build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("فشل تحميل المستودع (HTTP ${response.code})")
-            val bytes = response.body?.bytes() ?: error("استجابة المستودع فارغة")
-            require(bytes.size <= MAX_REPOSITORY_BYTES) { "ملف المستودع أكبر من الحد المسموح" }
-            return bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+            val body = response.body ?: error("استجابة المستودع فارغة")
+            require(body.contentLength() <= 0 || body.contentLength() <= MAX_REPOSITORY_BYTES) {
+                "ملف المستودع أكبر من الحد المسموح"
+            }
+            val output = ByteArrayOutputStream()
+            body.byteStream().use { input ->
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_REPOSITORY_BYTES) { "ملف المستودع أكبر من الحد المسموح" }
+                    output.write(buffer, 0, count)
+                }
+            }
+            return output.toByteArray().toString(Charsets.UTF_8).removePrefix("\uFEFF")
         }
     }
 
