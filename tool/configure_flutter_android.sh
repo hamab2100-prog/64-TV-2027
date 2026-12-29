@@ -65,6 +65,9 @@ fi
 KOTLIN_DIR="$ANDROID_DIR/app/src/main/kotlin/com/sixtyfourtv/sixty_four_tv"
 mkdir -p "$KOTLIN_DIR"
 cp "$ROOT_DIR/tool/flutter_android/FlutterCs3PluginBridge.kt" "$KOTLIN_DIR/FlutterCs3PluginBridge.kt"
+SUBSCRIPTION_DIR="$ANDROID_DIR/app/src/main/kotlin/com/example/data"
+mkdir -p "$SUBSCRIPTION_DIR"
+cp "$ROOT_DIR/tool/flutter_android/SubscriptionManager.kt" "$SUBSCRIPTION_DIR/SubscriptionManager.kt"
 
 cat > "$KOTLIN_DIR/MainActivity.kt" <<'KOTLIN'
 package com.sixtyfourtv.sixty_four_tv
