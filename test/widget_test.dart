@@ -16,6 +16,7 @@ void main() {
       },
     );
     await tester.pumpWidget(const SixtyFourTvApp());
+    await tester.pumpAndSettle();
     expect(find.text('64 TV'), findsOneWidget);
     expect(find.text('البث المباشر'), findsWidgets);
     expect(find.text('الأفلام'), findsWidgets);
