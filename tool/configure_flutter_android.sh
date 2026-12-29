@@ -26,6 +26,15 @@ sed -i \
   -e 's/compileSdk { version = release(36) { minorApiLevel = 1 } }/compileSdk = 36/' \
   "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"
 
+# Match Kotlin bytecode target to the runtime module's Java 11 compatibility.
+if ! grep -q 'KotlinCompile' "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"; then
+  sed -i '/^dependencies {/i\\
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {\\
+    kotlinOptions.jvmTarget = "11"\\
+}\\
+' "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"
+fi
+
 if ! grep -q 'include(":cloudstream-runtime")' "$ANDROID_DIR/settings.gradle.kts"; then
   cat >> "$ANDROID_DIR/settings.gradle.kts" <<'GRADLE'
 
