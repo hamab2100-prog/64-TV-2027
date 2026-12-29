@@ -35,18 +35,15 @@ ROOT_ANDROID_BUILD="$ANDROID_DIR/build.gradle.kts"
 if ! grep -q "Set Android library compile SDK when its plugin is applied" "$ROOT_ANDROID_BUILD"; then
   cat >> "$ROOT_ANDROID_BUILD" <<'GRADLE'
 
-// Set Android library compile SDK when its plugin is applied, before AGP locks its DSL.
-// Flutter plugins such as file_picker can otherwise retain an older default than the app.
+// Finalize Android library compile SDK after each plugin has configured its DSL,
+// but before AGP locks it. This covers Flutter federated plugins such as file_picker.
 subprojects {
     plugins.withId("com.android.library") {
-        val androidExtension = extensions.findByName("android")
-            ?: error("Android library extension was not created for $name")
-        val setter = androidExtension.javaClass.methods.firstOrNull {
-            it.name == "setCompileSdk" && it.parameterCount == 1 &&
-                (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
-                 it.parameterTypes[0] == Int::class.javaObjectType)
-        } ?: error("No compileSdk setter found for $name")
-        setter.invoke(androidExtension, 36)
+        extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension>("androidComponents") {
+            finalizeDsl { androidDsl ->
+                androidDsl.compileSdk = 36
+            }
+        }
     }
 }
 GRADLE
