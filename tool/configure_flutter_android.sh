@@ -28,6 +28,38 @@ sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' \
 sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' \
   "$ANDROID_DIR/app/build.gradle.kts"
 
+# Flutter federated plugins may declare an older compileSdk than the app. Forcing
+# every Android library/application module to API 36 avoids AAR metadata failures
+# when a transitive plugin (for example flutter_plugin_android_lifecycle) requires it.
+ROOT_ANDROID_BUILD="$ANDROID_DIR/build.gradle.kts"
+if ! grep -q "Force Android subprojects to compile against API 36" "$ROOT_ANDROID_BUILD"; then
+  cat >> "$ROOT_ANDROID_BUILD" <<'GRADLE'
+
+// Force Android subprojects to the same compile SDK as the host application.
+// Reflection keeps this generated host compatible with both AGP 8 and AGP 9 DSLs.
+gradle.projectsEvaluated {
+    allprojects.forEach { androidProject ->
+        val androidExtension = androidProject.extensions.findByName("android") ?: return@forEach
+        val methods = androidExtension.javaClass.methods
+        val compileSdkSetter = methods.firstOrNull {
+            it.name == "setCompileSdk" && it.parameterCount == 1 &&
+                (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                 it.parameterTypes[0] == Int::class.javaObjectType)
+        }
+        if (compileSdkSetter != null) {
+            compileSdkSetter.invoke(androidExtension, 36)
+        } else {
+            val legacySetter = methods.firstOrNull {
+                it.name == "setCompileSdkVersion" && it.parameterCount == 1 &&
+                    it.parameterTypes[0] == String::class.java
+            }
+            legacySetter?.invoke(androidExtension, "android-36")
+        }
+    }
+}
+GRADLE
+fi
+
 # Reuse the exact version catalog and CS3 runtime module already maintained by 64 TV.
 mkdir -p "$ANDROID_DIR/gradle"
 cp "$ROOT_DIR/gradle/libs.versions.toml" "$ANDROID_DIR/gradle/libs.versions.toml"
