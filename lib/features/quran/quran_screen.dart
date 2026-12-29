@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -15,6 +17,9 @@ class QuranScreen extends StatefulWidget {
 }
 
 class _QuranScreenState extends State<QuranScreen> {
+  static const _quranGreen = Color(0xFF35C982);
+  static const _quranBright = Color(0xFF8BF0B8);
+  static const _quranDeep = Color(0xFF123D2B);
   static const reciters = <QuranReciter>[
     QuranReciter(name: 'عبد الرحمن السديس', folder: 'sds', server: 11, imageUrl: 'https://www.assabile.com/media/photo/full_size/abdurrahman-as-sudais-40.png'),
     QuranReciter(name: 'مشاري بن راشد العفاسي', folder: 'afs', server: 8, imageUrl: 'https://www.assabile.com/media/photo/full_size/mishary-rashid-alafasy-42.png'),
@@ -55,10 +60,16 @@ class _QuranScreenState extends State<QuranScreen> {
   bool readingMode = false;
   String? error;
   int? _selectedPage;
+  StreamSubscription<PlayerState>? _playerStateSubscription;
 
   @override
   void initState() {
     super.initState();
+    _playerStateSubscription = audio.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        _playNextSurah();
+      }
+    });
     _loadSurahs();
   }
 
@@ -89,6 +100,20 @@ class _QuranScreenState extends State<QuranScreen> {
     }
   }
 
+  Future<void> _playNextSurah() async {
+    final index = surahs.indexWhere((item) => item.number == selected?.number);
+    if (index < 0 || index >= surahs.length - 1) return;
+    await _loadAyahs(surahs[index + 1]);
+    if (mounted) await _play();
+  }
+
+  Future<void> _playPreviousSurah() async {
+    final index = surahs.indexWhere((item) => item.number == selected?.number);
+    if (index <= 0) return;
+    await _loadAyahs(surahs[index - 1]);
+    if (mounted) await _play();
+  }
+
   Future<void> _play() async {
     final surah = selected;
     if (surah == null) return;
@@ -103,6 +128,7 @@ class _QuranScreenState extends State<QuranScreen> {
 
   @override
   void dispose() {
+    _playerStateSubscription?.cancel();
     audio.dispose();
     repository.dispose();
     _searchController.dispose();
@@ -114,7 +140,7 @@ class _QuranScreenState extends State<QuranScreen> {
     Padding(
       padding: const EdgeInsets.fromLTRB(22, 16, 22, 10),
       child: Row(children: [
-        const Icon(Icons.menu_book_rounded, color: AppColors.gold, size: 28),
+        const Icon(Icons.menu_book_rounded, color: _quranGreen, size: 28),
         const SizedBox(width: 12),
         const Expanded(child: Text('القرآن الكريم', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
         IconButton(
@@ -172,7 +198,7 @@ class _QuranScreenState extends State<QuranScreen> {
           selected: active,
           selectedTileColor: AppColors.gold.withValues(alpha: .14),
           leading: Text('${surah.number}', style: const TextStyle(color: AppColors.gold)),
-          title: Text(surah.name, style: TextStyle(color: active ? AppColors.goldBright : AppColors.text)),
+          title: Text(surah.name, style: TextStyle(color: active ? _quranBright : AppColors.text)),
           subtitle: Text('${surah.ayahCount} آية • ${surah.revelationType == 'Meccan' ? 'مكية' : surah.revelationType == 'Medinan' ? 'مدنية' : ''}', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
           onTap: () => _loadAyahs(surah),
         );
@@ -192,7 +218,7 @@ class _QuranScreenState extends State<QuranScreen> {
     return Container(
       margin: const EdgeInsets.all(8),
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF35312A))),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: _quranDeep)),
       child: loadingText
           ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
           : selected == null
@@ -279,7 +305,7 @@ class _QuranScreenState extends State<QuranScreen> {
   Widget _playerBar() => Container(
     margin: const EdgeInsets.fromLTRB(16, 4, 16, 14),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(color: AppColors.surfaceRaised, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF51452B))),
+    decoration: BoxDecoration(color: AppColors.surfaceRaised, borderRadius: BorderRadius.circular(16), border: Border.all(color: _quranGreen.withValues(alpha: .55))),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
       const Icon(Icons.graphic_eq_rounded, color: AppColors.gold),
