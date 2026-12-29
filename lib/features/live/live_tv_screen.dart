@@ -3,7 +3,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/models/playlist_item.dart';
 import '../../data/playlist_repository.dart';
-import '../../main.dart' show AppColors;
+import '../../core/theme/app_colors.dart';
 
 class LiveTvScreen extends StatefulWidget {
   const LiveTvScreen({super.key});
