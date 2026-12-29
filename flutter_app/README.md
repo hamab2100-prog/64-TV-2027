@@ -1,0 +1,31 @@
+# 64 TV Flutter application foundation
+
+This directory is the first incremental Flutter presentation layer. It is deliberately isolated from the existing Android app until parity and the CS3 bridge are proven.
+
+## Current contents
+
+- Responsive shared app shell for phone and TV layouts.
+- Unified primary navigation for Live TV, Movies, Series, and Quran.
+- Initial design tokens extracted from the existing Dashboard source.
+- Focus scaling and gold focus treatment for remote navigation.
+- Versioned Dart MethodChannel client entry point.
+
+## Build locally
+
+Install the Flutter stable SDK, then run:
+
+```sh
+flutter create --platforms=android --project-name sixty_four_tv .
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+The CI workflow runs the same sequence from this directory.
+
+## Important status
+
+The section pages are currently navigation placeholders. Existing content repositories, the Quran experience, video playback, Admin Room, persistence, and the Kotlin CS3 runtime have not yet been ported or wired into Flutter. The Dart channel client is only a contract until a Flutter host and matching Kotlin handlers are integrated.
+
+Do not replace the current production launcher or delete the Compose implementation at this stage. The existing app remains the rollback path.
