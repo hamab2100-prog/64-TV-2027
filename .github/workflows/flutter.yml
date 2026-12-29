@@ -46,27 +46,26 @@ jobs:
       - name: Run CS3 Android runtime unit tests
         run: cd android && ./gradlew :cloudstream-runtime:testDebugUnitTest --no-daemon --stacktrace
 
-      # Release uses AOT compilation (no 72 MB debug kernel blob). Split by ABI
-      # so each device downloads only its own native Flutter/Android libraries.
+      # Build one universal release APK. Flutter bundles the supported Android
+      # native ABIs into this single file; installation selects the matching ABI.
+      # The Android host script sets minSdk 24 (Android 7.0).
       # Keep R8/resource shrinking disabled until dynamic CS3 DEX loading has
       # dedicated release-mode compatibility tests and explicit keep rules.
-      - name: Build Android release APKs per ABI
-        run: flutter build apk --release --split-per-abi --no-pub
+      - name: Build universal Android release APK
+        run: flutter build apk --release --no-pub
 
-      - name: Report release APK sizes
+      - name: Verify and report universal APK
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          apks=(build/app/outputs/flutter-apk/*-release.apk)
-          test "${#apks[@]}" -gt 0
-          for apk in "${apks[@]}"; do
-            printf '%s  %s bytes  (%.2f MiB)\n' "$(basename "$apk")" "$(stat -c '%s' "$apk")" "$(du -m "$apk" | cut -f1)"
-          done
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$apk"
+          printf 'Universal APK: %s bytes (%.2f MiB)\n' "$(stat -c '%s' "$apk")" "$(du -m "$apk" | cut -f1)"
+          unzip -l "$apk" | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86_64)/' | head -30 || true
 
-      - name: Upload release APKs
+      - name: Upload universal release APK
         uses: actions/upload-artifact@v4
         with:
-          name: 64-tv-flutter-release-apks
-          path: build/app/outputs/flutter-apk/*-release.apk
+          name: 64-tv-universal-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
