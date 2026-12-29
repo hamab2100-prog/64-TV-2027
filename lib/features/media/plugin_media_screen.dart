@@ -20,6 +20,16 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
   List<Map<String, dynamic>> _items = const [];
   bool _loading = true;
   String? _error;
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  List<Map<String, dynamic>> get _visibleItems => _items.where((item) {
+    final title = item['title']?.toString() ?? '';
+    final category = item['categoryName']?.toString() ?? '';
+    final plugin = item['pluginName']?.toString() ?? '';
+    final query = _query.trim().toLowerCase();
+    return query.isEmpty || title.toLowerCase().contains(query) || category.toLowerCase().contains(query) || plugin.toLowerCase().contains(query);
+  }).toList(growable: false);
 
   @override
   void initState() {
@@ -31,6 +41,12 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
   void didUpdateWidget(covariant PluginMediaScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.section != widget.section) _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -189,6 +205,21 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
           IconButton(onPressed: _load, tooltip: 'تحديث المحتوى', icon: const Icon(Icons.refresh)),
         ]),
       ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
+        child: TextField(
+          controller: _searchController,
+          onChanged: (value) => setState(() => _query = value),
+          decoration: InputDecoration(
+            hintText: widget.section == 'MOVIE' ? 'ابحث عن فيلم...' : 'ابحث عن مسلسل...',
+            prefixIcon: const Icon(Icons.search, color: AppColors.gold),
+            filled: true,
+            fillColor: AppColors.surface,
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+          ),
+        ),
+      ),
       Expanded(
         child: _loading
             ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
@@ -219,7 +250,7 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
                         final columns = constraints.maxWidth > 1000 ? 5 : constraints.maxWidth > 650 ? 4 : 2;
                         return GridView.builder(
                           padding: const EdgeInsets.all(18),
-                          itemCount: _items.length,
+                          itemCount: _visibleItems.length,
                           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: columns,
                             crossAxisSpacing: 14,
@@ -227,7 +258,7 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
                             childAspectRatio: .68,
                           ),
                           itemBuilder: (context, index) {
-                            final item = _items[index];
+                            final item = _visibleItems[index];
                             final poster = item['posterUrl']?.toString() ?? '';
                             return _MediaCard(
                               title: item['title']?.toString() ?? 'بدون عنوان',
