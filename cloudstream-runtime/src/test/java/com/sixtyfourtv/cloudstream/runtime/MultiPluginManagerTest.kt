@@ -438,6 +438,18 @@ class MultiPluginManagerTest {
         assertFalse(clean.contains("sess=abc"))
         assertFalse(clean.contains("eyJhbGciOiJIUzI1NiJ9"))
         assertTrue(clean.contains("[REDACTED"))
+
+        val jsonClean = PluginLogSanitizer.redact("""{"password":"json-secret","api_key":"json-api-key"}""")
+        assertFalse(jsonClean.contains("json-secret"))
+        assertFalse(jsonClean.contains("json-api-key"))
+
+        val safeHeaders = PluginLogSanitizer.redactHeaders(
+            mapOf(
+                "Proxy-Authorization" to "Basic proxy-secret",
+                "X-Goog-Firebase-Installations-Auth" to "firebase-secret"
+            )
+        )
+        assertFalse(safeHeaders.values.any { it.contains("proxy-secret") || it.contains("firebase-secret") })
     }
 
     @Test
