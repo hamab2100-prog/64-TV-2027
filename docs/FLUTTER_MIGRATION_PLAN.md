@@ -96,3 +96,27 @@ Still required before migration completion:
 - Validate CS3 import via FilePicker on Android, repository formats, DEX loading, plugin sync, cache persistence, approval revocation after file change, section routing and stream headers on real Android hardware.
 - Full Quran parity, app update/install flow, accounts/settings, local persistence, original home imagery/branding, detailed Movies/Series UX and TV Box remote testing remain.
 - Do not merge or replace the legacy Android launcher until CI is green and all original sections pass functional parity checks.
+
+
+## Consolidated implementation pass — 2026-12-29
+
+Recent work on `flutter-native-rebuild` now includes:
+
+- A dedicated Settings screen with persistent startup-section preference, Admin Room navigation, app version display, and top-bar clock/date.
+- Reused legacy black/gold artwork for the four home destinations, responsive TV/phone card columns, and more predictable first-focus behavior.
+- Live channel logos, safer player initialization/disposal, synchronized mini-player controls, and animated fullscreen transition.
+- Searchable Movies/Series catalogs, richer metadata, playback cleanup, seek slider and bounded skip controls.
+- Quran surah search and revelation metadata, 24 legacy reciter entries, audio seek/progress, approximate progress-based ayah emphasis, and actual Mushaf-page navigation using the page field returned by the Quran API.
+- Persistent custom CS3 repository URL and a GitHub Releases update checker. The updater opens an APK/release externally; it does not silently install packages.
+- Additional AndroidX dependencies for the host classloader and a Gradle setup script that applies Kotlin Android and normalizes the CS3 module compile SDK for the generated Flutter host.
+- CS3 activation now waits for the plugin manager sync job before returning the plugin state to Flutter.
+
+The automated workflow was temporarily changed to manual dispatch during this implementation pass to avoid repeatedly testing partially edited states. It must be restored to normal PR/push validation and run once after implementation is complete. No current commit is considered release-verified until that final run succeeds.
+
+### Still open
+
+- Complete secure account/subscription behavior. The old Android app stores account codes directly in the APK, so those credentials must not be copied into the new client. A secure backend is needed before restoring login.
+- Finish app integrity verification and any remaining account settings.
+- Decide whether informational football predictions remain part of the requested product scope; if added, they must remain informational and contain no betting/wagering flows.
+- Device-level validation of CS3 DEX loading, real plugins, player headers/streams, Quran audio, TV remote focus and orientation.
+- Consolidated final tests, APK artifact, release signature verification and owner-approved cutover.
