@@ -46,26 +46,40 @@ jobs:
       - name: Run CS3 Android runtime unit tests
         run: cd android && ./gradlew :cloudstream-runtime:testDebugUnitTest --no-daemon --stacktrace
 
-      # Build one universal release APK. Flutter bundles the supported Android
-      # native ABIs into this single file; installation selects the matching ABI.
-      # The Android host script sets minSdk 24 (Android 7.0).
+      # Build one APK per Android CPU ABI. Devices install only the matching APK.
+      # Android 7.0 remains the minimum OS version (API 24).
       # Keep R8/resource shrinking disabled until dynamic CS3 DEX loading has
       # dedicated release-mode compatibility tests and explicit keep rules.
-      - name: Build universal Android release APK
-        run: flutter build apk --release --no-pub
+      - name: Build ABI-specific Android release APKs
+        run: flutter build apk --release --split-per-abi --no-pub
 
-      - name: Verify and report universal APK
+      - name: Verify APK sizes and ABI contents
         shell: bash
         run: |
           set -euo pipefail
-          apk="build/app/outputs/flutter-apk/app-release.apk"
-          test -s "$apk"
-          printf 'Universal APK: %s bytes (%.2f MiB)\n' "$(stat -c '%s' "$apk")" "$(du -m "$apk" | cut -f1)"
-          unzip -l "$apk" | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86_64)/' | head -30 || true
+          out="build/app/outputs/flutter-apk"
+          limit=$((35 * 1024 * 1024))
+          found=0
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            apk="$out/app-$abi-release.apk"
+            if [ -f "$apk" ]; then
+              found=1
+              bytes=$(stat -c '%s' "$apk")
+              mib=$(awk -v n="$bytes" 'BEGIN { printf "%.2f", n/1048576 }')
+              printf '%s: %s bytes (%s MiB)\n' "$abi" "$bytes" "$mib"
+              if [ "$bytes" -gt "$limit" ]; then
+                echo "::error::64 TV $abi APK exceeds the 35 MiB limit."
+                exit 1
+              fi
+            fi
+          done
+          test "$found" -eq 1
+          printf '\nAPK outputs:\n'
+          ls -lh "$out"/app-*-release.apk
 
-      - name: Upload universal release APK
+      - name: Upload ABI-specific release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: 64-tv-universal-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: 64-tv-abi-release-apks
+          path: build/app/outputs/flutter-apk/app-*-release.apk
           if-no-files-found: error
