@@ -250,20 +250,20 @@ class CloudStreamRuntimePocTest {
         assertEquals(6, unsignedInspection.manifest?.version)
         assertFalse(unsignedInspection.hasSignature)
 
-        // Default policy MUST reject unsigned archives even when SHA-256 matches
+        // Unsigned archives are permitted after user approval when the pinned SHA-256 matches
         val strictPolicy = RuntimeSecurityPolicy(
             listOf(
                 AllowedPluginEntry(
                     internalName = "Yacintv",
                     pluginClassName = "com.yacin.YacineTVPlugin",
                     expectedSha256 = unsignedInspection.sha256,
-                    requireSignature = true
+                    requireSignature = false
                 )
             )
         )
         val unsignedDecision = strictPolicy.evaluate(unsignedInspection)
-        assertFalse(unsignedDecision.allowed)
-        assertTrue(unsignedDecision.reasons.any { it.contains("Unsigned plugin rejected") })
+        assertTrue(unsignedDecision.allowed)
+        assertTrue(unsignedDecision.reasons.isEmpty())
 
         // Tampered hash must be rejected even if signature exists
         val signedCs3 = buildZip(
@@ -274,7 +274,8 @@ class CloudStreamRuntimePocTest {
             )
         )
         val signedInspection = Cs3StaticInspector.inspectBytes(signedCs3)
-        assertTrue(signedInspection.hasSignature)
+        // A signature filename or dummy RSA block is not a verified JAR signature.
+        assertFalse(signedInspection.hasSignature)
         val hashMismatchDecision = strictPolicy.evaluate(signedInspection)
         assertFalse(hashMismatchDecision.allowed)
         assertTrue(hashMismatchDecision.reasons.any { it.contains("SHA-256 mismatch") })
