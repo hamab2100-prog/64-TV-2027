@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 
 import '../core/models/playlist_item.dart';
@@ -32,7 +34,7 @@ class PlaylistRepository {
 
   String _decodeUtf8(List<int> bytes) {
     // Playlist files are published as UTF-8; malformed bytes are replaced safely.
-    return String.fromCharCodes(bytes);
+    return utf8.decode(bytes, allowMalformed: true).replaceFirst('\uFEFF', '');
   }
 
   void dispose() => _client.close();
