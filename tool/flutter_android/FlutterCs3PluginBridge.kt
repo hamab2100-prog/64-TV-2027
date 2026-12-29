@@ -15,7 +15,6 @@ import com.sixtyfourtv.cloudstream.runtime.AndroidCs3ProviderLoader
 import com.sixtyfourtv.cloudstream.runtime.Cs3CompatibilityAnalyzer
 import com.sixtyfourtv.cloudstream.runtime.FilePluginCacheStore
 import com.sixtyfourtv.cloudstream.runtime.MultiPluginManager
-import com.sixtyfourtv.cloudstream.runtime.ParsedRepositoryResult
 import com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus
 import com.sixtyfourtv.cloudstream.runtime.PluginLoadStage
 import com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer
@@ -23,7 +22,6 @@ import com.sixtyfourtv.cloudstream.runtime.PluginRegistryStore
 import com.sixtyfourtv.cloudstream.runtime.PluginRepositoryParser
 import com.sixtyfourtv.cloudstream.runtime.PluginRoutingProfile
 import com.sixtyfourtv.cloudstream.runtime.PluginRoutingResolver
-import com.sixtyfourtv.cloudstream.runtime.PluginRepositoryRecord
 import com.sixtyfourtv.cloudstream.runtime.PluginSectionKey
 import com.sixtyfourtv.cloudstream.runtime.PluginSourceType
 import com.sixtyfourtv.cloudstream.runtime.RegisteredPluginRecord
@@ -681,30 +679,6 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         return true
     }
 
-    private fun fetchText(url: String): String {
-        val request = Request.Builder().url(url).header("Accept", "application/json").build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("فشل تحميل المستودع (HTTP ${response.code})")
-            val body = response.body ?: error("استجابة المستودع فارغة")
-            require(body.contentLength() <= 0 || body.contentLength() <= MAX_REPOSITORY_BYTES) {
-                "ملف المستودع أكبر من الحد المسموح"
-            }
-            val output = ByteArrayOutputStream()
-            body.byteStream().use { input ->
-                val buffer = ByteArray(8192)
-                var total = 0
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    require(total <= MAX_REPOSITORY_BYTES) { "ملف المستودع أكبر من الحد المسموح" }
-                    output.write(buffer, 0, count)
-                }
-            }
-            return output.toByteArray().toString(Charsets.UTF_8).removePrefix("\uFEFF")
-        }
-    }
-
     private fun fetchBytes(url: String, maxBytes: Int): ByteArray {
         val request = Request.Builder().url(url).build()
         http.newCall(request).execute().use { response ->
@@ -737,8 +711,6 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
 
     companion object {
         private const val MAX_CS3_BYTES = 20 * 1024 * 1024
-        private const val MAX_REPOSITORY_BYTES = 2 * 1024 * 1024
         private const val MAX_APK_BYTES = 250L * 1024L * 1024L
-        private const val MAX_PLUGINS_PER_REPOSITORY = 100
     }
 }
