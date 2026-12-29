@@ -155,14 +155,70 @@ class _QuranScreenState extends State<QuranScreen> {
         ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
         : error != null && surahs.isEmpty
           ? Center(child: Text(error!, textAlign: TextAlign.center))
-          : LayoutBuilder(builder: (context, constraints) => Row(children: [
+          : LayoutBuilder(builder: (context, constraints) {
+            if (constraints.maxWidth < 620) {
+              return Column(children: [
+                if (!readingMode) _compactSurahPicker(),
+                Expanded(child: _reader()),
+              ]);
+            }
+            return Row(children: [
               if (!readingMode)
-                SizedBox(width: constraints.maxWidth > 760 ? 240 : 145, child: _surahList()),
+                SizedBox(width: constraints.maxWidth > 900 ? 250 : 210, child: _surahList()),
               Expanded(child: _reader()),
-            ])),
+            ]);
+          }),
     ),
     _playerBar(),
   ]);
+
+  Widget _compactSurahPicker() {
+    final filtered = surahs.where((surah) =>
+      surah.name.contains(_surahQuery) ||
+      surah.number.toString() == _surahQuery.trim()
+    ).toList(growable: false);
+    final selectedValue = filtered.any((item) => item.number == selected?.number)
+        ? selected
+        : null;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 4, 10, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _quranGreen.withValues(alpha: .45)),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _surahQuery = value),
+            decoration: const InputDecoration(
+              hintText: 'ابحث عن سورة أو رقمها',
+              prefixIcon: Icon(Icons.search, color: _quranGreen),
+              isDense: true,
+              border: InputBorder.none,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        DropdownButtonHideUnderline(
+          child: DropdownButton<QuranSurah>(
+            value: selectedValue,
+            hint: const Text('السورة'),
+            dropdownColor: AppColors.surface,
+            items: filtered.map((surah) => DropdownMenuItem(
+              value: surah,
+              child: Text('${surah.number}. ${surah.name}', overflow: TextOverflow.ellipsis),
+            )).toList(),
+            onChanged: (value) {
+              if (value != null) _loadAyahs(value);
+            },
+          ),
+        ),
+      ]),
+    );
+  }
 
   Widget _surahList() {
     final filtered = surahs.where((surah) =>
