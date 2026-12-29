@@ -6,14 +6,14 @@ This branch is the Flutter/Dart application path. The legacy Android implementat
 
 - Arabic RTL Flutter app shell with a shared black/gold theme, responsive home, four main sections, focus scaling and a date/time header.
 - Original Live TV, Movies, Series and Quran card artwork reused from the legacy repository.
-- Persistent start-page preference and a separate Settings screen; Admin Room is opened from Settings.
+- Persistent start-page preference, configurable Live TV playlist URL and a separate Settings screen; Admin Room is opened from Settings.
 - Live TV reads the existing Supabase Storage `text.txt` playlist, parses M3U/simple text formats, categories, channel names and logos, and merges enabled CS3 Live content.
 - Live TV has separate category/channel focus, explicit OK-to-play behavior, first-channel focus after category changes, a mini-player, play/pause and animated fullscreen expansion.
 - Movies and Series consume real CS3 provider catalogs, show posters and metadata, support search, load series seasons/episodes and resolve plugin playback links.
 - Media playback has play/pause, seek slider and bounded 10-second skip controls, with controller cleanup on route exit and failure.
 - Quran loads the 114-surah index and Arabic ayah text from AlQuran Cloud, includes the 24-entry legacy reciter list, surah search, actual Mushaf page grouping/navigation, previous/next surah controls, audio progress/seek controls and progress-based current-ayah emphasis.
 - Admin Room supports local `.cs3` import, remote catalog/repository URLs, persistent custom repository URL, static compatibility report, SHA-256 approval for unsigned packages, explicit plugin activation/deactivation, removal and runtime diagnostics.
-- Admin Room checks GitHub Releases for the latest app version and opens the release APK/page externally. Installation remains an Android user-approved step; this is not a silent or in-app installer.
+- Admin Room accepts direct remote `.cs3` URLs as well as repository/catalog URLs, and checks GitHub Releases for the latest app version before opening the release APK/page externally. Installation remains an Android user-approved step; this is not a silent or in-app installer.
 - Android MethodChannel bridge reuses `cloudstream-runtime` for CS3 registration, DEX loading, content routing, series details and playback-link extraction.
 - CS3 module includes common AndroidX preference, fragment, appcompat, Material and lifecycle dependencies used by real provider plugins.
 - Flutter tests exist for playlist parsing, Quran models and the home shell. They are intentionally deferred until the feature implementation pass is complete.
@@ -49,4 +49,4 @@ flutter test
 flutter build apk --debug
 ```
 
-Do not merge this PR as a release or remove the legacy launcher until the consolidated CI pass and device-level parity checks succeed.
+Release signing still requires the original upload/signing keystore and passwords, which are intentionally not stored in the repository. A debug APK cannot update a release-signed installation. Do not merge this PR as a release or remove the legacy launcher until the consolidated CI pass, original-signature release build and device-level parity checks succeed.
