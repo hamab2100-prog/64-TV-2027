@@ -272,8 +272,12 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         }
     }
 
-    private fun listContent(rawSection: String): List<Map<String, Any?>> {
+    private suspend fun listContent(rawSection: String): List<Map<String, Any?>> {
         val section = PluginSectionKey.fromRaw(rawSection) ?: error("قسم المحتوى غير صالح")
+        // Startup plugin loading is intentionally progressive. Wait for all in-flight
+        // pagination jobs before taking this one-shot Flutter snapshot, otherwise the
+        // screen can remain stuck on page 1 (typically 30 items) for the whole session.
+        manager.awaitPendingSyncs()
         return manager.getMergedSectionItems(section).map { item ->
             mapOf(
                 "pluginId" to item.pluginId,
