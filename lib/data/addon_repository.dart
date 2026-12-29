@@ -26,12 +26,22 @@ class AddonRepository {
       throw Exception('قائمة الإضافات أكبر من الحد المسموح (2 MB).');
     }
     final decoded = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
-    if (decoded is! List) {
+    final List<dynamic> entries;
+    if (decoded is List) {
+      entries = decoded;
+    } else if (decoded is Map<String, dynamic>) {
+      final wrapped = decoded['plugins'] ?? decoded['data'] ?? decoded['catalog'];
+      if (wrapped is! List) {
+        throw const FormatException('لم يتم العثور على قائمة إضافات داخل ملف JSON.');
+      }
+      entries = wrapped;
+    } else {
       throw const FormatException('تنسيق قائمة الإضافات غير متوقع.');
     }
     final unique = <String, AddonItem>{};
-    for (final value in decoded) {
+    for (final value in entries) {
       if (value is! Map<String, dynamic>) continue;
+      if (value['status'] is num && (value['status'] as num) <= 0) continue;
       final item = AddonItem.fromJson(value);
       if (item.name.isEmpty || item.url.isEmpty) continue;
       unique['${item.internalName.toLowerCase()}|${item.url.toLowerCase()}'] = item;
