@@ -260,9 +260,14 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
                           itemBuilder: (context, index) {
                             final item = _visibleItems[index];
                             final poster = item['posterUrl']?.toString() ?? '';
+                            final metadata = <String>[
+                              item['categoryName']?.toString() ?? '',
+                              item['year']?.toString() ?? '',
+                              item['rating'] == null ? '' : '★ ${item['rating']}',
+                            ].where((value) => value.trim().isNotEmpty).join(' • ');
                             return _MediaCard(
                               title: item['title']?.toString() ?? 'بدون عنوان',
-                              subtitle: item['categoryName']?.toString() ?? item['pluginName']?.toString() ?? '',
+                              subtitle: metadata.isNotEmpty ? metadata : (item['pluginName']?.toString() ?? ''),
                               poster: poster,
                               onTap: () => _openItem(item),
                             );
