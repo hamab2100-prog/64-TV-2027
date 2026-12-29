@@ -13,12 +13,11 @@ sed -i 's/id("com.android.application") version "[^"]*"/id("com.android.applicat
   "$ANDROID_DIR/settings.gradle.kts"
 sed -i 's#gradle-[0-9.]*-\(all\|bin\)\.zip#gradle-9.3.1-\1.zip#' \
   "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties"
-sed -i '/^android\.builtInKotlin=/d; /^android\.newDsl=/d' "$ANDROID_DIR/gradle.properties"
-
-# AGP 9 provides built-in Kotlin; remove the legacy Kotlin Gradle plugin
-# from the generated host and its plugin-management declaration.
-sed -i '/id("org.jetbrains.kotlin.android")/d; /id("kotlin-android")/d' \
-  "$ANDROID_DIR/settings.gradle.kts" "$ANDROID_DIR/app/build.gradle.kts"
+# Flutter plugins still use the legacy Kotlin Android plugin. Keep AGP 9's
+# compatibility switches enabled until those third-party plugins migrate.
+if ! grep -q '^android\.builtInKotlin=' "$ANDROID_DIR/gradle.properties"; then
+  printf '\\nandroid.builtInKotlin=false\\nandroid.newDsl=false\\n' >> "$ANDROID_DIR/gradle.properties"
+fi
 
 # Preserve the legacy Android package identifier so a correctly signed release can
 # upgrade the existing 64 TV installation instead of creating a second app.
@@ -35,12 +34,22 @@ cp "$ROOT_DIR/gradle/libs.versions.toml" "$ANDROID_DIR/gradle/libs.versions.toml
 # Do not request a second, versioned AGP alias from the included library module:
 # Gradle cannot compare that request with Flutter's classpath-loaded plugin.
 sed -i \
-  -e 's/alias(libs.plugins.android.library)/id("com.android.library")/' \
+  -e 's/alias(libs.plugins.android.library)/id("com.android.library")\\n    id("org.jetbrains.kotlin.android")/' \
   -e 's/^android {/extensions.configure<com.android.build.api.dsl.LibraryExtension> {/' \
   -e 's/compileSdk { version = release(36) { minorApiLevel = 1 } }/compileSdk = 36/' \
   "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"
 
-# AGP 9 built-in Kotlin inherits the bytecode target from Android compileOptions.
+# Use the supported Kotlin compilerOptions DSL instead of deprecated kotlinOptions.
+if ! grep -q 'compilerOptions' "$ROOT_DIR/cloudstream-runtime/build.gradle.kts"; then
+  cat >> "$ROOT_DIR/cloudstream-runtime/build.gradle.kts" <<'KOTLIN'
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+    }
+}
+KOTLIN
+fi
 
 if ! grep -q 'include(":cloudstream-runtime")' "$ANDROID_DIR/settings.gradle.kts"; then
   cat >> "$ANDROID_DIR/settings.gradle.kts" <<'GRADLE'
