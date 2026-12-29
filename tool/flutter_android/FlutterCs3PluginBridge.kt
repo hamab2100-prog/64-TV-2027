@@ -54,6 +54,8 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
             PluginRoutingProfile(matchKey = "oscartv", targetSections = setOf(PluginSectionKey.LIVE)),
             PluginRoutingProfile(matchKey = "faselhd", targetSections = setOf(PluginSectionKey.MOVIE, PluginSectionKey.SERIES))
         )
+        private const val MAX_CS3_BYTES = 20 * 1024 * 1024
+        private const val MAX_APK_BYTES = 250L * 1024L * 1024L
     }
 
     private val app = context.applicationContext
@@ -709,8 +711,4 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         http.connectionPool.evictAll()
     }
 
-    companion object {
-        private const val MAX_CS3_BYTES = 20 * 1024 * 1024
-        private const val MAX_APK_BYTES = 250L * 1024L * 1024L
-    }
 }
