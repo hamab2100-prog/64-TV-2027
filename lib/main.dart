@@ -254,7 +254,7 @@ class _HomePage extends StatelessWidget {
                       crossAxisCount: columns,
                       crossAxisSpacing: 16,
                       mainAxisSpacing: 16,
-                      childAspectRatio: columns == 1 ? 2.8 : 1.35,
+                      childAspectRatio: columns == 1 ? 2.1 : 1.35,
                     ),
                     itemBuilder: (context, index) {
                       final card = cards[index];
