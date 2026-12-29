@@ -272,7 +272,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
             child: Row(children: [
-              SizedBox(width: 150, height: 84, child: _videoSurface(_player!)),
+              SizedBox(
+                width: MediaQuery.sizeOf(context).width < 520 ? 104 : 150,
+                height: MediaQuery.sizeOf(context).width < 520 ? 60 : 84,
+                child: _videoSurface(_player!),
+              ),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(_selectedChannel!.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
