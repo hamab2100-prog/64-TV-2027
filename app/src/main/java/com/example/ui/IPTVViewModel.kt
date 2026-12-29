@@ -13,6 +13,7 @@ import com.example.data.PlaylistItem
 import com.example.data.toRenderMediaItem
 import com.example.data.PlaylistRepository
 import com.example.data.SubscriptionManager
+import com.example.data.SupabaseAdminAuthRepository
 import com.example.data.FootballMatch
 import com.example.data.MatchService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +38,13 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     private val db = AppDatabase.getDatabase(application)
     private val repository = PlaylistRepository(db.playlistDao())
     val subscriptionManager = SubscriptionManager(application)
+    private val adminAuthRepository = SupabaseAdminAuthRepository(application)
+
+    private val _isAdminAuthenticated = MutableStateFlow(false)
+    val isAdminAuthenticated: StateFlow<Boolean> = _isAdminAuthenticated.asStateFlow()
+
+    private val _adminRole = MutableStateFlow<String?>(null)
+    val adminRole: StateFlow<String?> = _adminRole.asStateFlow()
 
     // UI States
     private val _isLoading = MutableStateFlow(false)
@@ -253,6 +261,19 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     init {
+        // Restore the encrypted Supabase administrator session and re-check its server-side role.
+        viewModelScope.launch(Dispatchers.IO) {
+            val restored = adminAuthRepository.restoreSession()
+            if (restored != null) {
+                _adminRole.value = restored.role
+                _isAdminAuthenticated.value = true
+                _username.value = restored.email.ifBlank { restored.role }
+                _subscriptionPlan.value = "64 TV ${restored.role.uppercase()}"
+                _expirationDate.value = "جلسة حساب الإدارة"
+                _isLoggedIn.value = true
+            }
+        }
+
         // Monitor security threats periodically (60s interval on Dispatchers.Default to keep UI ultra-smooth)
         viewModelScope.launch(Dispatchers.Default) {
             while (true) {
@@ -381,10 +402,12 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Login logic
+    // Customer subscription login remains separate from administrator authentication.
     fun login(usernameInput: String, code: String): Boolean {
         val success = subscriptionManager.loginUser(usernameInput, code)
         if (success) {
+            _isAdminAuthenticated.value = false
+            _adminRole.value = null
             _username.value = subscriptionManager.getUsername()
             _expirationDate.value = subscriptionManager.getExpirationDate()
             _subscriptionPlan.value = subscriptionManager.getSubscriptionPlan()
@@ -393,7 +416,24 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         return success
     }
 
+    suspend fun loginAdmin(email: String, password: String): Result<SupabaseAdminAuthRepository.AdminSession> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val session = adminAuthRepository.signIn(email, password)
+                _adminRole.value = session.role
+                _isAdminAuthenticated.value = true
+                _username.value = session.email.ifBlank { session.role }
+                _subscriptionPlan.value = "64 TV ${session.role.uppercase()}"
+                _expirationDate.value = "جلسة حساب الإدارة"
+                _isLoggedIn.value = true
+                session
+            }
+        }
+
     fun logout() {
+        adminAuthRepository.clearSession()
+        _isAdminAuthenticated.value = false
+        _adminRole.value = null
         subscriptionManager.logout()
         _username.value = subscriptionManager.getUsername()
         _expirationDate.value = subscriptionManager.getExpirationDate()
