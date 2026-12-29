@@ -65,6 +65,7 @@ if ! grep -q 'implementation(project(":cloudstream-runtime"))' "$ANDROID_DIR/app
 dependencies {
     implementation(project(":cloudstream-runtime"))
     implementation("androidx.core:core:1.15.0")
+    implementation("com.squareup.okhttp3:okhttp:4.10.0")
 }
 GRADLE
 fi
