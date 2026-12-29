@@ -66,13 +66,13 @@ class PlaylistParser {
   }
 
   String _attribute(String line, String name) {
-    final match = RegExp("\u0024{RegExp.escape(name)}=[\\\"']([^\\\"']*)[\\\"']", caseSensitive: false).firstMatch(line);
+    final match = RegExp('''${RegExp.escape(name)}=["']([^"']*)["']''', caseSensitive: false).firstMatch(line);
     return match?.group(1)?.trim() ?? '';
   }
 
   String? _extractUrl(String line) {
-    final match = RegExp(r'https?://[^\s,]+', caseSensitive: false).firstMatch(line);
-    return match?.group(0)?.replaceAll(RegExp(r'["\']+$'), '');
+    final match = RegExp('''${RegExp.escape(name)}=["']([^"']*)["']''', caseSensitive: false).firstMatch(line);
+    return match?.group(0)?.replaceAll(RegExp(r"""["']+$"""), '');
   }
 
   String _titleFromLine(String line, String url) {
