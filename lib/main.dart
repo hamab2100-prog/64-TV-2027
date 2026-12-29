@@ -211,8 +211,8 @@ class _TopBarState extends State<_TopBar> {
             gradient: const LinearGradient(colors: [AppColors.surfaceRaised, AppColors.background]),
           ),
           child: ClipOval(
-            child: Image.network(
-              'https://raw.githubusercontent.com/hamab2100-prog/64-TV-2027/main/app/src/main/res/drawable/img_app_icon_clean_1781088825402.png',
+            child: Image.asset(
+              'app/src/main/res/drawable/img_app_icon_clean_1781088825402.png',
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => const Icon(Icons.live_tv_rounded, color: AppColors.gold),
             ),
@@ -240,11 +240,11 @@ class _HomePage extends StatelessWidget {
   final bool isTv;
   final ValueChanged<TvSection> onOpen;
 
-  static const cards = <({TvSection section, String title, String subtitle, IconData icon, String imageUrl})>[
-    (section: TvSection.live, title: 'البث المباشر', subtitle: 'قنواتك المفضلة في مكان واحد', icon: Icons.live_tv_rounded, imageUrl: 'https://raw.githubusercontent.com/hamab2100-prog/64-TV-2027/main/app/src/main/res/drawable/img_card_gold_livetv_1786575188848.jpg'),
-    (section: TvSection.movies, title: 'الأفلام', subtitle: 'اكتشف مكتبة الأفلام', icon: Icons.movie_rounded, imageUrl: 'https://raw.githubusercontent.com/hamab2100-prog/64-TV-2027/main/app/src/main/res/drawable/img_card_movies_match_livetv_1786575783849.jpg'),
-    (section: TvSection.series, title: 'المسلسلات', subtitle: 'تابع المواسم والحلقات', icon: Icons.video_library_rounded, imageUrl: 'https://raw.githubusercontent.com/hamab2100-prog/64-TV-2027/main/app/src/main/res/drawable/img_card_series_match_livetv_1786575801402.jpg'),
-    (section: TvSection.quran, title: 'القرآن الكريم', subtitle: 'القراءة والاستماع والتلاوات', icon: Icons.menu_book_rounded, imageUrl: 'https://raw.githubusercontent.com/hamab2100-prog/64-TV-2027/main/app/src/main/res/drawable/img_card_gold_quran_1786575221982.jpg'),
+  static const cards = <({TvSection section, String title, String subtitle, IconData icon, String imageAsset})>[
+    (section: TvSection.live, title: 'البث المباشر', subtitle: 'قنواتك المفضلة في مكان واحد', icon: Icons.live_tv_rounded, imageAsset: 'app/src/main/res/drawable/img_card_gold_livetv_1786575188848.jpg'),
+    (section: TvSection.movies, title: 'الأفلام', subtitle: 'اكتشف مكتبة الأفلام', icon: Icons.movie_rounded, imageAsset: 'app/src/main/res/drawable/img_card_movies_match_livetv_1786575783849.jpg'),
+    (section: TvSection.series, title: 'المسلسلات', subtitle: 'تابع المواسم والحلقات', icon: Icons.video_library_rounded, imageAsset: 'app/src/main/res/drawable/img_card_series_match_livetv_1786575801402.jpg'),
+    (section: TvSection.quran, title: 'القرآن الكريم', subtitle: 'القراءة والاستماع والتلاوات', icon: Icons.menu_book_rounded, imageAsset: 'app/src/main/res/drawable/img_card_gold_quran_1786575221982.jpg'),
   ];
 
   @override
@@ -278,7 +278,7 @@ class _HomePage extends StatelessWidget {
                         title: card.title,
                         subtitle: card.subtitle,
                         icon: card.icon,
-                        imageUrl: card.imageUrl,
+                        imageAsset: card.imageAsset,
                         autofocus: !isTv && index == 0,
                         onPressed: () => onOpen(card.section),
                       );
@@ -297,14 +297,14 @@ class _SectionCard extends StatefulWidget {
     required this.title,
     required this.subtitle,
     required this.icon,
-    required this.imageUrl,
+    required this.imageAsset,
     required this.onPressed,
     this.autofocus = false,
   });
   final String title;
   final String subtitle;
   final IconData icon;
-  final String imageUrl;
+  final String imageAsset;
   final VoidCallback onPressed;
   final bool autofocus;
 
@@ -348,8 +348,8 @@ class _SectionCardState extends State<_SectionCard> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: Image.network(
-                      widget.imageUrl,
+                    child: Image.asset(
+                      widget.imageAsset,
                       width: 82,
                       height: 82,
                       fit: BoxFit.cover,
