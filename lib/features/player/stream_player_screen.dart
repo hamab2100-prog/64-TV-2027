@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -40,7 +42,9 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   }
 
   Future<void> _discoverQualities() async {
-    if (widget.candidates.isEmpty) return;
+    if (widget.candidates.isEmpty) {
+      return;
+    }
     final found = await StreamQualityDiscovery.discover(widget.candidates.first);
     if (mounted) setState(() {
       _qualities = found;
