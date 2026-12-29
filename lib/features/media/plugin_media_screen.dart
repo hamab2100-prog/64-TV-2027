@@ -152,6 +152,7 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
       _message('بيانات تشغيل هذا العنصر غير مكتملة.');
       return;
     }
+    VideoPlayerController? controller;
     try {
       final result = await _channel.invokeMapMethod<String, dynamic>(
         'resolvePlayableLinks',
@@ -164,28 +165,23 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
       final headers = rawHeaders is Map
           ? rawHeaders.map((key, value) => MapEntry(key.toString(), value.toString()))
           : <String, String>{};
-      final controller = VideoPlayerController.networkUrl(Uri.parse(url), httpHeaders: headers);
-      await controller.initialize();
-      if (!mounted) {
-        await controller.dispose();
-        return;
-      }
-      await controller.play();
-      if (!mounted) {
-        await controller.dispose();
-        return;
-      }
+      final activeController = VideoPlayerController.networkUrl(Uri.parse(url), httpHeaders: headers);
+      controller = activeController;
+      await activeController.initialize();
+      if (!mounted) return;
+      await activeController.play();
+      if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => _PluginVideoPlayer(controller: controller, title: title),
+        builder: (_) => _PluginVideoPlayer(controller: activeController, title: title),
       ));
-      await controller.dispose();
     } on PlatformException catch (error) {
       if (mounted) _message(error.message ?? 'تعذر استخراج رابط التشغيل.');
     } catch (error) {
       if (mounted) _message(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      await controller?.dispose();
     }
   }
-
   void _message(String value) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
@@ -333,6 +329,12 @@ class _PluginVideoPlayer extends StatelessWidget {
   final VideoPlayerController controller;
   final String title;
 
+  String _format(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return value.inHours > 0 ? '${value.inHours}:$minutes:$seconds' : '$minutes:$seconds';
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.black,
@@ -346,18 +348,38 @@ class _PluginVideoPlayer extends StatelessWidget {
         onPressed: () => Navigator.pop(context),
         icon: const Icon(Icons.close_rounded),
       )),
-      Positioned(left: 16, right: 16, bottom: 12, child: Row(children: [
-        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-        ValueListenableBuilder<VideoPlayerValue>(
-          valueListenable: controller,
-          builder: (context, value, _) => IconButton.filled(
-            onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
-            style: IconButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
-            icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
-          ),
-        ),
-      ])),
+      Positioned(left: 16, right: 16, bottom: 12, child: ValueListenableBuilder<VideoPlayerValue>(
+        valueListenable: controller,
+        builder: (context, value, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+            IconButton(onPressed: () => controller.seekTo(value.position - const Duration(seconds: 10)),
+              color: Colors.white, icon: const Icon(Icons.replay_10_rounded)),
+            IconButton.filled(
+              onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
+              style: IconButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
+              icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            ),
+            IconButton(onPressed: () => controller.seekTo(value.position + const Duration(seconds: 10)),
+              color: Colors.white, icon: const Icon(Icons.forward_10_rounded)),
+          ]),
+          Row(children: [
+            Text(_format(value.position), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+            Expanded(child: Slider(
+              value: value.duration.inMilliseconds <= 0
+                  ? 0
+                  : value.position.inMilliseconds.clamp(0, value.duration.inMilliseconds).toDouble(),
+              max: value.duration.inMilliseconds <= 0 ? 1 : value.duration.inMilliseconds.toDouble(),
+              activeColor: AppColors.gold,
+              onChanged: value.duration.inMilliseconds <= 0
+                  ? null
+                  : (position) => controller.seekTo(Duration(milliseconds: position.round())),
+            )),
+            Text(_format(value.duration), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          ]),
+        ]),
+      )),
     ])),
   );
 }
