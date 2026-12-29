@@ -7,6 +7,7 @@ class PlaylistItem {
     this.category = 'LIVE',
     this.pluginId,
     this.pluginItemUrl,
+    this.headers = const {},
   });
 
   final String title;
@@ -16,4 +17,5 @@ class PlaylistItem {
   final String category;
   final String? pluginId;
   final String? pluginItemUrl;
+  final Map<String, String> headers;
 }
