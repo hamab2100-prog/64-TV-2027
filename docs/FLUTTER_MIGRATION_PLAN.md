@@ -140,3 +140,12 @@ The automated workflow was temporarily changed to manual dispatch during this im
 - Local CS3 imports use the file picker's read stream and enforce the 20 MB limit while reading, rather than loading arbitrarily large files into memory first.
 - Quran selector includes the original reciter portraits; the reader uses the API's Mushaf page number and progress-based current-ayah emphasis.
 - The final workflow now includes Flutter analysis/tests, CS3 Android runtime unit tests and Android debug APK assembly. Automatic triggers remain paused until the implementation pass is complete.
+
+
+## Verified application update flow
+
+- Admin Room now downloads the selected GitHub Release APK inside the app with a 250 MB streaming cap and a 120-second read timeout.
+- When GitHub publishes an asset digest, the updater verifies SHA-256 before continuing.
+- The updater checks that the APK package identifier matches the installed app and that its signing certificate matches the installed signing history.
+- Only after those checks does it pass the file through a restricted cache-only AndroidX FileProvider to the Android package installer. Android still requires the user to approve installation; no silent install is attempted.
+- The Android setup script declares the package-install permission and FileProvider paths resource.
