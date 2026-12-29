@@ -11,6 +11,8 @@ test -f "$ANDROID_DIR/app/build.gradle.kts"
 # upgrade the existing 64 TV installation instead of creating a second app.
 sed -i 's/applicationId = ".*"/applicationId = "com.aistudio.soloiptv.knfby"/' \
   "$ANDROID_DIR/app/build.gradle.kts"
+sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/' \
+  "$ANDROID_DIR/app/build.gradle.kts"
 
 # Reuse the exact version catalog and CS3 runtime module already maintained by 64 TV.
 mkdir -p "$ANDROID_DIR/gradle"
