@@ -80,8 +80,30 @@ class MainActivity : FlutterActivity() {
 KOTLIN
 
 MANIFEST="$ANDROID_DIR/app/src/main/AndroidManifest.xml"
+RES_DIR="$ANDROID_DIR/app/src/main/res"
 sed -i 's/android:label="[^"]*"/android:label="64 TV"/' "$MANIFEST"
-# IPTV playlists sometimes contain legacy HTTP streams; prefer HTTPS in user-configured sources.
+
+# Keep the Android TV launcher entry and its original 64 TV banner artwork.
+mkdir -p "$RES_DIR/drawable" "$RES_DIR/xml" "$RES_DIR/values"
+cp "$ROOT_DIR/app/src/main/res/drawable/tv_banner.xml" "$RES_DIR/drawable/tv_banner.xml"
+cp "$ROOT_DIR/app/src/main/res/xml/network_security_config.xml" "$RES_DIR/xml/network_security_config.xml"
+cp "$ROOT_DIR/app/src/main/res/values/strings.xml" "$RES_DIR/values/strings.xml"
+if ! grep -q 'android.software.leanback' "$MANIFEST"; then
+  sed -i '/<application/i\    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n    <uses-feature android:name="android.software.leanback" android:required="false" />' "$MANIFEST"
+fi
+if ! grep -q 'LEANBACK_LAUNCHER' "$MANIFEST"; then
+  sed -i '/android.intent.category.LAUNCHER/a\                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />' "$MANIFEST"
+fi
+if ! grep -q 'android:banner=' "$MANIFEST"; then
+  sed -i 's/<application/<application android:banner="@drawable\/tv_banner"/' "$MANIFEST"
+  sed -i 's/<activity /<activity android:banner="@drawable\/tv_banner" /' "$MANIFEST"
+fi
+
+# Retain compatibility with older IPTV endpoints while applying stricter TLS policy
+# to controlled services via the original network security configuration.
+if ! grep -q 'android:networkSecurityConfig' "$MANIFEST"; then
+  sed -i 's/<application/<application android:networkSecurityConfig="@xml\/network_security_config"/' "$MANIFEST"
+fi
 if ! grep -q 'android:usesCleartextTraffic' "$MANIFEST"; then
   sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
 fi
@@ -109,5 +131,10 @@ fi
 if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
   sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
 fi
+for permission in android.permission.ACCESS_NETWORK_STATE android.permission.MODIFY_AUDIO_SETTINGS android.permission.WAKE_LOCK; do
+  if ! grep -q "$permission" "$MANIFEST"; then
+    sed -i "/<manifest/a\\    <uses-permission android:name=\"$permission\" />" "$MANIFEST"
+  fi
+done
 
 echo "Configured Flutter Android host with the existing 64 TV CS3 runtime."
