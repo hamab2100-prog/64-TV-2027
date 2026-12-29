@@ -186,6 +186,7 @@ class _QuranScreenState extends State<QuranScreen> {
         ? ayahs.where((ayah) => ayah.page == (_selectedPage ?? pages.first)).toList(growable: false)
         : ayahs;
     final currentPageIndex = pages.indexOf(_selectedPage ?? (pages.isEmpty ? 0 : pages.first));
+    final selectedSurahIndex = surahs.indexWhere((surah) => surah.number == selected?.number);
     return Container(
       margin: const EdgeInsets.all(8),
       padding: const EdgeInsets.all(20),
@@ -202,6 +203,20 @@ class _QuranScreenState extends State<QuranScreen> {
                   if (readingMode && pages.isNotEmpty)
                     Text('صفحة المصحف ${_selectedPage ?? pages.first}', style: const TextStyle(color: AppColors.gold, fontSize: 12)),
                   const Divider(height: 28, color: Color(0xFF35312A)),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    TextButton.icon(
+                      onPressed: selectedSurahIndex > 0 ? () => _loadAyahs(surahs[selectedSurahIndex - 1]) : null,
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                      label: const Text('السورة السابقة'),
+                    ),
+                    TextButton.icon(
+                      onPressed: selectedSurahIndex >= 0 && selectedSurahIndex < surahs.length - 1
+                          ? () => _loadAyahs(surahs[selectedSurahIndex + 1])
+                          : null,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      label: const Text('السورة التالية'),
+                    ),
+                  ]),
                   Expanded(
                     child: SingleChildScrollView(
                       child: Directionality(
