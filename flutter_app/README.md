@@ -22,7 +22,7 @@ flutter test
 flutter build apk --debug
 ```
 
-The CI workflow runs the same sequence from this directory.
+The CI workflow runs the same sequence from this directory and uploads the debug APK as the `64tv-flutter-debug-apk` artifact (14-day retention). Open the successful GitHub Actions run, then download the artifact from its **Artifacts** section.
 
 ## Important status
 
