@@ -20,9 +20,13 @@ class PlaylistRepository {
   final PlaylistParser _parser;
   final String playlistUrl;
 
-  Future<List<PlaylistItem>> fetchLiveChannels() async {
+  Future<List<PlaylistItem>> fetchLiveChannels({String? sourceUrl}) async {
+    final uri = Uri.tryParse(sourceUrl?.trim().isNotEmpty == true ? sourceUrl!.trim() : playlistUrl);
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
+      throw const FormatException('رابط قائمة البث غير صالح.');
+    }
     final response = await _client
-        .get(Uri.parse(playlistUrl), headers: const {'Accept-Charset': 'utf-8'})
+        .get(uri, headers: const {'Accept-Charset': 'utf-8'})
         .timeout(const Duration(seconds: 30));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('تعذر تحميل قائمة القنوات (HTTP ${response.statusCode})');
