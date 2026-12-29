@@ -1,0 +1,1653 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Theaters
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.example.data.FreeMediaRepository
+import com.example.data.MediaModel
+import com.example.data.PlaylistItem
+import com.example.ui.AppStrings
+import com.example.ui.IPTVViewModel
+import com.example.ui.theme.tvFocus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+private val AppBgTop = Color(0xFF14192B)
+private val AppBgMid = Color(0xFF0B0E18)
+private val AppBgDeep = Color(0xFF06080F)
+private val AppSurface = Color(0xFF1B2238)
+private val AppBorder = Color(0xFF2E3A5A)
+private val AppTextPrimary = Color(0xFFF0F4FF)
+private val AppTextMuted = Color(0xFF8A98B5)
+private val AppAccentGold = Color(0xFFFFD700)
+private val AppAccentOrange = Color(0xFFFF8800)
+
+@Composable
+fun DashboardScreen(
+    viewModel: IPTVViewModel,
+    onNavigateToCategory: (String) -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onNavigateToLogin: () -> Unit,
+    onOpenMediaDetails: (MediaModel) -> Unit = {}
+) {
+    val currentLang by viewModel.language.collectAsState()
+    val currentCategory by viewModel.currentCategory.collectAsState()
+    val isSearchActive by viewModel.isSearchActive.collectAsState()
+    val searchResults by viewModel.pagedAndFilteredItems.collectAsState()
+    val allPlaylistItems by viewModel.allPlaylistItems.collectAsState()
+    val favoriteItems by viewModel.favoriteItems.collectAsState()
+    val liveAddonSections by viewModel.liveAddonSections.collectAsState()
+    val mostWatchedChannels = remember(allPlaylistItems, liveAddonSections, favoriteItems) {
+        val cs3Live = liveAddonSections.flatMap { section ->
+            (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
+        }
+        val legacyCs3Room = allPlaylistItems.filter {
+            it.category.equals("LIVE", ignoreCase = true) &&
+                com.example.plugins.PluginHostController.isPluginRef(it.url)
+        }
+        val liveOnly = (cs3Live + legacyCs3Room).distinctBy { it.url }
+        val favIds = favoriteItems.filter { it.category.equals("LIVE", ignoreCase = true) }.map { it.id }.toSet()
+        val withPriority = liveOnly.sortedWith(
+            compareByDescending<PlaylistItem> { it.id in favIds }
+                .thenByDescending { it.logoUrl.startsWith("http", ignoreCase = true) }
+        )
+        withPriority.take(20)
+    }
+    val context = LocalContext.current
+    val strings = AppStrings(currentLang)
+    val isArabic = currentLang == "ar"
+    val isPortrait = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+
+    // Clock & Date state (preserved from existing app)
+    var currentTime by remember { mutableStateOf("") }
+    var currentDate by remember { mutableStateOf("") }
+
+    LaunchedEffect(currentLang) {
+        while (true) {
+            val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
+            val timeFormat = SimpleDateFormat("hh:mm:ss", Locale.US)
+            val amPmFormat = SimpleDateFormat("a", locale)
+            val date = Date()
+            currentTime = "${timeFormat.format(date)} ${amPmFormat.format(date)}"
+            if (isArabic) {
+                val cal = Calendar.getInstance()
+                cal.time = date
+                val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH)
+                val monthIndex = cal.get(Calendar.MONTH)
+                val year = cal.get(Calendar.YEAR)
+                val algerianMonths = arrayOf(
+                    "جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان",
+                    "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+                )
+                currentDate = "$dayOfMonth ${algerianMonths[monthIndex]} $year"
+            } else {
+                val dateFormat = SimpleDateFormat("dd MMMM yyyy", locale)
+                currentDate = dateFormat.format(date)
+            }
+            delay(1000)
+        }
+    }
+
+    // Real catalog data from FreeMediaRepository for Hero Banner & Horizontal Carousels
+    val mediaRepository = remember { FreeMediaRepository() }
+    var moviesList by remember { mutableStateOf(FreeMediaRepository.getInitialMovies().take(18)) }
+    var seriesList by remember { mutableStateOf(FreeMediaRepository.getInitialSeries().take(18)) }
+    var trendingList by remember {
+        mutableStateOf(
+            (FreeMediaRepository.getInitialMovies().take(10) + FreeMediaRepository.getInitialSeries().take(10))
+                .shuffled()
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            val fetchedMovies = mediaRepository.fetchMovies(page = 1)
+            if (fetchedMovies.isNotEmpty()) {
+                moviesList = fetchedMovies.take(20)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+        try {
+            val fetchedSeries = mediaRepository.fetchSeries(page = 1)
+            if (fetchedSeries.isNotEmpty()) {
+                seriesList = fetchedSeries.take(20)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+        try {
+            val fetchedTrending = mediaRepository.fetchTrendingMedia(page = 1)
+            if (fetchedTrending.isNotEmpty()) {
+                trendingList = fetchedTrending.take(20)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
+    val heroItems = remember(trendingList, moviesList, seriesList) {
+        val pool = (trendingList.filter { it.backdropUrl.isNotBlank() || it.posterUrl.isNotBlank() })
+            .ifEmpty { moviesList + seriesList }
+        pool.take(6)
+    }
+    var heroIndex by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(heroItems.size) {
+        if (heroItems.size > 1) {
+            while (true) {
+                delay(5000)
+                heroIndex = (heroIndex + 1) % heroItems.size
+            }
+        }
+    }
+
+    val activeHero = heroItems.getOrNull(heroIndex.coerceIn(0, (heroItems.size - 1).coerceAtLeast(0)))
+
+    var searchTempQuery by remember { mutableStateOf("") }
+    var showMenuDrawer by remember { mutableStateOf(false) }
+    var showMatchesOverlay by remember { mutableStateOf(false) }
+
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val homeListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    BackHandler(enabled = showMenuDrawer) {
+        showMenuDrawer = false
+    }
+
+    val backgroundBrush = Brush.verticalGradient(
+        colors = listOf(AppBgTop, AppBgMid, AppBgDeep)
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundBrush)
+            .testTag("dashboard_root")
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Scrollable Hero + Horizontal Poster Carousels
+            LazyColumn(
+                state = homeListState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                // 1. FULL-BLEED HERO BANNER WITH OVERLAY TOP BAR
+                item(key = "hero_section") {
+                    val heroHeight = if (isPortrait) 440.dp else 330.dp
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(heroHeight)
+                    ) {
+                        // Backdrop image with crossfade
+                        Crossfade(
+                            targetState = activeHero,
+                            animationSpec = tween(durationMillis = 600),
+                            label = "hero_crossfade",
+                            modifier = Modifier.fillMaxSize()
+                        ) { featured ->
+                            val imageUrl = featured?.let {
+                                it.backdropUrl.ifBlank { it.posterUrl }
+                            }.orEmpty()
+                            if (imageUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(context)
+                                        .data(imageUrl)
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = featured?.title ?: "Featured",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.radialGradient(
+                                                colors = listOf(AppBgTop, AppBgMid, AppBgDeep),
+                                                radius = 1200f
+                                            )
+                                        )
+                                )
+                            }
+                        }
+
+                        // Subtle top scrim for logo, clock, and icons legibility
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(110.dp)
+                                .align(Alignment.TopCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            AppBgDeep.copy(alpha = 0.78f),
+                                            AppBgDeep.copy(alpha = 0.3f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+
+                        // Bottom gradient seamlessly blending hero into app background
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(250.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            AppBgMid.copy(alpha = 0.68f),
+                                            AppBgMid.copy(alpha = 0.94f),
+                                            AppBgMid
+                                        )
+                                    )
+                                )
+                        )
+
+                        // TOP BAR OVERLAY: Logo + Clock (Left), Search + Menu (Right)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.TopCenter)
+                                .statusBarsPadding()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            // Left: App Logo Emblem + Live Clock/Date
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .border(
+                                            width = 1.8.dp,
+                                            brush = Brush.sweepGradient(
+                                                listOf(AppAccentGold, AppAccentOrange, AppAccentGold)
+                                            ),
+                                            shape = CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = com.example.R.drawable.img_app_icon_clean_1781088825402),
+                                        contentDescription = "App Logo",
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = currentTime,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AppTextPrimary
+                                    )
+                                    Text(
+                                        text = currentDate,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = AppTextMuted
+                                    )
+                                }
+                            }
+
+                            // Right: Search + Menu Icons (exact screenshot arrangement)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { viewModel.setSearchActive(true) },
+                                    modifier = Modifier
+                                        .tvFocus(shape = CircleShape, scaleOnFocus = true)
+                                        .testTag("search_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = strings.search_btn,
+                                        tint = AppTextPrimary,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { showMenuDrawer = true },
+                                    modifier = Modifier
+                                        .tvFocus(shape = CircleShape, scaleOnFocus = true)
+                                        .testTag("menu_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Menu,
+                                        contentDescription = if (isArabic) "القائمة" else "Menu",
+                                        tint = AppTextPrimary,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // CENTERED HERO TITLE, YEAR, ACTION BUTTONS & PAGINATION DOTS
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = activeHero?.title ?: "64 TV",
+                                color = AppTextPrimary,
+                                fontSize = if (isPortrait) 26.sp else 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    shadow = Shadow(
+                                        color = Color.Black.copy(alpha = 0.7f),
+                                        offset = Offset(0f, 2f),
+                                        blurRadius = 8f
+                                    )
+                                )
+                            )
+
+                            val yearText = activeHero?.releaseDate?.take(4).orEmpty()
+                            val ratingVal = activeHero?.rating ?: 0.0
+                            if (yearText.isNotBlank() || ratingVal > 0.0) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (yearText.isNotBlank()) {
+                                        Text(
+                                            text = yearText,
+                                            color = AppTextMuted,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    if (ratingVal > 0.0) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Star,
+                                                contentDescription = null,
+                                                tint = AppAccentGold,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = String.format(Locale.US, "%.1f", ratingVal),
+                                                color = AppAccentGold,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // Two side-by-side translucent glass buttons matching screenshot
+                            Row(
+                                modifier = Modifier
+                                    .widthIn(max = 360.dp)
+                                    .fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                HeroActionButton(
+                                    icon = Icons.Default.PlayArrow,
+                                    label = if (isArabic) "مشاهدة الآن" else "Watch Now",
+                                    accentBorder = AppAccentGold.copy(alpha = 0.7f),
+                                    iconTint = AppAccentGold,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("hero_watch_btn"),
+                                    onClick = {
+                                        if (activeHero != null) {
+                                            onOpenMediaDetails(activeHero)
+                                        } else {
+                                            onNavigateToCategory("LIVE")
+                                        }
+                                    }
+                                )
+                                HeroActionButton(
+                                    icon = Icons.Default.Info,
+                                    label = if (isArabic) "معلومات" else "Information",
+                                    accentBorder = AppBorder.copy(alpha = 0.9f),
+                                    iconTint = AppTextPrimary,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("hero_info_btn"),
+                                    onClick = {
+                                        if (activeHero != null) {
+                                            onOpenMediaDetails(activeHero)
+                                        } else {
+                                            onNavigateToCategory("MOVIE")
+                                        }
+                                    }
+                                )
+                            }
+
+                            if (heroItems.size > 1) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    heroItems.forEachIndexed { idx, _ ->
+                                        val isActive = idx == heroIndex
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clickable(
+                                                    indication = null,
+                                                    interactionSource = remember { MutableInteractionSource() }
+                                                ) { heroIndex = idx },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(if (isActive) 22.dp else 6.dp)
+                                                    .height(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (isActive) AppAccentGold
+                                                        else AppTextMuted.copy(alpha = 0.45f)
+                                                    )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. ROW 1: Collections / Movies (matching screenshot's first carousel)
+                item(key = "row_movies") {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    HomeCarouselSection(
+                        title = if (isArabic) "مجموعات الأفلام" else "Collections",
+                        seeAllLabel = if (isArabic) "عرض الكل" else "See all",
+                        items = moviesList,
+                        isPortrait = isPortrait,
+                        onSeeAll = { onNavigateToCategory("MOVIE") },
+                        onItemClick = { onOpenMediaDetails(it) }
+                    )
+                }
+
+                // 3. ROW 2: Most Watched Live TV Channels (directly under Movies Collection)
+                item(key = "row_most_watched_channels") {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    MostWatchedChannelsSection(
+                        title = if (isArabic) "القنوات الأكثر مشاهدة" else "Most Watched Channels",
+                        seeAllLabel = if (isArabic) "عرض الكل" else "See all",
+                        emptyLabel = if (isArabic) "اضغط لعرض القنوات المباشرة" else "Tap to browse live channels",
+                        channels = mostWatchedChannels,
+                        isPortrait = isPortrait,
+                        onSeeAll = { onNavigateToCategory("LIVE") },
+                        onChannelClick = { channel -> viewModel.setNowPlaying(channel) }
+                    )
+                }
+
+                // 4. ROW 3: Series Carousel
+                item(key = "row_series") {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    HomeCarouselSection(
+                        title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
+                        seeAllLabel = if (isArabic) "عرض الكل" else "See all",
+                        items = seriesList,
+                        isPortrait = isPortrait,
+                        onSeeAll = { onNavigateToCategory("SERIES") },
+                        onItemClick = { onOpenMediaDetails(it) }
+                    )
+                }
+            }
+
+            // 5. BOTTOM NAVIGATION BAR (Exact 5-icon arrangement matching screenshot)
+            HomeBottomNavigationBar(
+                isArabic = isArabic,
+                onHomeClick = {
+                    scope.launch { homeListState.animateScrollToItem(0) }
+                },
+                onSeriesClick = { onNavigateToCategory("SERIES") },
+                onMoviesClick = { onNavigateToCategory("MOVIE") },
+                onChannelsClick = { onNavigateToCategory("LIVE") },
+                onQuranClick = { showMatchesOverlay = true }
+            )
+        }
+
+        // SLIDE-OVER MENU SHEET (Preserves Refresh, Favorites, Account, Settings, Subscription Validity)
+        AnimatedVisibility(
+            visible = showMenuDrawer,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { showMenuDrawer = false }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showMenuDrawer,
+            enter = slideInHorizontally(initialOffsetX = { it }),
+            exit = slideOutHorizontally(targetOffsetX = { it }),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .widthIn(min = 260.dp, max = 310.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AppBgDeep)
+                    .border(1.dp, AppBorder)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) {}
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = com.example.R.drawable.img_app_icon_clean_1781088825402),
+                            contentDescription = "App Logo",
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .border(1.5.dp, AppAccentGold, CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                        Text(
+                            text = if (isArabic) "القائمة" else "Menu",
+                            color = AppTextPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    IconButton(onClick = { showMenuDrawer = false }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = if (isArabic) "إغلاق" else "Close",
+                            tint = AppTextPrimary
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = AppBorder.copy(alpha = 0.7f))
+
+                DrawerMenuItem(
+                    icon = Icons.Default.Autorenew,
+                    label = strings.refresh_btn,
+                    tag = "btn_app_refresh",
+                    onClick = {
+                        viewModel.checkForUpdates()
+                        viewModel.refreshLivePlugins(force = true)
+                        showMenuDrawer = false
+                    }
+                )
+                DrawerMenuItem(
+                    icon = Icons.Default.Favorite,
+                    label = if (isArabic) "المفضلة" else "Favorites",
+                    tag = "favorites_btn",
+                    onClick = {
+                        showMenuDrawer = false
+                        onNavigateToCategory("FAVORITES")
+                    }
+                )
+                DrawerMenuItem(
+                    icon = Icons.Default.People,
+                    label = strings.account_info_btn,
+                    tag = "profile_btn",
+                    onClick = {
+                        showMenuDrawer = false
+                        onNavigateToLogin()
+                    }
+                )
+                DrawerMenuItem(
+                    icon = Icons.Default.Settings,
+                    label = strings.settings_btn,
+                    tag = "settings_btn",
+                    onClick = {
+                        showMenuDrawer = false
+                        onNavigateToSettings()
+                    }
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                HorizontalDivider(color = AppBorder.copy(alpha = 0.7f))
+
+                Text(
+                    text = if (isArabic) "صلاحية الباقة : لا منتهي" else "Subscription Validity: Unlimited",
+                    color = Color(0xFFB0C4DE),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp)
+                )
+            }
+        }
+
+        // FULL SEARCH OVERLAY WINDOW (Preserved from existing app)
+        AnimatedVisibility(
+            isSearchActive,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            LaunchedEffect(isSearchActive) {
+                if (isSearchActive) {
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF030718).copy(alpha = 0.98f))
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .clickable { /* Block exit click */ }
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    val contextHeader = when (currentCategory) {
+                        "LIVE" -> if (isArabic) "البحث المباشر" else "Live Search"
+                        "MOVIE" -> if (isArabic) "بحث الأفلام" else "Movie Search"
+                        "SERIES" -> if (isArabic) "بحث المسلسلات" else "Series Search"
+                        "FAVORITES" -> if (isArabic) "بحث المفضلة" else "Favorites Search"
+                        else -> if (isArabic) "البحث الشامل" else "Quick Search"
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = contextHeader,
+                            color = AppAccentGold,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        IconButtonLayout(
+                            icon = Icons.Default.Close,
+                            label = if (isArabic) "إلغاء" else "Cancel"
+                        ) {
+                            viewModel.setSearchActive(false)
+                            searchTempQuery = ""
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        com.example.ui.components.OnScreenVirtualKeyboard(
+                            modifier = Modifier.align(Alignment.Top),
+                            queryText = searchTempQuery,
+                            onKeyClick = { key ->
+                                searchTempQuery += key
+                                viewModel.updateSearchQuery(searchTempQuery)
+                            },
+                            onBackspace = {
+                                if (searchTempQuery.isNotEmpty()) {
+                                    searchTempQuery = searchTempQuery.dropLast(1)
+                                    viewModel.updateSearchQuery(searchTempQuery)
+                                }
+                            },
+                            onClear = {
+                                searchTempQuery = ""
+                                viewModel.updateSearchQuery("")
+                            },
+                            onSpace = {
+                                searchTempQuery += " "
+                                viewModel.updateSearchQuery(searchTempQuery)
+                            }
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF070B14))
+                                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
+                                .padding(8.dp)
+                        ) {
+                            if (searchTempQuery.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (isArabic) "صفحة البحث فارغة\nانقر الأحرف من لوحة مفاتيح الشاشة للبحث المباشر"
+                                        else "Search page is empty\nSelect letters on the on-screen keyboard to search",
+                                        color = Color.Gray.copy(alpha = 0.7f),
+                                        fontSize = 13.sp,
+                                        textAlign = TextAlign.Center,
+                                        lineHeight = 22.sp
+                                    )
+                                }
+                            } else if (searchResults.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (isArabic) "لم يعثر على نتائج لـ \"$searchTempQuery\""
+                                        else "No results found for \"$searchTempQuery\"",
+                                        color = Color.Red.copy(alpha = 0.8f),
+                                        fontSize = 13.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            } else {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(110.dp),
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(searchResults, key = { it.id }) { channel ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Color.White.copy(alpha = 0.05f))
+                                                .border(0.5.dp, Color(0xFF1E293B), RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    viewModel.setNowPlaying(channel)
+                                                    viewModel.setSearchActive(false)
+                                                }
+                                                .padding(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (channel.logoUrl.isNotEmpty() && channel.logoUrl.startsWith("http")) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(36.dp)
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .background(Color.Black.copy(alpha = 0.3f))
+                                                        .padding(4.dp)
+                                                ) {
+                                                    AsyncImage(
+                                                        model = channel.logoUrl,
+                                                        contentDescription = "Logo",
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                }
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(36.dp)
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .background(Color(0xFF0F172A)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.PlayArrow,
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = channel.title,
+                                                    color = Color.White,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (channel.groupName.isNotEmpty()) {
+                                                    Text(
+                                                        text = channel.groupName,
+                                                        color = Color.LightGray.copy(alpha = 0.7f),
+                                                        fontSize = 9.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showMatchesOverlay) {
+            com.example.ui.components.QuranOverlay(
+                onClose = { showMatchesOverlay = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroActionButton(
+    icon: ImageVector,
+    label: String,
+    accentBorder: Color,
+    iconTint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(AppSurface.copy(alpha = 0.76f))
+            .border(1.dp, accentBorder, RoundedCornerShape(10.dp))
+            .tvFocus(shape = RoundedCornerShape(10.dp), scaleFactor = 1.05f, focusedBorderColor = AppAccentGold)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            color = AppTextPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun HomeCarouselSection(
+    title: String,
+    seeAllLabel: String,
+    items: List<MediaModel>,
+    isPortrait: Boolean,
+    onSeeAll: () -> Unit,
+    onItemClick: (MediaModel) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                color = AppTextPrimary,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onSeeAll)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = seeAllLabel,
+                    color = AppAccentGold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        val cardWidth = if (isPortrait) 114.dp else 138.dp
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            itemsIndexed(items, key = { idx, item -> "${item.id}_${idx}" }) { _, media ->
+                PosterCardItem(
+                    media = media,
+                    modifier = Modifier.width(cardWidth),
+                    onClick = { onItemClick(media) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterCardItem(
+    media: MediaModel,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    Box(
+        modifier = modifier
+            .aspectRatio(2f / 3f)
+            .clip(RoundedCornerShape(10.dp))
+            .background(AppSurface)
+            .border(1.dp, AppBorder.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .tvFocus(
+                shape = RoundedCornerShape(10.dp),
+                scaleFactor = 1.06f,
+                focusedBorderColor = AppAccentGold,
+                focusedBorderWidth = 2.dp
+            )
+            .clickable(onClick = onClick)
+    ) {
+        if (media.posterUrl.isNotBlank()) {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(media.posterUrl)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = media.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = media.title,
+                    color = AppTextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MostWatchedChannelsSection(
+    title: String,
+    seeAllLabel: String,
+    emptyLabel: String,
+    channels: List<PlaylistItem>,
+    isPortrait: Boolean,
+    onSeeAll: () -> Unit,
+    onChannelClick: (PlaylistItem) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                color = AppTextPrimary,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onSeeAll)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = seeAllLabel,
+                    color = AppAccentGold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        if (channels.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .heightIn(min = 72.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppSurface.copy(alpha = 0.6f))
+                    .border(1.dp, AppBorder.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                    .clickable(onClick = onSeeAll)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LiveTv,
+                        contentDescription = null,
+                        tint = AppAccentGold,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = emptyLabel,
+                        color = AppTextMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        } else {
+            val cardWidth = if (isPortrait) 144.dp else 168.dp
+            val cardHeight = if (isPortrait) 104.dp else 116.dp
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(channels, key = { idx, ch -> "${ch.id}_$idx" }) { _, channel ->
+                    LiveChannelPreviewCard(
+                        channel = channel,
+                        modifier = Modifier
+                            .width(cardWidth)
+                            .height(cardHeight),
+                        onClick = { onChannelClick(channel) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveChannelPreviewCard(
+    channel: PlaylistItem,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(AppSurface)
+            .border(1.dp, AppBorder.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+            .tvFocus(
+                shape = RoundedCornerShape(12.dp),
+                scaleFactor = 1.05f,
+                focusedBorderColor = AppAccentGold,
+                focusedBorderWidth = 2.dp
+            )
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(AppBgDeep.copy(alpha = 0.65f)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (channel.logoUrl.startsWith("http", ignoreCase = true)) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(channel.logoUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = channel.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(6.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.LiveTv,
+                    contentDescription = channel.title,
+                    tint = AppAccentGold,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(4.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFDC2626))
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = channel.title,
+            color = AppTextPrimary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun HomeBottomNavigationBar(
+    isArabic: Boolean,
+    onHomeClick: () -> Unit,
+    onSeriesClick: () -> Unit,
+    onMoviesClick: () -> Unit,
+    onChannelsClick: () -> Unit,
+    onQuranClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppBgDeep)
+            .navigationBarsPadding()
+    ) {
+        HorizontalDivider(color = AppBorder.copy(alpha = 0.6f), thickness = 0.8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            BottomNavTabItem(
+                icon = Icons.Default.Home,
+                label = if (isArabic) "الرئيسية" else "Home",
+                isActive = true,
+                tag = "nav_home",
+                modifier = Modifier.weight(1f),
+                onClick = onHomeClick
+            )
+            BottomNavTabItem(
+                icon = Icons.Default.Theaters,
+                label = if (isArabic) "المسلسلات" else "Series",
+                isActive = false,
+                tag = "nav_series",
+                modifier = Modifier.weight(1f),
+                onClick = onSeriesClick
+            )
+            BottomNavTabItem(
+                icon = Icons.Default.Movie,
+                label = if (isArabic) "الأفلام" else "Movies",
+                isActive = false,
+                tag = "nav_movies",
+                modifier = Modifier.weight(1f),
+                onClick = onMoviesClick
+            )
+            BottomNavTabItem(
+                icon = Icons.Default.LiveTv,
+                label = if (isArabic) "القنوات" else "Channels",
+                isActive = false,
+                tag = "nav_live",
+                modifier = Modifier.weight(1f),
+                onClick = onChannelsClick
+            )
+            BottomNavTabItem(
+                icon = Icons.Default.MenuBook,
+                label = if (isArabic) "القرآن" else "Quran",
+                isActive = false,
+                tag = "nav_quran",
+                modifier = Modifier.weight(1f),
+                onClick = onQuranClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomNavTabItem(
+    icon: ImageVector,
+    label: String,
+    isActive: Boolean,
+    tag: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val tint = if (isActive) AppAccentGold else AppTextMuted
+    Column(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .tvFocus(shape = RoundedCornerShape(10.dp), scaleFactor = 1.06f, focusedBorderColor = AppAccentGold)
+            .clickable(onClick = onClick)
+            .testTag(tag)
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = label,
+            color = tint,
+            fontSize = 11.sp,
+            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun DrawerMenuItem(
+    icon: ImageVector,
+    label: String,
+    tag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(AppSurface.copy(alpha = 0.7f))
+            .border(1.dp, AppBorder.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+            .tvFocus(shape = RoundedCornerShape(12.dp), scaleFactor = 1.03f, focusedBorderColor = AppAccentGold)
+            .clickable(onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = AppAccentGold,
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = label,
+            color = AppTextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+// Preserved public helper composables
+@Composable
+fun RightActionBlock(
+    title: String,
+    subText: String,
+    tintColor: Color = Color.White,
+    indicatorWidget: @Composable () -> Unit = {
+        Icon(Icons.Default.Tv, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(16.dp))
+    },
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF0A153A).copy(alpha = 0.4f))
+            .tvFocus(shape = RoundedCornerShape(8.dp), unfocusedBorderColor = Color(0xFF1B2C5F), unfocusedBorderWidth = 1.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = tintColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.sp
+            )
+            Text(
+                text = subText,
+                color = Color.LightGray.copy(alpha = 0.7f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        indicatorWidget()
+    }
+}
+
+@Composable
+fun IconButtonLayout(
+    icon: ImageVector,
+    label: String,
+    tag: String = "",
+    containerColor: Color = Color.White,
+    borderColor: Color = Color(0xFFDCDFEA),
+    tint: Color = Color(0xFF1E2330),
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(containerColor)
+            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .tvFocus(shape = RoundedCornerShape(12.dp), scaleOnFocus = true)
+            .clickable(onClick = onClick)
+            .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+fun DatabaseStatsCard(
+    currentLang: String,
+    movieCount: Int,
+    seriesCount: Int,
+    moviePages: Int,
+    seriesPages: Int,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(colors = listOf(Color(0xFF1D2E62), Color(0xFF1D2E62))),
+                shape = RoundedCornerShape(14.dp)
+            ),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF070B1E).copy(alpha = 0.85f)),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CloudSync,
+                        contentDescription = "Database",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = if (currentLang == "ar") "إحصائيات الخادم الحية (TMDb)" else "Live Server Stats (TMDb)",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(modifier = Modifier.size(8.dp).background(Color(0xFFE50914), CircleShape))
+                    Text(
+                        text = if (currentLang == "ar") "نشط" else "ACTIVE",
+                        color = Color(0xFFE50914),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(Color(0xFF0B1536), RoundedCornerShape(10.dp))
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = if (currentLang == "ar") "إجمالي الأفلام" else "Total Movies",
+                        color = Color.LightGray,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (movieCount > 0) String.format("%,d", movieCount) else "3,450",
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (currentLang == "ar") "في $moviePages صفحة مصدر" else "In $moviePages source pages",
+                        color = Color.Gray,
+                        fontSize = 9.sp
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(Color(0xFF0B1536), RoundedCornerShape(10.dp))
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = if (currentLang == "ar") "إجمالي المسلسلات" else "Total Series",
+                        color = Color.LightGray,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (seriesCount > 0) String.format("%,d", seriesCount) else "24,800",
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (currentLang == "ar") "في $seriesPages صفحة مصدر" else "In $seriesPages source pages",
+                        color = Color.Gray,
+                        fontSize = 9.sp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (currentLang == "ar") "* يتم فحص وتحديث هذه البيانات ديناميكياً لتعكس الأعداد الحقيقية في الموقع."
+                else "* This database updates dynamically to reflect real numbers on the site.",
+                color = Color.LightGray.copy(alpha = 0.6f),
+                fontSize = 9.sp,
+                fontStyle = FontStyle.Italic
+            )
+        }
+    }
+}

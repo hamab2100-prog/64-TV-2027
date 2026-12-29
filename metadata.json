@@ -1,0 +1,6 @@
+{
+  "name": "64 TV",
+  "description": "Professional native Android IPTV player matching Netflix design with Live TV, movies, series, custom M3U, favorites, and error recovery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

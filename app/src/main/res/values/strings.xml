@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">64 TV</string>
+    <string name="media_attribution_label">IPTV Media Playback</string>
+    <string name="empty"></string>
+</resources>

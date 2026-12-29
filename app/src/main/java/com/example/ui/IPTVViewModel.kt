@@ -1,0 +1,1454 @@
+package com.example.ui
+
+import android.app.Application
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import com.example.data.RenderStreamInfo
+import com.example.data.RenderMediaItem
+import com.example.data.RenderSection
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.AppDatabase
+import com.example.data.PlaylistItem
+import com.example.data.toRenderMediaItem
+import com.example.data.PlaylistRepository
+import com.example.data.SubscriptionManager
+import com.example.data.FootballMatch
+import com.example.data.MatchService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class IPTVViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val db = AppDatabase.getDatabase(application)
+    private val repository = PlaylistRepository(db.playlistDao())
+    val subscriptionManager = SubscriptionManager(application)
+
+    // UI States
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _syncStatus = MutableStateFlow("")
+    val syncStatus: StateFlow<String> = _syncStatus.asStateFlow()
+
+    private val _currentCategory = MutableStateFlow("LIVE")
+    val currentCategory: StateFlow<String> = _currentCategory.asStateFlow()
+
+    private val _currentGroup = MutableStateFlow<String?>(null)
+    val currentGroup: StateFlow<String?> = _currentGroup.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _isSearchActive = MutableStateFlow(false)
+    val isSearchActive: StateFlow<Boolean> = _isSearchActive.asStateFlow()
+
+    private val _nowPlaying = MutableStateFlow<PlaylistItem?>(null)
+    val nowPlaying: StateFlow<PlaylistItem?> = _nowPlaying.asStateFlow()
+
+    // Subscription reactive properties
+    private val _username = MutableStateFlow(subscriptionManager.getUsername())
+    val username: StateFlow<String> = _username.asStateFlow()
+
+    private val _expirationDate = MutableStateFlow(subscriptionManager.getExpirationDate())
+    val expirationDate: StateFlow<String> = _expirationDate.asStateFlow()
+
+    private val _subscriptionPlan = MutableStateFlow(subscriptionManager.getSubscriptionPlan())
+    val subscriptionPlan: StateFlow<String> = _subscriptionPlan.asStateFlow()
+
+    private val _isLoggedIn = MutableStateFlow(subscriptionManager.isUserLoggedIn())
+    val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
+
+    private val _supabaseBucket = MutableStateFlow(subscriptionManager.getSupabaseBucket())
+    val supabaseBucket: StateFlow<String> = _supabaseBucket.asStateFlow()
+
+    private val _supabaseUrl = MutableStateFlow(subscriptionManager.getSupabaseUrl())
+    val supabaseUrl: StateFlow<String> = _supabaseUrl.asStateFlow()
+
+    private val _supabaseKey = MutableStateFlow(subscriptionManager.getSupabaseKey())
+    val supabaseKey: StateFlow<String> = _supabaseKey.asStateFlow()
+
+    private val _supabaseTable = MutableStateFlow(subscriptionManager.getSupabaseTable())
+    val supabaseTable: StateFlow<String> = _supabaseTable.asStateFlow()
+
+    private val _supabaseFilename = MutableStateFlow(subscriptionManager.getSupabaseFilename())
+    val supabaseFilename: StateFlow<String> = _supabaseFilename.asStateFlow()
+
+    private val _supabaseAdminToken = MutableStateFlow(subscriptionManager.getSupabaseAdminToken())
+    val supabaseAdminToken: StateFlow<String> = _supabaseAdminToken.asStateFlow()
+
+    private val _supabaseStorageFiles = MutableStateFlow<List<String>>(emptyList())
+    val supabaseStorageFiles: StateFlow<List<String>> = _supabaseStorageFiles.asStateFlow()
+
+    private val addonsRepository by lazy { com.example.data.AddonsRepository(repository) }
+    val pluginHost by lazy { com.example.plugins.PluginHostController(getApplication()) }
+    private val _supabaseLiveAddonSections = MutableStateFlow<List<com.example.data.LiveAddonSection>>(emptyList())
+    private val _supabaseMovieAddonSections = MutableStateFlow<List<com.example.data.LiveAddonSection>>(emptyList())
+    private val _supabaseSeriesAddonSections = MutableStateFlow<List<com.example.data.LiveAddonSection>>(emptyList())
+
+    val pluginRegistry: StateFlow<com.sixtyfourtv.cloudstream.runtime.PluginRegistrySnapshot>
+        get() = pluginHost.registry
+    val pluginRuntimeStates: StateFlow<Map<String, com.sixtyfourtv.cloudstream.runtime.PluginRuntimeState>>
+        get() = pluginHost.runtimeStates
+
+    private val _pluginBusy = MutableStateFlow(false)
+    val pluginBusy: StateFlow<Boolean> = _pluginBusy.asStateFlow()
+
+    private val _pluginStatusMessage = MutableStateFlow("")
+    val pluginStatusMessage: StateFlow<String> = _pluginStatusMessage.asStateFlow()
+
+    private val _isResolvingPluginLink = MutableStateFlow(false)
+    val isResolvingPluginLink: StateFlow<Boolean> = _isResolvingPluginLink.asStateFlow()
+
+    private val _pluginPlaybackError = MutableStateFlow<String?>(null)
+    val pluginPlaybackError: StateFlow<String?> = _pluginPlaybackError.asStateFlow()
+
+    val liveAddonSections: StateFlow<List<com.example.data.LiveAddonSection>> = combine(
+        pluginHost.catalogVersion,
+        pluginHost.registry
+    ) { _, _ ->
+        pluginHost.buildLiveSections()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val movieAddonSections: StateFlow<List<com.example.data.LiveAddonSection>> = combine(
+        _supabaseMovieAddonSections,
+        pluginHost.catalogVersion,
+        pluginHost.registry
+    ) { remote, _, _ ->
+        val local = pluginHost.buildMediaSections(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
+        (local + remote).distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val seriesAddonSections: StateFlow<List<com.example.data.LiveAddonSection>> = combine(
+        _supabaseSeriesAddonSections,
+        pluginHost.catalogVersion,
+        pluginHost.registry
+    ) { remote, _, _ ->
+        val local = pluginHost.buildMediaSections(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
+        (local + remote).distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val pluginMovies: StateFlow<List<com.example.data.MediaModel>> = combine(
+        pluginHost.catalogVersion,
+        pluginHost.registry
+    ) { _, _ ->
+        pluginHost.buildMediaModels(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val pluginSeries: StateFlow<List<com.example.data.MediaModel>> = combine(
+        pluginHost.catalogVersion,
+        pluginHost.registry
+    ) { _, _ ->
+        pluginHost.buildMediaModels(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val addonJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
+
+    private val _language = MutableStateFlow(subscriptionManager.getLanguage())
+    val language: StateFlow<String> = _language.asStateFlow()
+
+    private val _isUpdateRequired = MutableStateFlow(false)
+    val isUpdateRequired: StateFlow<Boolean> = _isUpdateRequired.asStateFlow()
+
+    private val _updateDownloadUrl = MutableStateFlow("https://github.com/hama-b2100")
+    val updateDownloadUrl: StateFlow<String> = _updateDownloadUrl.asStateFlow()
+
+    private val _updateMessage = MutableStateFlow("")
+    val updateMessage: StateFlow<String> = _updateMessage.asStateFlow()
+
+    private val _isDownloadingUpdate = MutableStateFlow(false)
+    val isDownloadingUpdate: StateFlow<Boolean> = _isDownloadingUpdate.asStateFlow()
+
+    private val _downloadProgress = MutableStateFlow(0f)
+    val downloadProgress: StateFlow<Float> = _downloadProgress.asStateFlow()
+
+    private val _downloadStatusText = MutableStateFlow("")
+    val downloadStatusText: StateFlow<String> = _downloadStatusText.asStateFlow()
+
+    private val _downloadedBytesText = MutableStateFlow("")
+    val downloadedBytesText: StateFlow<String> = _downloadedBytesText.asStateFlow()
+
+    private val _downloadError = MutableStateFlow<String?>(null)
+    val downloadError: StateFlow<String?> = _downloadError.asStateFlow()
+
+    fun changeLanguage(lang: String) {
+        subscriptionManager.saveLanguage(lang)
+        _language.value = lang
+    }
+
+    // Security check flow
+    private val _isSecurityThreatActive = MutableStateFlow(false)
+    val isSecurityThreatActive: StateFlow<Boolean> = _isSecurityThreatActive.asStateFlow()
+
+    // Loaded streams
+    val favoriteItems: StateFlow<List<PlaylistItem>> = combine(
+        repository.favoriteItems,
+        _isSecurityThreatActive
+    ) { items, threat ->
+        if (threat) emptyList() else items
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allPlaylistItems: StateFlow<List<PlaylistItem>> = repository.allItems.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
+
+    // All available groups for current category
+    val availableGroups: StateFlow<List<String>> = combine(
+        _currentCategory.flatMapLatest { category -> repository.getGroupsByCategory(category) },
+        _isSecurityThreatActive
+    ) { groups, threat ->
+        if (threat) emptyList() else groups
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Filtered play items based on active category, active group, and search query
+    val pagedAndFilteredItems: StateFlow<List<PlaylistItem>> = combine(
+        combine(
+            _currentCategory,
+            _currentGroup,
+            _searchQuery
+        ) { category, group, query ->
+            Triple(category, group, query)
+        }.flatMapLatest { (category, group, query) ->
+            if (query.isNotEmpty()) {
+                if (category == "DASHBOARD" || category == "ALL") {
+                    repository.searchItems(query)
+                } else if (category == "FAVORITES") {
+                    repository.searchFavoriteItems(query)
+                } else {
+                    repository.searchItemsByCategory(category, query)
+                }
+            } else if (group != null) {
+                repository.getItemsByCategoryAndGroup(category, group)
+            } else {
+                repository.getItemsByCategory(category)
+            }
+        },
+        _isSecurityThreatActive
+    ) { items, threat ->
+        if (threat) emptyList() else items
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Category Counts for Dashboard Display
+    val liveCount: StateFlow<Int> = combine(
+        repository.getItemsByCategory("LIVE").map { it.size },
+        _isSecurityThreatActive
+    ) { count, threat ->
+        if (threat) 0 else count
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    init {
+        // Monitor security threats periodically (60s interval on Dispatchers.Default to keep UI ultra-smooth)
+        viewModelScope.launch(Dispatchers.Default) {
+            while (true) {
+                val threat = com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())
+                _isSecurityThreatActive.value = threat
+                if (threat) {
+                    try {
+                        repository.clearPlaylist()
+                    } catch (e: Exception) {
+                        android.util.Log.w("IPTVViewModel", "Clear skipped: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(e.message.orEmpty())}")
+                    }
+                }
+                kotlinx.coroutines.delay(60000)
+            }
+        }
+
+        // Stagger initial catalog and update checks to ensure instant UI rendering on launch
+        viewModelScope.launch(Dispatchers.IO) {
+            // Initial security scan before starting network calls
+            val isThreat = com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())
+            if (isThreat) {
+                _isSecurityThreatActive.value = true
+                return@launch
+            }
+
+            // One-time cleanup of legacy Supabase LIVE channels from Room without touching movies/series/CS3 data
+            purgeLegacySupabaseLiveChannelsIfNeeded()
+
+            // Brief initial pause to let Compose draw the first frame cleanly, then sync CS3 plugins & updates
+            kotlinx.coroutines.delay(250)
+            refreshLivePlugins(force = false)
+            launch(Dispatchers.IO) {
+                kotlinx.coroutines.delay(1000)
+                checkForUpdates()
+            }
+        }
+    }
+
+    fun checkSecurityThreatNow() {
+        viewModelScope.launch(Dispatchers.Default) {
+            val threat = com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())
+            _isSecurityThreatActive.value = threat
+        }
+    }
+
+    fun selectCategory(category: String) {
+        _currentCategory.value = category
+        _currentGroup.value = null // reset group selection
+    }
+
+    fun selectGroup(group: String?) {
+        _currentGroup.value = group
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun setSearchActive(active: Boolean) {
+        _isSearchActive.value = active
+        if (!active) {
+            _searchQuery.value = ""
+        }
+    }
+
+    private fun cleanMovieTitle(title: String): String {
+        var cleaned = title.lowercase()
+        
+        // Remove season and episode patterns (e.g. s01e02, s1 e2, ep12, s3, e5, - م1 ح1, etc.)
+        cleaned = cleaned.replace(Regex(""" - م\d+ ح\d+"""), "")
+        cleaned = cleaned.replace(Regex("""م\d+ ح\d+"""), "")
+        cleaned = cleaned.replace(Regex("""s\d+\s*e\d+"""), "")
+        cleaned = cleaned.replace(Regex("""(?:ep|e|episode|الحلقة|حلقة|season|s|الموسم|موسم)\s*\d+"""), "")
+        
+        // Remove quality and technical tags
+        val tags = listOf(
+            "1080p", "720p", "4k", "uhd", "fhd", "hd", "sd", "bluray", "webrip", "h264", "h265", "x264", "x265", "hevc",
+            "dual audio", "multi", "dubbed", "dub", "subbed", "sub", "arabic", "translated", "مترجم", "مدبلج",
+            "كامل", "full", "فيلم الحصري", "بجودة", "عالي", "الدقة",
+            "osn", "netflix", "apple tv", "disney+", "amazon", "prime"
+        )
+        
+        // Remove year pattern e.g. (2024) or [2023] or 2022
+        cleaned = cleaned.replace(Regex("""\b(19|20)\d{2}\b"""), "")
+        
+        for (tag in tags) {
+            cleaned = cleaned.replace(tag, " ", ignoreCase = true)
+        }
+        
+        // Remove symbols, brackets and extra spaces while preserving ALL Arabic and Latin alphanumeric characters
+        cleaned = cleaned.replace(Regex("""[^a-zA-Z0-9\u0600-\u06FF\s]"""), " ")
+        cleaned = cleaned.replace(Regex("""\s+"""), " ").trim()
+        
+        return cleaned
+    }
+
+    private fun extractSeasonAndEpisode(title: String): Pair<Int, Int> {
+        val lower = title.lowercase()
+        
+        // Pattern 1: s01e02 or S1E2 or s01 e02 etc.
+        val sXeY = Regex("s(\\d+)\\s*e(\\d+)").find(lower)
+        if (sXeY != null) {
+            val s = sXeY.groupValues[1].toIntOrNull() ?: 1
+            val e = sXeY.groupValues[2].toIntOrNull() ?: 1
+            return Pair(s, e)
+        }
+        
+        // Pattern 2: ep02 or ep 2 or e02 or e 2
+        val epOnly = Regex("\\b(?:ep|e|episode|الحلقة|حلقة)\\s*(\\d+)\\b").find(lower)
+        val e = epOnly?.groupValues[1]?.toIntOrNull() ?: 1
+        
+        // Extract season if any
+        val seasonOnly = Regex("\\b(?:season|s|الموسم|موسم)\\s*(\\d+)\\b").find(lower)
+        val s = seasonOnly?.groupValues[1]?.toIntOrNull() ?: 1
+        
+        return Pair(s, e)
+    }
+
+    fun setNowPlaying(item: PlaylistItem?) {
+        _nowPlaying.value = item
+    }
+
+    fun toggleFavorite(item: PlaylistItem) {
+        viewModelScope.launch {
+            repository.toggleFavorite(item.id, !item.isFavorite)
+        }
+    }
+
+    // Login logic
+    fun login(usernameInput: String, code: String): Boolean {
+        val success = subscriptionManager.loginUser(usernameInput, code)
+        if (success) {
+            _username.value = subscriptionManager.getUsername()
+            _expirationDate.value = subscriptionManager.getExpirationDate()
+            _subscriptionPlan.value = subscriptionManager.getSubscriptionPlan()
+            _isLoggedIn.value = true
+        }
+        return success
+    }
+
+    fun logout() {
+        subscriptionManager.logout()
+        _username.value = subscriptionManager.getUsername()
+        _expirationDate.value = subscriptionManager.getExpirationDate()
+        _subscriptionPlan.value = subscriptionManager.getSubscriptionPlan()
+        _isLoggedIn.value = false
+    }
+
+    // Refresh M3U from settings config
+    // Sync state with Supabase
+    fun syncFavoritesWithSupabase() {
+        viewModelScope.launch {
+            if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) {
+                _syncStatus.value = "تم حظر العملية لحماية السيرفر ️"
+                return@launch
+            }
+            val url = subscriptionManager.getSupabaseUrl()
+            val key = subscriptionManager.getSupabaseKey()
+            val uName = username.value
+
+            if (url.isEmpty() || key.isEmpty()) {
+                _syncStatus.value = "Configuration missing: Enter Supabase credentials."
+                return@launch
+            }
+
+            _isLoading.value = true
+            _syncStatus.value = "Uploading favorites to Supabase..."
+            
+            // Collect latest favorites list
+            val currentFavs = favoriteItems.value
+            val uploadResult = repository.syncFavoritesToSupabase(url, key, uName, currentFavs)
+            
+            if (uploadResult.isSuccess) {
+                _syncStatus.value = "Favorites saved to Supabase database! Fetching cloud entries..."
+                val downloadResult = repository.syncFavoritesFromSupabase(url, key, uName)
+                if (downloadResult.isSuccess) {
+                    _syncStatus.value = "Supabase bidirectional sync completed! Channels updated."
+                } else {
+                    _syncStatus.value = "Uploaded and synced. Cloud load warning: ${downloadResult.exceptionOrNull()?.message}"
+                }
+            } else {
+                _syncStatus.value = "Sync Error: ${uploadResult.exceptionOrNull()?.message}"
+            }
+            _isLoading.value = false
+        }
+    }
+
+    fun saveSupabaseConfig(url: String, key: String) {
+        subscriptionManager.saveSupabaseSettings(url, key)
+        _supabaseUrl.value = url
+        _supabaseKey.value = key
+    }
+
+    fun saveSupabaseBucket(bucket: String) {
+        subscriptionManager.saveSupabaseBucket(bucket)
+        _supabaseBucket.value = bucket
+    }
+
+    fun saveSupabaseTable(table: String) {
+        subscriptionManager.saveSupabaseTable(table)
+        _supabaseTable.value = table
+    }
+
+    fun saveSupabaseAdminToken(token: String) {
+        subscriptionManager.saveSupabaseAdminToken(token)
+        _supabaseAdminToken.value = token
+    }
+
+    fun saveAllConfig(url: String, key: String, bucket: String, table: String, filename: String) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _syncStatus.value = "جاري حفظ الإعدادات وتحديث التهيئة..."
+            
+            subscriptionManager.saveSupabaseSettings(url.trim(), key.trim())
+            subscriptionManager.saveSupabaseBucket(bucket.trim())
+            subscriptionManager.saveSupabaseTable(table.trim())
+            subscriptionManager.saveSupabaseFilename(filename.trim())
+            
+            _supabaseUrl.value = url.trim()
+            _supabaseKey.value = key.trim()
+            _supabaseBucket.value = bucket.trim()
+            _supabaseTable.value = table.trim()
+            _supabaseFilename.value = filename.trim()
+            
+            _syncStatus.value = "تم حفظ الإعدادات بنجاح! (قنوات البث المباشر تُدار الآن عبر إضافات CS3 فقط)"
+            _isLoading.value = false
+        }
+    }
+
+    fun resetToDemoCredentials() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _syncStatus.value = "جاري إعادة تعيين البيانات التجريبية..."
+            
+            val dUrl = "https://nybcmlihwfubfladlgbx.supabase.co"
+            val dKey = "sb_publishable_z1yx7w1jrcOf4lNRuApO4g_sk7ypweK"
+            val dBucket = "64 TV"
+            val dTable = "servers"
+            val dFilename = "text.txt"
+            
+            subscriptionManager.saveSupabaseSettings(dUrl, dKey)
+            subscriptionManager.saveSupabaseBucket(dBucket)
+            subscriptionManager.saveSupabaseTable(dTable)
+            subscriptionManager.saveSupabaseFilename(dFilename)
+            
+            _supabaseUrl.value = dUrl
+            _supabaseKey.value = dKey
+            _supabaseBucket.value = dBucket
+            _supabaseTable.value = dTable
+            _supabaseFilename.value = dFilename
+            
+            _syncStatus.value = "تم إعادة ضبط إعدادات السحابة للتحديثات فقط. قنوات البث المباشر تعتمد على إضافات CS3."
+            _isLoading.value = false
+        }
+    }
+
+    fun fetchPlaylistsFromSupabaseStorage() {
+        viewModelScope.launch {
+            if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) {
+                _syncStatus.value = "تم حظر العملية لحماية السيرفر ️"
+                return@launch
+            }
+            val url = _supabaseUrl.value
+            val key = _supabaseKey.value
+            val bucket = _supabaseBucket.value
+
+            if (url.isEmpty() || key.isEmpty()) {
+                _syncStatus.value = "الرجاء كتابة تفاصيل الاتصال بـ Supabase أولاً"
+                return@launch
+            }
+
+            _isLoading.value = true
+            _syncStatus.value = "جاري قراءة ملفات M3U من وحدة التخزين (Storage)..."
+            val result = repository.fetchM3uFilesFromSupabaseStorage(url, key, bucket)
+            _isLoading.value = false
+
+            if (result.isSuccess) {
+                val files = result.getOrDefault(emptyList())
+                _supabaseStorageFiles.value = files
+                _syncStatus.value = "تم العثور على ${files.size} ملف (M3U) في الاستورج."
+            } else {
+                _supabaseStorageFiles.value = emptyList()
+                _syncStatus.value = "فشل في قراءة ملفات الاستورج: ${result.exceptionOrNull()?.message}"
+            }
+        }
+    }
+
+    fun loadPlaylistFromSupabaseStorage(fileName: String) {
+        viewModelScope.launch {
+            if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) {
+                _syncStatus.value = "تم حظر العملية لحماية السيرفر ️"
+                return@launch
+            }
+            val url = _supabaseUrl.value
+            val key = _supabaseKey.value
+            val bucket = _supabaseBucket.value
+
+            if (url.isEmpty() || key.isEmpty()) {
+                _syncStatus.value = "الرجاء ضبط إعدادات Supabase أولاً"
+                return@launch
+            }
+
+            _isLoading.value = true
+            _syncStatus.value = "جاري تحميل الملف $fileName وقراءة القنوات..."
+            
+            val contentResult = repository.downloadM3uFileFromSupabaseStorage(url, key, bucket, fileName)
+            if (contentResult.isSuccess) {
+                val content = contentResult.getOrNull() ?: ""
+                val lowerFile = fileName.lowercase()
+                val defaultCat = when {
+                    lowerFile.contains("movie") || lowerFile.contains("film") || lowerFile.contains("vod") || lowerFile.contains("افلام") || lowerFile.contains("أفلام") -> "MOVIE"
+                    lowerFile.contains("series") || lowerFile.contains("show") || lowerFile.contains("مسلسل") || lowerFile.contains("مسمسلات") || lowerFile.contains("مسلسلات") -> "SERIES"
+                    else -> "LIVE"
+                }
+                val count = repository.parseAndInsertM3U(content, defaultCat)
+                _syncStatus.value = "نجاح! تم جلب وتشغيل $count قناة من ملف الاستورج: $fileName"
+                _currentGroup.value = null
+            } else {
+                _syncStatus.value = "فشل تحميل الملف: ${contentResult.exceptionOrNull()?.message}"
+            }
+            _isLoading.value = false
+        }
+    }
+
+    private var playlistSyncJob: kotlinx.coroutines.Job? = null
+    private var lastPlaylistSyncMs: Long = 0L
+
+    private suspend fun purgeLegacySupabaseLiveChannelsIfNeeded() {
+        val prefs = getApplication<Application>().getSharedPreferences("solo_iptv_prefs", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("purged_legacy_supabase_live_v1", false)) return
+        try {
+            repository.clearLegacyNonPluginLiveItems()
+            _supabaseLiveAddonSections.value = emptyList()
+            prefs.edit().putBoolean("purged_legacy_supabase_live_v1", true).apply()
+            android.util.Log.i("IPTVViewModel", "Purged legacy non-CS3 LIVE channel cache once.")
+        } catch (e: Exception) {
+            android.util.Log.w("IPTVViewModel", "Legacy LIVE cleanup skipped: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(e.message.orEmpty())}")
+        }
+    }
+
+    /**
+     * Live TV is powered exclusively by enabled CS3 plugins routed to LIVE (e.g. Oscar TV).
+     * Never falls back to legacy Supabase channel lists.
+     */
+    fun refreshLivePlugins(force: Boolean = false) {
+        if (force) {
+            playlistSyncJob?.cancel()
+        } else if (playlistSyncJob?.isActive == true) {
+            return
+        }
+        playlistSyncJob = viewModelScope.launch(Dispatchers.IO) {
+            _isLoading.value = true
+            try {
+                val allEnabledPlugins = pluginHost.registry.value.plugins.filter { it.enabled }
+                val enabledLivePlugins = allEnabledPlugins.filter {
+                    it.allowsSection(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.LIVE)
+                }
+                if (allEnabledPlugins.isNotEmpty()) {
+                    _syncStatus.value = if (enabledLivePlugins.isNotEmpty()) {
+                        "جاري تحديث قنوات البث المباشر عبر إضافات CS3..."
+                    } else {
+                        "لا توجد إضافة بث مباشر (CS3) مفعّلة حالياً. تم بدء مزامنة إضافات الأفلام/المسلسلات."
+                    }
+                    pluginHost.syncEnabledPlugins()
+                    lastPlaylistSyncMs = System.currentTimeMillis()
+                    if (enabledLivePlugins.isNotEmpty()) {
+                        _syncStatus.value = ""
+                    }
+                } else {
+                    _syncStatus.value = "لا توجد إضافة بث مباشر (CS3) مفعّلة حالياً. فعّل إضافة مثل Oscar TV من غرفة المدير."
+                }
+            } catch (e: Exception) {
+                val safe = com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(e.message ?: "خطأ غير معروف")
+                _syncStatus.value = "تعذر تحديث إضافات البث المباشر: $safe"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    /**
+     * Kept for source compatibility — redirects strictly to CS3 Live TV refresh.
+     * Legacy Supabase Storage TXT/M3U Live TV channel loading has been permanently removed.
+     */
+    fun loadAllPlaylistsFromSupabaseStorage(forceRefresh: Boolean = false) {
+        refreshLivePlugins(force = forceRefresh)
+    }
+
+    private fun sectionStateFlow(section: String): MutableStateFlow<List<com.example.data.LiveAddonSection>> {
+        return when (section.trim().lowercase()) {
+            "movies", "movie" -> _supabaseMovieAddonSections
+            "series", "tv" -> _supabaseSeriesAddonSections
+            else -> _supabaseLiveAddonSections
+        }
+    }
+
+    private fun prettyAddonTitle(addon: com.example.data.SupabaseAddon): String {
+        return addon.groupTitle.ifBlank { addon.name }.trim().ifBlank { addon.slug }
+    }
+
+    fun loadAddonsForSection(section: String, forceRefresh: Boolean = false) {
+        val normalized = when (section.trim().lowercase()) {
+            "movies", "movie" -> "movies"
+            "series", "tv" -> "series"
+            else -> "live_tv"
+        }
+        if (forceRefresh) {
+            addonJobs[normalized]?.cancel()
+        } else if (addonJobs[normalized]?.isActive == true) {
+            return
+        }
+
+        val targetFlow = sectionStateFlow(normalized)
+        addonJobs[normalized] = viewModelScope.launch(Dispatchers.IO) {
+            if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) return@launch
+
+            var url = subscriptionManager.getSupabaseUrl().ifBlank { _supabaseUrl.value }
+            if (url.isBlank() || url.contains("onrender")) {
+                url = "https://nybcmlihwfubfladlgbx.supabase.co"
+            }
+            var key = subscriptionManager.getSupabaseKey().ifBlank { _supabaseKey.value }
+            if (key.isBlank()) {
+                key = "sb_publishable_z1yx7w1jrcOf4lNRuApO4g_sk7ypweK"
+            }
+
+            val addonsResult = addonsRepository.fetchAddonsForSection(url, key, normalized)
+            val activeAddons = addonsResult.getOrNull().orEmpty()
+            if (addonsResult.isFailure) {
+                android.util.Log.w("IPTVViewModel", "Failed loading public.addons ($normalized): ${addonsResult.exceptionOrNull()?.message}")
+                return@launch
+            }
+
+            val previousBySlug = targetFlow.value.associateBy { it.addon.slug.trim().lowercase() }
+
+            // Publish initial Loading states ONLY for newly discovered addons without wiping valid cached Loaded items.
+            if (activeAddons.isNotEmpty()) {
+                targetFlow.value = activeAddons.map { addon ->
+                    val slugKey = addon.slug.trim().lowercase()
+                    val prev = previousBySlug[slugKey]
+                    if (prev != null && prev.state is com.example.data.AddonChannelLoadState.Loaded &&
+                        prev.state.items.isNotEmpty()
+                    ) {
+                        prev.copy(addon = addon, displayTitle = prettyAddonTitle(addon))
+                    } else {
+                        com.example.data.LiveAddonSection(
+                            addon = addon,
+                            displayTitle = prettyAddonTitle(addon),
+                            state = com.example.data.AddonChannelLoadState.Loading
+                        )
+                    }
+                }
+            }
+
+            // Invoke POST addon-extractor for this section (and merge with activeAddons while keeping valid cache on error)
+            val extractedSections = addonsRepository.fetchExtractedSections(url, key, normalized, activeAddons)
+            targetFlow.value = extractedSections
+                .map { incoming ->
+                    val prev = previousBySlug[incoming.addon.slug.trim().lowercase()]
+                    if (incoming.state is com.example.data.AddonChannelLoadState.Error &&
+                        prev?.state is com.example.data.AddonChannelLoadState.Loaded &&
+                        prev.state.items.isNotEmpty()
+                    ) {
+                        prev
+                    } else {
+                        incoming
+                    }
+                }
+                .distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
+        }
+    }
+
+    fun retryAddonForSection(section: String, addonId: String) {
+        if (pluginHost.registry.value.plugins.any { it.pluginId == addonId }) {
+            pluginHost.retryPlugin(addonId)
+            return
+        }
+        val normalized = when (section.trim().lowercase()) {
+            "movies", "movie" -> "movies"
+            "series", "tv" -> "series"
+            else -> "live_tv"
+        }
+        val targetFlow = sectionStateFlow(normalized)
+        val current = targetFlow.value.firstOrNull { it.addon.id == addonId } ?: return
+        targetFlow.value = targetFlow.value.map {
+            if (it.addon.id == addonId) it.copy(state = com.example.data.AddonChannelLoadState.Loading) else it
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            var url = subscriptionManager.getSupabaseUrl().ifBlank { _supabaseUrl.value }
+            if (url.isBlank() || url.contains("onrender")) {
+                url = "https://nybcmlihwfubfladlgbx.supabase.co"
+            }
+            var key = subscriptionManager.getSupabaseKey().ifBlank { _supabaseKey.value }
+            if (key.isBlank()) {
+                key = "sb_publishable_z1yx7w1jrcOf4lNRuApO4g_sk7ypweK"
+            }
+            val updated = addonsRepository.retrySingleAddonSection(current.addon, url, key, normalized)
+            targetFlow.value = targetFlow.value.map {
+                if (it.addon.id == addonId) updated else it
+            }
+        }
+    }
+
+    fun loadLiveAddons(forceRefresh: Boolean = false) = refreshLivePlugins(force = forceRefresh)
+
+    fun retryLiveAddon(addonId: String) = retryAddonForSection("live_tv", addonId)
+
+    fun refreshAllActiveAddons() {
+        refreshLivePlugins(force = true)
+        loadAddonsForSection("movies", forceRefresh = true)
+        loadAddonsForSection("series", forceRefresh = true)
+    }
+
+    fun clearPluginMessages() {
+        _pluginStatusMessage.value = ""
+        _pluginPlaybackError.value = null
+    }
+
+    fun importLocalCs3Plugin(uri: android.net.Uri) {
+        viewModelScope.launch {
+            _pluginBusy.value = true
+            _pluginStatusMessage.value = "جاري فحص ملف CS3 ساكناً..."
+            val res = pluginHost.importLocalCs3(uri)
+            res.onSuccess { (record, report) ->
+                _pluginStatusMessage.value = if (report.hasSignature) {
+                    "تم استيراد الإضافة '${record.displayName}' (${report.manifestVersion}) بنجاح."
+                } else {
+                    "تم فحص '${record.displayName}' (SHA-256: ${report.sha256.take(12)}...). الإضافة غير موقّعة رقمياً — يلزم تأكيدك قبل التفعيل."
+                }
+            }.onFailure { err ->
+                _pluginStatusMessage.value = "خطأ: ${err.message ?: "فشل استيراد ملف الإضافة"}"
+            }
+            _pluginBusy.value = false
+        }
+    }
+
+    fun connectPluginUrl(url: String) {
+        viewModelScope.launch {
+            _pluginBusy.value = true
+            _pluginStatusMessage.value = "جاري الاتصال بالرابط وتحليل البيانات..."
+            val res = pluginHost.connectAndAddUrl(url)
+            _pluginStatusMessage.value = res.getOrElse { "خطأ: ${it.message ?: "فشل الاتصال بالرابط"}" }
+            _pluginBusy.value = false
+        }
+    }
+
+    fun refreshPluginRepository(repoUrl: String) {
+        viewModelScope.launch {
+            _pluginBusy.value = true
+            _pluginStatusMessage.value = "جاري تحديث المستودع..."
+            val res = pluginHost.refreshRepository(repoUrl)
+            _pluginStatusMessage.value = res.getOrElse { "خطأ: ${it.message ?: "فشل تحديث المستودع"}" }
+            _pluginBusy.value = false
+        }
+    }
+
+    fun setPluginEnabled(pluginId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            _pluginBusy.value = true
+            val res = pluginHost.setPluginEnabled(pluginId, enabled)
+            _pluginStatusMessage.value = res.getOrElse { "تنبيه: ${it.message ?: "تعذر تغيير حالة الإضافة"}" }
+            _pluginBusy.value = false
+        }
+    }
+
+    fun approveUnsignedPlugin(pluginId: String, approved: Boolean) {
+        viewModelScope.launch {
+            _pluginBusy.value = true
+            val res = pluginHost.approveUnsignedPlugin(pluginId, approved)
+            _pluginStatusMessage.value = res.getOrElse { "خطأ: ${it.message ?: "تعذر حفظ الموافقة"}" }
+            _pluginBusy.value = false
+        }
+    }
+
+    fun updatePluginRouting(
+        pluginId: String,
+        sections: Set<com.sixtyfourtv.cloudstream.runtime.PluginSectionKey>,
+        manual: Boolean = true
+    ) {
+        viewModelScope.launch {
+            _pluginBusy.value = true
+            val res = pluginHost.updatePluginRouting(pluginId, sections, manual)
+            _pluginStatusMessage.value = res.getOrElse { "خطأ: ${it.message ?: "تعذر حفظ توزيع الإضافة"}" }
+            _pluginBusy.value = false
+        }
+    }
+
+    fun deletePlugin(pluginId: String) {
+        viewModelScope.launch {
+            _pluginBusy.value = true
+            pluginHost.deletePlugin(pluginId)
+            _pluginStatusMessage.value = "تم حذف الإضافة وتنظيف الكاش الخاص بها."
+            _pluginBusy.value = false
+        }
+    }
+
+    fun deletePluginRepository(repoUrl: String) {
+        viewModelScope.launch {
+            _pluginBusy.value = true
+            pluginHost.deleteRepository(repoUrl, removeLinkedPlugins = true)
+            _pluginStatusMessage.value = "تم حذف رابط المستودع والإضافات المرتبطة به."
+            _pluginBusy.value = false
+        }
+    }
+
+    /**
+     * Resolves a `cs3://` item lazily via `load()` + `loadLinks()` and opens 64 TV's internal ExoPlayer.
+     * Non-plugin URLs pass straight to [setNowPlaying].
+     */
+    fun playPluginItem(item: PlaylistItem) {
+        val decoded = com.example.plugins.PluginHostController.decodeRef(item.url)
+        if (decoded == null) {
+            setNowPlaying(item)
+            return
+        }
+        viewModelScope.launch {
+            _isResolvingPluginLink.value = true
+            _pluginPlaybackError.value = null
+            val res = pluginHost.resolvePlayableLinks(
+                pluginId = decoded.pluginId,
+                targetUrl = decoded.targetUrl,
+                isEpisodeData = decoded.isEpisodeData
+            )
+            _isResolvingPluginLink.value = false
+            res.onSuccess { playback ->
+                setNowPlaying(
+                    item.copy(
+                        url = playback.combinedStreamUrl,
+                        title = item.title.ifBlank { playback.title }
+                    )
+                )
+            }.onFailure { err ->
+                _pluginPlaybackError.value = "تعذر استخراج رابط البث: ${err.message ?: "خطأ غير معروف"}"
+            }
+        }
+    }
+
+    suspend fun loadPluginSeriesDetails(
+        refUrl: String
+    ): Result<com.sixtyfourtv.cloudstream.runtime.PluginSeriesDetail> {
+        val decoded = com.example.plugins.PluginHostController.decodeRef(refUrl)
+            ?: return Result.failure(IllegalArgumentException("مرجع الإضافة غير صالح"))
+        return pluginHost.resolveSeriesDetails(decoded.pluginId, decoded.targetUrl)
+    }
+
+    fun clearPluginPlaybackError() {
+        _pluginPlaybackError.value = null
+    }
+
+    internal fun isJwtToken(value: String): Boolean {
+        val clean = value.trim()
+        return clean.startsWith("eyJ") && clean.count { it == '.' } == 2
+    }
+
+    /**
+     * Connects directly to Supabase REST and storage endpoints to see if a newer version of the APK
+     * is available, and displays a non-bypassable overlay prompt if so.
+     */
+    fun checkForUpdates() {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) {
+                return@launch
+            }
+            val url = _supabaseUrl.value
+            val key = _supabaseKey.value
+            val bucket = _supabaseBucket.value
+            val currentVersion = "1.0.0"
+
+            if (url.isEmpty() || key.isEmpty()) return@launch
+
+            // 1. Direct REST check under 'app_updates' table (highest priority)
+            try {
+                var restUrl = url.removeSuffix("/")
+                if (!restUrl.contains("/rest/v1")) {
+                    restUrl = "$restUrl/rest/v1"
+                }
+
+                val client = okhttp3.OkHttpClient.Builder()
+                    .addInterceptor(com.example.util.SecurityInterceptor())
+                    .build()
+                val requestBuilder = okhttp3.Request.Builder()
+                    .url("$restUrl/app_updates?select=*&order=id.desc&limit=1")
+                    .get()
+                    .header("apikey", key)
+                if (isJwtToken(key)) {
+                    requestBuilder.header("Authorization", "Bearer $key")
+                }
+                val request = requestBuilder.build()
+
+                var foundInAppUpdates = false
+
+                withContext(Dispatchers.IO) {
+                    client.newCall(request).execute().use { response ->
+                        if (response.isSuccessful) {
+                            val bodyContent = response.body?.string() ?: "[]"
+                            val array = org.json.JSONArray(bodyContent)
+                            if (array.length() > 0) {
+                                val obj = array.getJSONObject(0)
+                                val latestVersionCode = obj.optLong("latest_version_code", 0L)
+                                val downloadUrl = obj.optString("update_url", "")
+                                
+                                val currentVersionCode = com.example.BuildConfig.VERSION_CODE
+                                if (latestVersionCode > currentVersionCode) {
+                                    _updateDownloadUrl.value = downloadUrl
+                                    _updateMessage.value = if (_language.value == "ar") {
+                                        "يتوفر تحديث جديد إجباري للتطبيق (الإصدار: $latestVersionCode). يرجى التحديث الآن لتجنب انقطاع الخدمة والتمكن من مشاهدة القنوات."
+                                    } else {
+                                        "A mandatory new update is available (Version: $latestVersionCode). Please install the latest version to watch channels without interruption."
+                                    }
+                                    _isUpdateRequired.value = true
+                                    foundInAppUpdates = true
+                                } else {
+                                    foundInAppUpdates = true // Found but no update needed
+                                }
+                            }
+                        }
+                    }
+                }
+                if (foundInAppUpdates) return@launch
+            } catch (e: Exception) {
+                android.util.Log.d("IPTVViewModel", "Database table 'app_updates' check bypassed: ${e.message}")
+            }
+
+            // 2. A. Check for update.json file in storage bucket
+            try {
+                val updateFileResult = repository.downloadM3uFileFromSupabaseStorage(url, key, bucket, "update.json")
+                if (updateFileResult.isSuccess) {
+                    val content = updateFileResult.getOrNull() ?: ""
+                    val json = org.json.JSONObject(content)
+                    val requiredVersion = json.optString("required_version", "1.0.0")
+                    val downloadUrl = json.optString("download_url", "https://github.com/hama-b2100")
+                    val messageAr = json.optString("message_ar", "يتوفر تحديث جديد إجباري للتطبيق. يرجى التحديث الآن لتتمكن من تشغيل القنوات والاستمرارية.")
+                    val messageEn = json.optString("message_en", "A mandatory new update is available. Please update now to watch channels.")
+                    
+                    if (isVersionNewer(requiredVersion, currentVersion)) {
+                        _updateDownloadUrl.value = downloadUrl
+                        _updateMessage.value = if (_language.value == "ar") messageAr else messageEn
+                        _isUpdateRequired.value = true
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.d("IPTVViewModel", "Bucket update check bypassed: ${e.message}")
+            }
+
+            // 3. B. Direct REST fallback check under 'updates' or 'settings' tables
+            try {
+                var restUrl = url.removeSuffix("/")
+                if (!restUrl.contains("/rest/v1")) {
+                    restUrl = "$restUrl/rest/v1"
+                }
+
+                val client = okhttp3.OkHttpClient.Builder()
+                    .addInterceptor(com.example.util.SecurityInterceptor())
+                    .build()
+                val requestBuilder = okhttp3.Request.Builder()
+                    .url("$restUrl/updates")
+                    .get()
+                    .header("apikey", key)
+                if (isJwtToken(key)) {
+                    requestBuilder.header("Authorization", "Bearer $key")
+                }
+                val request = requestBuilder.build()
+
+                withContext(Dispatchers.IO) {
+                    client.newCall(request).execute().use { response ->
+                        if (response.isSuccessful) {
+                            val bodyContent = response.body?.string() ?: "[]"
+                            val array = org.json.JSONArray(bodyContent)
+                            if (array.length() > 0) {
+                                val obj = array.getJSONObject(0)
+                                val requiredVersion = obj.optString("required_version", "1.0.0")
+                                val downloadUrl = obj.optString("download_url", "https://github.com/hama-b2100")
+                                val messageAr = obj.optString("message_ar", "يتوفر تحديث جديد إجبارى على السيرفر. يرجى تحميل النسخة الأحدث الآن.")
+                                val messageEn = obj.optString("message_en", "A mandatory database update is available. Please install the latest APK version.")
+                                
+                                if (isVersionNewer(requiredVersion, currentVersion)) {
+                                    _updateDownloadUrl.value = downloadUrl
+                                    _updateMessage.value = if (_language.value == "ar") messageAr else messageEn
+                                    _isUpdateRequired.value = true
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.d("IPTVViewModel", "Database table 'updates' check bypassed: ${e.message}")
+            }
+        }
+    }
+
+    fun saveAppUpdateToSupabase(versionCode: Long, url: String, adminToken: String? = null, callback: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            val sUrl = _supabaseUrl.value
+            val sKey = _supabaseKey.value
+            if (sUrl.isEmpty() || sKey.isEmpty()) {
+                callback(false, "خطأ: إعدادات Supabase غير مهيأة.")
+                return@launch
+            }
+
+            var restUrl = sUrl.removeSuffix("/")
+            if (!restUrl.contains("/rest/v1")) {
+                restUrl = "$restUrl/rest/v1"
+            }
+
+            val client = okhttp3.OkHttpClient.Builder()
+                .addInterceptor(com.example.util.SecurityInterceptor())
+                .build()
+
+            val explicitToken = adminToken?.trim().orEmpty()
+            val bearerToken = when {
+                explicitToken.isNotBlank() -> explicitToken
+                isJwtToken(sKey) -> sKey
+                else -> ""
+            }
+
+            withContext(Dispatchers.IO) {
+                try {
+                    // Fetch to see if a row already exists in app_updates
+                    val checkBuilder = okhttp3.Request.Builder()
+                        .url("$restUrl/app_updates?select=id&limit=1")
+                        .get()
+                        .header("apikey", sKey)
+                    if (bearerToken.isNotBlank()) {
+                        checkBuilder.header("Authorization", "Bearer $bearerToken")
+                    }
+                    val checkRequest = checkBuilder.build()
+
+                    client.newCall(checkRequest).execute().use { checkResponse ->
+                        val payload = org.json.JSONObject().apply {
+                            put("latest_version_code", versionCode)
+                            put("update_url", url)
+                        }
+
+                        val mediaType = "application/json; charset=utf-8".toMediaType()
+                        val body = payload.toString().toRequestBody(mediaType)
+
+                        if (checkResponse.isSuccessful) {
+                            val responseBody = checkResponse.body?.string() ?: "[]"
+                            val array = org.json.JSONArray(responseBody)
+                            if (array.length() > 0) {
+                                // A row exists, update it! (PATCH)
+                                val existingId = array.getJSONObject(0).getLong("id")
+                                val patchBuilder = okhttp3.Request.Builder()
+                                    .url("$restUrl/app_updates?id=eq.$existingId")
+                                    .patch(body)
+                                    .header("apikey", sKey)
+                                    .header("Content-Type", "application/json")
+                                if (bearerToken.isNotBlank()) {
+                                    patchBuilder.header("Authorization", "Bearer $bearerToken")
+                                }
+                                val patchRequest = patchBuilder.build()
+
+                                client.newCall(patchRequest).execute().use { patchResponse ->
+                                    withContext(Dispatchers.Main) {
+                                        if (patchResponse.isSuccessful || patchResponse.code == 204) {
+                                            callback(true, "تم تحديث جدول app_updates بنجاح! ")
+                                        } else if (patchResponse.code == 401 || patchResponse.code == 403) {
+                                            callback(false, "رفض الخادم التعديل (HTTP ${patchResponse.code}): يلزم توكن مدير صالح أو سياسة RLS مناسبة.")
+                                        } else {
+                                            callback(false, "فشل التحديث: رمز خطأ ${patchResponse.code}")
+                                        }
+                                    }
+                                }
+                            } else {
+                                // No row exists, insert it! (POST)
+                                val postBuilder = okhttp3.Request.Builder()
+                                    .url("$restUrl/app_updates")
+                                    .post(body)
+                                    .header("apikey", sKey)
+                                    .header("Content-Type", "application/json")
+                                if (bearerToken.isNotBlank()) {
+                                    postBuilder.header("Authorization", "Bearer $bearerToken")
+                                }
+                                val postRequest = postBuilder.build()
+
+                                client.newCall(postRequest).execute().use { postResponse ->
+                                    withContext(Dispatchers.Main) {
+                                        if (postResponse.isSuccessful || postResponse.code == 201) {
+                                            callback(true, "تم إدراج التحديث الجديد في جدول app_updates بنجاح! ")
+                                        } else if (postResponse.code == 401 || postResponse.code == 403) {
+                                            callback(false, "رفض الخادم الإدراج (HTTP ${postResponse.code}): يلزم توكن مدير صالح أو سياسة RLS مناسبة.")
+                                        } else {
+                                            callback(false, "فشل الإدراج: رمز خطأ ${postResponse.code}")
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (checkResponse.code == 401 || checkResponse.code == 403) {
+                            withContext(Dispatchers.Main) {
+                                callback(false, "رفض الخادم الوصول إلى app_updates (HTTP ${checkResponse.code}): تأكد من توكن المدير وصلاحيات RLS.")
+                            }
+                        } else {
+                            withContext(Dispatchers.Main) {
+                                callback(false, "فشل فحص الجدول: رمز خطأ ${checkResponse.code}")
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        callback(false, "فشل الاتصال بـ Supabase: ${e.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    fun publishForcedUpdate(versionCode: Long, url: String) {
+        val cleanUrl = url.trim()
+        if (cleanUrl.isEmpty()) return
+        _updateDownloadUrl.value = cleanUrl
+        _updateMessage.value = if (_language.value == "ar") {
+            "يتوفر تحديث جديد إجباري للتطبيق (الإصدار: $versionCode). اضغط على تحديث الآن لتحميل النسخة الجديدة وتثبيتها مباشرة من داخل التطبيق."
+        } else {
+            "A mandatory new update is available (Version: $versionCode). Tap Update Now to download and install directly inside the app."
+        }
+        _downloadError.value = null
+        _downloadProgress.value = 0f
+        _downloadedBytesText.value = ""
+        _downloadStatusText.value = ""
+        _isUpdateRequired.value = versionCode > com.example.BuildConfig.VERSION_CODE
+    }
+
+    fun downloadAndInstallApk(apkUrl: String) {
+        if (_isDownloadingUpdate.value) return
+        viewModelScope.launch {
+            _isDownloadingUpdate.value = true
+            _downloadProgress.value = 0f
+            _downloadedBytesText.value = ""
+            _downloadStatusText.value = if (_language.value == "ar") {
+                "جاري تجهيز رابط التحميل..."
+            } else {
+                "Preparing download link..."
+            }
+            _downloadError.value = null
+
+            withContext(Dispatchers.IO) {
+                try {
+                    val client = okhttp3.OkHttpClient.Builder()
+                        .followRedirects(true)
+                        .followSslRedirects(true)
+                        .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
+
+                    var targetUrl = com.example.util.ApkUpdateResolver.resolveDirectApkUrl(client, apkUrl.trim())
+                    if (targetUrl.isEmpty() || !targetUrl.startsWith("http")) {
+                        _downloadError.value = "رابط التحديث غير صالح."
+                        _isDownloadingUpdate.value = false
+                        return@withContext
+                    }
+
+                    val cacheDir = getApplication<Application>().cacheDir
+                    val apkFile = java.io.File(cacheDir, "update.apk")
+                    if (apkFile.exists()) {
+                        apkFile.delete()
+                    }
+
+                    var redirectsLeft = 3
+                    var downloadedOk = false
+                    while (redirectsLeft > 0 && !downloadedOk) {
+                        redirectsLeft--
+                        _downloadStatusText.value = if (_language.value == "ar") {
+                            "جاري تحميل التحديث..."
+                        } else {
+                            "Downloading update..."
+                        }
+
+                        val request = okhttp3.Request.Builder()
+                            .url(targetUrl)
+                            .header("User-Agent", com.example.util.ApkUpdateResolver.BROWSER_USER_AGENT)
+                            .get()
+                            .build()
+
+                        client.newCall(request).execute().use { response ->
+                            if (!response.isSuccessful) {
+                                _downloadError.value = "فشل تحميل التحديث من الرابط (رمز ${response.code})."
+                                _isDownloadingUpdate.value = false
+                                return@withContext
+                            }
+
+                            val contentType = response.header("Content-Type").orEmpty().lowercase()
+                            val body = response.body
+                            if (body == null) {
+                                _downloadError.value = "ملف التحديث فارغ أو غير متاح."
+                                _isDownloadingUpdate.value = false
+                                return@withContext
+                            }
+
+                            // If server returned an HTML landing page (e.g. MediaFire/Drive/file host), extract direct APK link
+                            if (contentType.contains("text/html")) {
+                                val html = body.string()
+                                val extracted = com.example.util.ApkUpdateResolver.extractDirectUrlFromHtml(
+                                    html = html,
+                                    sourceUrl = response.request.url.toString()
+                                )
+                                if (!extracted.isNullOrBlank() && extracted != targetUrl) {
+                                    targetUrl = extracted
+                                    return@use
+                                }
+                                _downloadError.value = "الرابط يشير إلى صفحة ويب وليس ملف APK مباشر. يمكنك التنزيل عبر المتصفح."
+                                _isDownloadingUpdate.value = false
+                                return@withContext
+                            }
+
+                            val contentLength = body.contentLength()
+                            body.byteStream().use { inputStream ->
+                                java.io.FileOutputStream(apkFile).use { outputStream ->
+                                    val buffer = ByteArray(16384)
+                                    var bytesRead: Int
+                                    var totalBytesRead = 0L
+
+                                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                        outputStream.write(buffer, 0, bytesRead)
+                                        totalBytesRead += bytesRead
+                                        val downloadedMb = totalBytesRead / (1024f * 1024f)
+                                        if (contentLength > 0) {
+                                            val ratio = (totalBytesRead.toFloat() / contentLength.toFloat()).coerceIn(0f, 1f)
+                                            val totalMb = contentLength / (1024f * 1024f)
+                                            _downloadProgress.value = ratio
+                                            _downloadedBytesText.value = String.format(java.util.Locale.US, "%.1f / %.1f MB", downloadedMb, totalMb)
+                                        } else {
+                                            _downloadedBytesText.value = String.format(java.util.Locale.US, "%.1f MB", downloadedMb)
+                                        }
+                                    }
+                                    outputStream.flush()
+                                }
+                            }
+
+                            if (!com.example.util.ApkUpdateResolver.isValidApkArchive(apkFile)) {
+                                if (apkFile.exists()) apkFile.delete()
+                                _downloadError.value = "الملف الذي تم تنزيله ليس ملف APK صالحاً. تأكد من صحة رابط التحميل."
+                                _isDownloadingUpdate.value = false
+                                return@withContext
+                            }
+
+                            _downloadProgress.value = 1f
+                            _downloadStatusText.value = if (_language.value == "ar") {
+                                "اكتمل التحميل 100% — جاري فتح التثبيت..."
+                            } else {
+                                "Download complete 100% — Opening installer..."
+                            }
+                            downloadedOk = true
+                        }
+                    }
+
+                    if (downloadedOk) {
+                        withContext(Dispatchers.Main) {
+                            _isDownloadingUpdate.value = false
+                            triggerApkInstallation(apkFile)
+                        }
+                    } else if (_downloadError.value == null) {
+                        _downloadError.value = "تعذر استخراج رابط التحميل المباشر من هذا الموقع."
+                        _isDownloadingUpdate.value = false
+                    }
+                } catch (e: Exception) {
+                    _downloadError.value = "حدث خطأ أثناء تحميل التحديث: ${e.message}"
+                    _isDownloadingUpdate.value = false
+                }
+            }
+        }
+    }
+
+    private fun triggerApkInstallation(file: java.io.File) {
+        val context = getApplication<Application>()
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                !context.packageManager.canRequestPackageInstalls()
+            ) {
+                _downloadError.value = "يرجى السماح للتطبيق بتثبيت التحديثات من الإعدادات ثم الضغط على تحديث الآن مرة أخرى."
+                val settingsIntent = android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:${context.packageName}")
+                ).apply {
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(settingsIntent)
+                return
+            }
+
+            val apkUri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            _downloadError.value = "فشل فتح شاشة التثبيت التلقائي: ${e.message}"
+            android.util.Log.e("IPTVViewModel", "Installation trigger failed", e)
+        }
+    }
+
+    private fun isVersionNewer(reqVer: String, currVer: String): Boolean {
+        try {
+            val reqParts = reqVer.split(".").map { it.toIntOrNull() ?: 0 }
+            val currParts = currVer.split(".").map { it.toIntOrNull() ?: 0 }
+            val maxLen = maxOf(reqParts.size, currParts.size)
+            for (i in 0 until maxLen) {
+                val reqPart = reqParts.getOrNull(i) ?: 0
+                val currPart = currParts.getOrNull(i) ?: 0
+                if (reqPart > currPart) return true
+                if (reqPart < currPart) return false
+            }
+        } catch (e: Exception) {
+            return reqVer != currVer
+        }
+        return false
+    }
+
+    // Football Matches Live Engine states
+    private val _todayMatches = MutableStateFlow<List<FootballMatch>>(emptyList())
+    val todayMatches: StateFlow<List<FootballMatch>> = _todayMatches.asStateFlow()
+
+    private val _isMatchesLoading = MutableStateFlow(false)
+    val isMatchesLoading: StateFlow<Boolean> = _isMatchesLoading.asStateFlow()
+
+    private val _matchPrediction = MutableStateFlow<com.example.data.MatchPrediction?>(null)
+    val matchPrediction: StateFlow<com.example.data.MatchPrediction?> = _matchPrediction.asStateFlow()
+
+    private val _isPredictionLoading = MutableStateFlow(false)
+    val isPredictionLoading: StateFlow<Boolean> = _isPredictionLoading.asStateFlow()
+
+    private var liveTimerJob: kotlinx.coroutines.Job? = null
+
+    init {
+        startLiveMatchesTimer()
+    }
+
+    private fun startLiveMatchesTimer() {
+        liveTimerJob?.cancel()
+        liveTimerJob = viewModelScope.launch(Dispatchers.IO) {
+            while (true) {
+                kotlinx.coroutines.delay(120000) // Periodic update of live matches from API (every 2 minutes)
+                withContext(Dispatchers.Main) {
+                    loadTodayMatches(forceRefresh = true)
+                }
+            }
+        }
+    }
+
+    fun loadMatchPrediction(homeTeam: String, awayTeam: String, leagueName: String) {
+        viewModelScope.launch {
+            if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) {
+                return@launch
+            }
+            _isPredictionLoading.value = true
+            _matchPrediction.value = null
+            withContext(Dispatchers.IO) {
+                try {
+                    val prediction = MatchService.fetchRealMatchPrediction(homeTeam, awayTeam, leagueName)
+                    _matchPrediction.value = prediction
+                } catch (e: Exception) {
+                    android.util.Log.e("IPTVViewModel", "Error loading match prediction: ${e.message}", e)
+                    _matchPrediction.value = null
+                }
+            }
+            _isPredictionLoading.value = false
+        }
+    }
+
+    fun loadTodayMatches(forceRefresh: Boolean = false) {
+        viewModelScope.launch {
+            if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) {
+                return@launch
+            }
+            _isMatchesLoading.value = true
+            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+            val currentDate = sdf.format(java.util.Date())
+
+            withContext(Dispatchers.IO) {
+                try {
+                    // Clear matches of other days to save local database footprint
+                    db.footballMatchDao().deleteOldMatches(currentDate)
+
+                    var dbMatches = db.footballMatchDao().getMatchesByDate(currentDate)
+
+                    if (dbMatches.isEmpty() || forceRefresh) {
+                        val online = MatchService.fetchRealTodayMatches(currentDate)
+                        if (online.isNotEmpty()) {
+                            db.footballMatchDao().clearAllMatches()
+                            db.footballMatchDao().insertAll(online)
+                            dbMatches = online
+                        }
+                    }
+
+                    _todayMatches.value = dbMatches
+                } catch (e: Exception) {
+                    android.util.Log.e("IPTVViewModel", "Error loading matches: ${e.message}", e)
+                    _todayMatches.value = emptyList()
+                }
+            }
+            _isMatchesLoading.value = false
+        }
+    }
+}

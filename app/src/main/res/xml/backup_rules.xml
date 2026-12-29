@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="solo_iptv_prefs.xml" />
+    <exclude domain="file" path="cloudstream_plugins" />
+    <exclude domain="file" path="cloudstream_registry.json" />
+    <exclude domain="database" path="solo_iptv_database" />
+</full-backup-content>
