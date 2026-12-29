@@ -81,7 +81,7 @@ class AddonItem {
     }
 
     final types = stringList(const ['tvTypes', 'tv_types', 'types', 'supportedTypes', 'supported_types', 'type']);
-    final normalized = types.map((value) => value.toLowerCase().replaceAll(RegExp(r'[ _-]'), '')).toList();
+    final normalized = types.map((value) => value.split('.').last.toLowerCase().replaceAll(RegExp(r'[ _-]'), '')).toList();
     final section = normalized.any((value) => const {'live', 'livetv', 'tvchannel', 'iptv'}.contains(value))
         ? 'live_tv'
         : normalized.any((value) => const {'tvseries', 'series', 'drama', 'asiandrama', 'anime'}.contains(value))
