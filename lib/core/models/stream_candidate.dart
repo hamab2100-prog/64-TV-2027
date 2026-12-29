@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:video_player/video_player.dart';
 
 class StreamCandidate {
@@ -103,5 +106,81 @@ class StreamCandidate {
       }
     }
     throw Exception('تعذر تشغيل جميع المصادر المتاحة (${candidates.length}). $lastError');
+  }
+}
+
+
+class StreamQualityOption {
+  const StreamQualityOption({required this.label, required this.url, this.height, this.bandwidth, this.isAuto = false});
+  final String label;
+  final String url;
+  final int? height;
+  final int? bandwidth;
+  final bool isAuto;
+}
+
+class StreamQualityDiscovery {
+  static Future<List<StreamQualityOption>> discover(
+    StreamCandidate candidate, {
+    http.Client? client,
+  }) async {
+    final options = <StreamQualityOption>[
+      StreamQualityOption(label: 'تلقائي', url: candidate.url, isAuto: true),
+    ];
+    final uri = Uri.tryParse(candidate.url);
+    if (uri == null || !candidate.url.toLowerCase().contains('.m3u8')) return options;
+    final ownedClient = client ?? http.Client();
+    try {
+      final response = await ownedClient.get(uri, headers: candidate.headers).timeout(const Duration(seconds: 12));
+      if (response.statusCode < 200 || response.statusCode >= 300 || response.bodyBytes.length > 2 * 1024 * 1024) return options;
+      final manifest = utf8.decode(response.bodyBytes, allowMalformed: true);
+      return parseMasterPlaylist(manifest, uri);
+    } catch (_) {
+      return options;
+    } finally {
+      if (client == null) ownedClient.close();
+    }
+  }
+
+  static List<StreamQualityOption> parseMasterPlaylist(String manifest, Uri baseUri) {
+    final options = <StreamQualityOption>[
+      StreamQualityOption(label: 'تلقائي', url: baseUri.toString(), isAuto: true),
+    ];
+    final lines = manifest.split(RegExp(r'\\r?\\n'));
+    Map<String, String>? pending;
+    for (final raw in lines) {
+      final line = raw.trim();
+      if (line.startsWith('#EXT-X-STREAM-INF:')) {
+        pending = _attributes(line.substring('#EXT-X-STREAM-INF:'.length));
+        continue;
+      }
+      if (pending == null || line.isEmpty || line.startsWith('#')) continue;
+      final height = int.tryParse((pending['RESOLUTION'] ?? '').split('x').last);
+      final bandwidth = int.tryParse(pending['AVERAGE-BANDWIDTH'] ?? pending['BANDWIDTH'] ?? '');
+      final label = height != null && height > 0 ? '${height}p' : (bandwidth != null ? '${(bandwidth / 1000).round()} kbps' : 'جودة متاحة');
+      options.add(StreamQualityOption(
+        label: label,
+        url: baseUri.resolve(line).toString(),
+        height: height,
+        bandwidth: bandwidth,
+      ));
+      pending = null;
+    }
+    final variants = options.skip(1).toList()
+      ..sort((a, b) => (b.height ?? 0).compareTo(a.height ?? 0) != 0
+          ? (b.height ?? 0).compareTo(a.height ?? 0)
+          : (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0));
+    final seen = <String>{};
+    final unique = variants.where((item) => seen.add(item.url)).toList();
+    return [options.first, ...unique];
+  }
+
+  static Map<String, String> _attributes(String input) {
+    final result = <String, String>{};
+    final pattern = RegExp(r'([A-Z0-9-]+)=("[^"]*"|[^,]*)');
+    for (final match in pattern.allMatches(input)) {
+      result[match.group(1)!] = match.group(2)!.replaceAll(RegExp(r'^"|"$'), '');
+    }
+    return result;
   }
 }
