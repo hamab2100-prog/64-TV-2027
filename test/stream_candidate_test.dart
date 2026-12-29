@@ -55,10 +55,10 @@ void main() {
 
   test('discovers HLS variants, resolves relative URLs and sorts highest first', () {
     final options = StreamQualityDiscovery.parseMasterPlaylist(
-      '#EXTM3U\\r\\n'
-      '#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\\r\\nlow/index.m3u8\\r\\n'
-      '#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1920x1080\\r\\nhigh/index.m3u8\\r\\n'
-      '#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=1280x720\\r\\nmid/index.m3u8\\r\\n',
+      '#EXTM3U\r\n'
+      '#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\r\nlow/index.m3u8\r\n'
+      '#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1920x1080\r\nhigh/index.m3u8\r\n'
+      '#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=1280x720\r\nmid/index.m3u8\r\n',
       Uri.parse('https://cdn.example/live/master.m3u8'),
     );
 
@@ -69,7 +69,7 @@ void main() {
 
   test('returns only automatic quality for a media playlist', () {
     final options = StreamQualityDiscovery.parseMasterPlaylist(
-      '#EXTM3U\\n#EXTINF:6.0,\\nsegment.ts\\n#EXT-X-ENDLIST',
+      '#EXTM3U\n#EXTINF:6.0,\nsegment.ts\n#EXT-X-ENDLIST',
       Uri.parse('https://cdn.example/live/index.m3u8'),
     );
     expect(options, hasLength(1));
