@@ -187,27 +187,22 @@ if ! grep -q 'androidx.core.content.FileProvider' "$MANIFEST"; then
 fi
 
 
-# Align every Android library plugin (not only :app) to the AAR metadata requirement.
-# Some Flutter plugins declare their own compileSdk (file_picker currently uses 34),
-# so setting only :app's compileSdk does not satisfy flutter_plugin_android_lifecycle.
+# Align Android application and library modules with the AAR metadata requirement.
+# Use plugins.withId so the configuration runs immediately when a plugin is already
+# applied, or as soon as it is applied later; do not use afterEvaluate.
 ROOT_GRADLE="$ANDROID_DIR/build.gradle.kts"
-if ! grep -q 'Align every Android library plugin' "$ROOT_GRADLE"; then
+if ! grep -q 'Align Android application and library modules' "$ROOT_GRADLE"; then
   cat >> "$ROOT_GRADLE" <<'GRADLE'
 
 subprojects {
-    afterEvaluate {
-        val androidExtension = extensions.findByName("android")
-        if (androidExtension != null) {
-            val compileSdkSetter = androidExtension.javaClass.methods.firstOrNull { method ->
-                (method.name == "setCompileSdk" || method.name == "setCompileSdkVersion") &&
-                    method.parameterCount == 1 &&
-                    (method.parameterTypes[0] == Int::class.javaPrimitiveType ||
-                     method.parameterTypes[0] == Int::class.javaObjectType)
-            }
-            if (compileSdkSetter == null) {
-                throw GradleException("Unable to set compileSdk=36 for Android module: $name")
-            }
-            compileSdkSetter.invoke(androidExtension, 36)
+    plugins.withId("com.android.application") {
+        extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
+            compileSdk = 36
+        }
+    }
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.api.dsl.LibraryExtension> {
+            compileSdk = 36
         }
     }
 }
