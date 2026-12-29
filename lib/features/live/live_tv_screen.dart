@@ -26,6 +26,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   final FocusNode _firstChannelFocus = FocusNode(debugLabel: 'first-live-channel');
   bool _loading = true;
   int _playRequestId = 0;
+  int _loadRequestId = 0;
   String? _error;
 
   List<String> get _groups => _channels.map((e) => e.groupName).toSet().toList();
@@ -37,9 +38,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   }
 
   Future<void> _load() async {
+    final requestId = ++_loadRequestId;
     setState(() { _loading = true; _error = null; });
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!mounted || requestId != _loadRequestId) return;
       final configuredUrl = prefs.getString('64tv.live_playlist_url');
       final localChannels = await _repository.fetchLiveChannels(sourceUrl: configuredUrl);
       List<PlaylistItem> pluginChannels = const [];
@@ -69,7 +72,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         // Keep the public playlist usable if the optional native CS3 bridge is unavailable.
       }
       final channels = [...localChannels, ...pluginChannels];
-      if (!mounted) return;
+      if (!mounted || requestId != _loadRequestId) return;
       setState(() {
         _channels = channels;
         _selectedGroup = channels.isEmpty ? null : channels.first.groupName;
@@ -82,7 +85,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         });
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _loadRequestId) return;
       setState(() {
         _loading = false;
         _error = error.toString().replaceFirst('Exception: ', '');
@@ -153,6 +156,8 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   }
   @override
   void dispose() {
+    _loadRequestId++;
+    _playRequestId++;
     _repository.dispose();
     _player?.dispose();
     _firstChannelFocus.dispose();
