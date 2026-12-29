@@ -21,7 +21,6 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   PlaylistItem? _selectedChannel;
   VideoPlayerController? _player;
   bool _loading = true;
-  bool _fullScreen = false;
   String? _error;
 
   List<String> get _groups => _channels.map((e) => e.groupName).toSet().toList();
@@ -53,7 +52,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
 
   Future<void> _play(PlaylistItem channel) async {
     if (_selectedChannel?.url == channel.url && _player != null) {
-      setState(() => _fullScreen = true);
+      _openFullScreen();
       return;
     }
     final old = _player;
@@ -82,26 +81,19 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     super.dispose();
   }
 
+  Future<void> _openFullScreen() async {
+    final controller = _player;
+    if (controller == null) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _FullScreenLivePlayer(
+        controller: controller,
+        title: _selectedChannel?.title ?? '64 TV',
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_fullScreen && _player != null) {
-      return Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(children: [
-          Center(child: _videoSurface(_player!)),
-          Positioned(
-            top: 20,
-            right: 20,
-            child: IconButton.filledTonal(
-              autofocus: true,
-              onPressed: () => setState(() => _fullScreen = false),
-              icon: const Icon(Icons.close),
-            ),
-          ),
-        ]),
-      );
-    }
-
     final group = _selectedGroup;
     final visibleChannels = _channels.where((e) => e.groupName == group).toList();
     return Column(
@@ -186,7 +178,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                 const Text('اضغط OK على القناة نفسها لتوسيع المشغل', style: TextStyle(color: AppColors.muted, fontSize: 12)),
               ])),
               IconButton(onPressed: () => _player!.value.isPlaying ? _player!.pause() : _player!.play(), icon: Icon(_player!.value.isPlaying ? Icons.pause : Icons.play_arrow)),
-              IconButton(onPressed: () => setState(() => _fullScreen = true), icon: const Icon(Icons.fullscreen)),
+              IconButton(onPressed: _openFullScreen, icon: const Icon(Icons.fullscreen)),
             ]),
           ),
       ],
@@ -247,4 +239,58 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       child: VideoPlayer(controller),
     );
   }
+}
+
+
+class _FullScreenLivePlayer extends StatelessWidget {
+  const _FullScreenLivePlayer({required this.controller, required this.title});
+
+  final VideoPlayerController controller;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Center(
+                child: controller.value.isInitialized
+                    ? AspectRatio(
+                        aspectRatio: controller.value.aspectRatio == 0 ? 16 / 9 : controller.value.aspectRatio,
+                        child: VideoPlayer(controller),
+                      )
+                    : const CircularProgressIndicator(color: AppColors.gold),
+              ),
+              Positioned(
+                top: 12,
+                right: 12,
+                child: IconButton.filledTonal(
+                  autofocus: true,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 16,
+                child: Row(
+                  children: [
+                    Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                    ValueListenableBuilder<VideoPlayerValue>(
+                      valueListenable: controller,
+                      builder: (context, value, _) => IconButton.filled(
+                        onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
+                        style: IconButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
+                        icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }
