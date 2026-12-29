@@ -133,8 +133,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
         backgroundColor: AppColors.surface,
         title: const Text('إضافة غير موقعة رقمياً'),
         content: Text(
-          'اسم الإضافة: ' + (report['name']?.toString() ?? 'غير معروف') +
-          '\\n\\nبصمة SHA-256:\\n' + sha +
+          'اسم الإضافة: ${report['name'] ?? 'غير معروف'}\\n\\nبصمة SHA-256:\\n$sha'
           '\\n\\nهذه البصمة تتحقق من عدم تغير الملف بعد موافقتك، لكنها لا تثبت هوية الناشر ولا أن الكود آمن. '
           'ملفات CS3 تعمل داخل عملية التطبيق وليست معزولة بصندوق حماية. هل توافق على هذه النسخة المحددة؟',
         ),
@@ -164,8 +163,8 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
           backgroundColor: AppColors.surface,
           title: const Text('تأكيد تشغيل الإضافة'),
           content: Text(
-            'سيتم تشغيل ' + (plugin['name']?.toString() ?? 'الإضافة') +
-            ' داخل عملية 64 TV وبصلاحيات التطبيق. محرك CS3 لا يوفر عزلاً أمنياً للكود. لا تشغّل إلا الملفات التي تثق بمصدرها.',
+            'سيتم تشغيل ${plugin['name'] ?? 'الإضافة'} داخل عملية 64 TV وبصلاحيات التطبيق. '
+            'محرك CS3 لا يوفر عزلاً أمنياً للكود. لا تشغّل إلا الملفات التي تثق بمصدرها.',
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
@@ -195,7 +194,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surface,
         title: const Text('حذف الإضافة'),
-        content: Text('هل تريد حذف ' + (plugin['name']?.toString() ?? 'هذه الإضافة') + ' وبياناتها المخزنة؟'),
+        content: Text('هل تريد حذف ${plugin['name'] ?? 'هذه الإضافة'} وبياناتها المخزنة؟'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حذف')),
@@ -380,7 +379,7 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(plugin['name']?.toString() ?? 'إضافة CS3', style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text('الحالة: ' + status + ' • ' + trustLabel,
+              Text('الحالة: $status • $trustLabel',
                   style: const TextStyle(color: AppColors.muted, fontSize: 11)),
             ])),
             Switch(
