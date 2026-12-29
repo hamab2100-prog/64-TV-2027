@@ -233,7 +233,9 @@ object Cs3StaticInspector {
      */
     private fun verifyJarSignature(bytes: ByteArray): Boolean {
         return try {
-            val signedEntries = mutableMapOf<String, Set<String>>()
+            var commonSigners: Set<String>? = null
+            var sawDex = false
+            var sawPluginManifest = false
             var total = 0L
             JarInputStream(ByteArrayInputStream(bytes), true).use { jar ->
                 if (jar.manifest == null) return false
@@ -250,19 +252,23 @@ object Cs3StaticInspector {
                             return false
                         }
                     }
-                    if (entry.name == "classes.dex" || entry.name == "manifest.json") {
+                    if (!entry.isDirectory && !entry.name.startsWith("META-INF/", ignoreCase = true)) {
                         val fingerprints = entry.certificates
                             ?.map { cert -> computeSha256(cert.encoded) }
                             ?.toSet()
                             .orEmpty()
+                        // Require every non-metadata payload (including secondary DEX files)
+                        // to be signed by the same verified publisher certificate.
                         if (fingerprints.isEmpty()) return false
-                        signedEntries[entry.name] = fingerprints
+                        val prior = commonSigners
+                        if (prior != null && prior != fingerprints) return false
+                        commonSigners = fingerprints
+                        if (entry.name == "classes.dex") sawDex = true
+                        if (entry.name == "manifest.json") sawPluginManifest = true
                     }
                 }
             }
-            val dexSigners = signedEntries["classes.dex"] ?: return false
-            val manifestSigners = signedEntries["manifest.json"] ?: return false
-            dexSigners == manifestSigners
+            sawDex && sawPluginManifest && commonSigners != null
         } catch (_: Exception) {
             false
         }
