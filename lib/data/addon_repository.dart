@@ -22,6 +22,9 @@ class AddonRepository {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('تعذر جلب قائمة الإضافات (HTTP ${response.statusCode})');
     }
+    if (response.bodyBytes.length > 2 * 1024 * 1024) {
+      throw Exception('قائمة الإضافات أكبر من الحد المسموح (2 MB).');
+    }
     final decoded = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
     if (decoded is! List) {
       throw const FormatException('تنسيق قائمة الإضافات غير متوقع.');
