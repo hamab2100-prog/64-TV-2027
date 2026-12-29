@@ -302,10 +302,15 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
             return AnimatedScale(
               scale: focused ? 1.035 : 1,
               duration: const Duration(milliseconds: 150),
-              child: Material(
-                color: selected || focused ? AppColors.gold.withValues(alpha: .16) : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, .001)
+                  ..rotateY(focused ? -0.035 : 0),
+                child: Material(
+                  color: selected || focused ? AppColors.gold.withValues(alpha: .16) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
                   canRequestFocus: false,
                   onTap: onPressed,
                   borderRadius: BorderRadius.circular(12),
@@ -344,6 +349,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                     ]),
                   ),
                 ),
+              ),
               ),
             );
           }),
