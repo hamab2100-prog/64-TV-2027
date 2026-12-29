@@ -33,6 +33,9 @@ jobs:
       - name: Run Flutter tests
         run: flutter test --no-pub
 
+      - name: Run CS3 Android runtime unit tests
+        run: cd android && ./gradlew :cloudstream-runtime:testDebugUnitTest --no-daemon
+
       - name: Build Android debug APK
         run: flutter build apk --debug --no-pub
 
