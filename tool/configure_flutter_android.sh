@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ANDROID_DIR="$ROOT_DIR/android"
+
+test -f "$ANDROID_DIR/settings.gradle.kts"
+test -f "$ANDROID_DIR/app/build.gradle.kts"
+
+# Reuse the exact version catalog and CS3 runtime module already maintained by 64 TV.
+mkdir -p "$ANDROID_DIR/gradle"
+cp "$ROOT_DIR/gradle/libs.versions.toml" "$ANDROID_DIR/gradle/libs.versions.toml"
+
+if ! grep -q 'include(":cloudstream-runtime")' "$ANDROID_DIR/settings.gradle.kts"; then
+  cat >> "$ANDROID_DIR/settings.gradle.kts" <<'GRADLE'
+
+include(":cloudstream-runtime")
+project(":cloudstream-runtime").projectDir = file("../cloudstream-runtime")
+GRADLE
+fi
+
+if ! grep -q 'implementation(project(":cloudstream-runtime"))' "$ANDROID_DIR/app/build.gradle.kts"; then
+  cat >> "$ANDROID_DIR/app/build.gradle.kts" <<'GRADLE'
+
+dependencies {
+    implementation(project(":cloudstream-runtime"))
+}
+GRADLE
+fi
+
+KOTLIN_DIR="$ANDROID_DIR/app/src/main/kotlin/com/sixtyfourtv/sixty_four_tv"
+mkdir -p "$KOTLIN_DIR"
+cp "$ROOT_DIR/tool/flutter_android/FlutterCs3PluginBridge.kt" "$KOTLIN_DIR/FlutterCs3PluginBridge.kt"
+
+cat > "$KOTLIN_DIR/MainActivity.kt" <<'KOTLIN'
+package com.sixtyfourtv.sixty_four_tv
+
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private var cs3Bridge: FlutterCs3PluginBridge? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val bridge = FlutterCs3PluginBridge(applicationContext)
+        cs3Bridge = bridge
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "64tv/cs3"
+        ).setMethodCallHandler(bridge)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "64tv/cs3"
+        ).setMethodCallHandler(null)
+        cs3Bridge?.dispose()
+        cs3Bridge = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+}
+KOTLIN
+
+MANIFEST="$ANDROID_DIR/app/src/main/AndroidManifest.xml"
+if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+  sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
+fi
+
+echo "Configured Flutter Android host with the existing 64 TV CS3 runtime."
