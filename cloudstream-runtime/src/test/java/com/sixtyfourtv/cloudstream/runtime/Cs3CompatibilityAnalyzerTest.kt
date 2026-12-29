@@ -123,7 +123,25 @@ class Cs3CompatibilityAnalyzerTest {
             dexBytes = dex,
             signed = false
         )
-        val report = Cs3CompatibilityAnalyzer.analyzeBytes(zip, isAppCompatHostAvailable = false)
+        // Simulate a host where the optional UI libraries are genuinely absent,
+        // while delegating all core dependencies (including jsoup) to the real test classpath.
+        val optionalMissingLoader = object : ClassLoader(Cs3CompatibilityAnalyzer::class.java.classLoader) {
+            override fun loadClass(name: String, resolve: Boolean): Class<*> {
+                if (
+                    name.startsWith("androidx.preference.") ||
+                    name.startsWith("com.google.android.material.") ||
+                    name.startsWith("androidx.appcompat.")
+                ) {
+                    throw ClassNotFoundException(name)
+                }
+                return super.loadClass(name, resolve)
+            }
+        }
+        val report = Cs3CompatibilityAnalyzer.analyzeBytes(
+            zip,
+            classLoader = optionalMissingLoader,
+            isAppCompatHostAvailable = false
+        )
         assertEquals(PluginCompatibilityStatus.PENDING_APPROVAL, report.status)
         assertTrue(report.missingDependencies.isEmpty())
         assertTrue(report.requiresSettingsUi)
@@ -200,8 +218,8 @@ class Cs3CompatibilityAnalyzerTest {
         val probe = Cs3CompatibilityAnalyzer.probeClasspath()
         assertEquals(true, probe["org.jsoup:jsoup"])
         assertEquals(true, probe["com.squareup.okhttp3:okhttp"])
-        assertEquals(false, probe["androidx.preference:preference"])
-        assertEquals(false, probe["androidx.appcompat:appcompat"])
+        assertEquals(true, probe["androidx.preference:preference"])
+        assertEquals(true, probe["androidx.appcompat:appcompat"])
     }
 
     @Test
