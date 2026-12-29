@@ -128,6 +128,7 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
                             call.argument<String>("sha256").orEmpty()
                         )
                     }
+                    "inspectAppIntegrity" -> withContext(Dispatchers.IO) { inspectAppIntegrity() }
                     "listContent" -> withContext(Dispatchers.IO) {
                         listContent(call.argument<String>("section") ?: "MOVIE")
                     }
@@ -423,6 +424,30 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
             manager.markDisabled(next)
         }
         return listPlugins().first { it["pluginId"] == pluginId }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun inspectAppIntegrity(): Map<String, Any?> {
+        val packageManager = app.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        val packageInfo = packageManager.getPackageInfo(app.packageName, flags)
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.longVersionCode
+        } else {
+            packageInfo.versionCode.toLong()
+        }
+        val isDebuggable = (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        return mapOf(
+            "packageName" to app.packageName,
+            "versionName" to packageInfo.versionName.orEmpty(),
+            "versionCode" to versionCode,
+            "isDebuggable" to isDebuggable,
+            "signingCertSha256" to signingCertificateDigests(packageInfo).sorted()
+        )
     }
 
     private fun downloadAndInstallApk(rawUrl: String, expectedSha256: String): Map<String, Any?> {
