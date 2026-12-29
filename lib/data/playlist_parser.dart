@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../core/models/playlist_item.dart';
 
 /// Parser for the M3U and simple text formats used by the 64 TV playlist.
