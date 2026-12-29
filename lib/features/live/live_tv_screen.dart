@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/models/playlist_item.dart';
 import '../../data/playlist_repository.dart';
@@ -37,7 +38,9 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final localChannels = await _repository.fetchLiveChannels();
+      final prefs = await SharedPreferences.getInstance();
+      final configuredUrl = prefs.getString('64tv.live_playlist_url');
+      final localChannels = await _repository.fetchLiveChannels(sourceUrl: configuredUrl);
       List<PlaylistItem> pluginChannels = const [];
       try {
         final result = await _cs3.invokeListMethod<dynamic>('listContent', {'section': 'LIVE'});
