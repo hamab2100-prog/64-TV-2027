@@ -210,6 +210,10 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
         _notice('تعذر قراءة الملف المختار. أعد اختياره.');
         return;
       }
+      if (bytes.length > maxBytes) {
+        _notice('حجم ملف CS3 يتجاوز 20 MB.');
+        return;
+      }
       final imported = await _cs3.invokeMapMethod<String, dynamic>(
         'importCs3',
         {'bytes': bytes, 'fileName': file.name},
