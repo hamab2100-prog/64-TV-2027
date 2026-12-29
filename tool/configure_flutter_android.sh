@@ -7,6 +7,11 @@ ANDROID_DIR="$ROOT_DIR/android"
 test -f "$ANDROID_DIR/settings.gradle.kts"
 test -f "$ANDROID_DIR/app/build.gradle.kts"
 
+# Preserve the legacy Android package identifier so a correctly signed release can
+# upgrade the existing 64 TV installation instead of creating a second app.
+sed -i 's/applicationId = ".*"/applicationId = "com.aistudio.soloiptv.knfby"/' \
+  "$ANDROID_DIR/app/build.gradle.kts"
+
 # Reuse the exact version catalog and CS3 runtime module already maintained by 64 TV.
 mkdir -p "$ANDROID_DIR/gradle"
 cp "$ROOT_DIR/gradle/libs.versions.toml" "$ANDROID_DIR/gradle/libs.versions.toml"
