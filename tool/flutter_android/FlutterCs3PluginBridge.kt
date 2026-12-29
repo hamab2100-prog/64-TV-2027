@@ -466,6 +466,7 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
     }
 
     fun dispose() {
+        scope.cancel()
         manager.shutdown()
         CloudStreamApp.clearContext()
         http.dispatcher.executorService.shutdown()
