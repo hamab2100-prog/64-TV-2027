@@ -1,3 +1,4 @@
+import 'features/live/live_tv_screen.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -86,11 +87,13 @@ class _TvHomeShellState extends State<TvHomeShell> {
                                     isTv: isTv,
                                     onOpen: (value) => setState(() => selected = value),
                                   )
-                                : _PlaceholderSection(
-                                    key: ValueKey(selected),
-                                    title: sections[selected]!.title,
-                                    description: _description(selected),
-                                  ),
+                                : selected == TvSection.live
+                                    ? const LiveTvScreen(key: ValueKey('live-tv'))
+                                    : _PlaceholderSection(
+                                        key: ValueKey(selected),
+                                        title: sections[selected]!.title,
+                                        description: _description(selected),
+                                      ),
                           ),
                         ),
                       ],
