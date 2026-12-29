@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'core/theme/app_colors.dart';
 import 'features/admin/admin_room_screen.dart';
 import 'features/live/live_tv_screen.dart';
+import 'features/quran/quran_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -82,7 +83,9 @@ class _TvHomeShellState extends State<TvHomeShell> {
                                   )
                                 : selected == TvSection.live
                                     ? const LiveTvScreen(key: ValueKey('live-tv'))
-                                    : _PlaceholderSection(
+                                    : selected == TvSection.quran
+                                        ? const QuranScreen(key: ValueKey('quran'))
+                                        : _PlaceholderSection(
                                         key: ValueKey(selected),
                                         title: sections[selected]!.title,
                                         description: _description(selected),
