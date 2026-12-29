@@ -90,8 +90,8 @@ class Cs3Bridge {
     String? section,
   }) =>
       _invoke('getHomePage', <String, Object?>{
-        if (pluginId != null) 'pluginId': pluginId,
-        if (section != null) 'section': section,
+        'pluginId': pluginId,
+        'section': section,
       });
 
   Future<Map<String, dynamic>> searchPlugin(
