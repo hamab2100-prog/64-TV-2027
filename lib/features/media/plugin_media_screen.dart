@@ -183,7 +183,9 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
         fallbackUrl: url,
         fallbackHeaders: headers,
       );
-      final activeController = await StreamCandidate.initializeFirstPlayable(candidates);
+      final initialized = await StreamCandidate.initializeFirstPlayableResult(candidates);
+      final activeController = initialized.controller;
+      final activeCandidates = [initialized.candidate, ...candidates.where((item) => !identical(item, initialized.candidate))];
       controller = activeController;
       if (!mounted || requestId != _playRequestId) return;
       await activeController.play();
@@ -194,7 +196,7 @@ class _PluginMediaScreenState extends State<PluginMediaScreen> {
         builder: (_) => StreamPlayerScreen(
           controller: activeController,
           title: title,
-          candidates: candidates,
+          candidates: activeCandidates,
         ),
       ));
     } on PlatformException catch (error) {
