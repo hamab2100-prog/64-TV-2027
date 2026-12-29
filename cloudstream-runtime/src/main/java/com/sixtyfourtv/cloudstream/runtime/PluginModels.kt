@@ -28,9 +28,15 @@ enum class PluginSectionKey(val wireValue: String) {
         }
 
         fun fromRaw(raw: String?): PluginSectionKey? {
-            return when (raw?.trim()?.uppercase()) {
-                "LIVE", "LIVE_TV", "LIVETV", "TVCHANNEL", "CHANNEL" -> LIVE
-                "MOVIE", "MOVIES", "ANIMEMOVIE", "DOCUMENTARY", "FILM" -> MOVIE
+            val normalized = raw
+                ?.trim()
+                ?.substringAfterLast('.')
+                ?.uppercase()
+                ?.replace(Regex("[ _-]"), "")
+                ?: return null
+            return when (normalized) {
+                "LIVE", "LIVETV", "TVCHANNEL", "CHANNEL", "IPTV" -> LIVE
+                "MOVIE", "MOVIES", "ANIMEMOVIE", "DOCUMENTARY", "FILM", "TVMOVIE" -> MOVIE
                 "SERIES", "TVSERIES", "TV", "ANIME", "CARTOON", "ASIANDRAMA", "OVA", "SHOW" -> SERIES
                 else -> null
             }
