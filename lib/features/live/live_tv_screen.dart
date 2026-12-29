@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/models/playlist_item.dart';
 import '../../core/models/stream_candidate.dart';
+import '../player/stream_player_screen.dart';
 import '../../data/playlist_repository.dart';
 import '../../core/theme/app_colors.dart';
 
@@ -26,6 +27,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   String? _selectedGroup;
   PlaylistItem? _selectedChannel;
   VideoPlayerController? _player;
+  List<StreamCandidate> _activeCandidates = const [];
   final FocusNode _firstChannelFocus = FocusNode(debugLabel: 'first-live-channel');
   bool _loading = true;
   int _playRequestId = 0;
@@ -152,7 +154,10 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         await activeController.dispose();
         return;
       }
-      setState(() => _player = activeController);
+      setState(() {
+        _player = activeController;
+        _activeCandidates = candidates;
+      });
       published = true;
       await activeController.play();
       if (mounted && requestId == _playRequestId) setState(() {});
@@ -182,9 +187,14 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     await Navigator.of(context).push(PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 280),
       reverseTransitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (_, animation, __) => _FullScreenLivePlayer(
+      pageBuilder: (_, animation, __) => StreamPlayerScreen(
         controller: controller,
         title: _selectedChannel?.title ?? '64 TV',
+        candidates: _activeCandidates,
+        disposeOnClose: false,
+        onControllerChanged: (updated) {
+          if (mounted) setState(() => _player = updated);
+        },
       ),
       transitionsBuilder: (_, animation, __, child) => FadeTransition(
         opacity: animation,
@@ -404,58 +414,4 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       child: VideoPlayer(controller),
     );
   }
-}
-
-
-class _FullScreenLivePlayer extends StatelessWidget {
-  const _FullScreenLivePlayer({required this.controller, required this.title});
-
-  final VideoPlayerController controller;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.black,
-        body: SafeArea(
-          child: Stack(
-            children: [
-              Center(
-                child: controller.value.isInitialized
-                    ? AspectRatio(
-                        aspectRatio: controller.value.aspectRatio == 0 ? 16 / 9 : controller.value.aspectRatio,
-                        child: VideoPlayer(controller),
-                      )
-                    : const CircularProgressIndicator(color: AppColors.gold),
-              ),
-              Positioned(
-                top: 12,
-                right: 12,
-                child: IconButton.filledTonal(
-                  autofocus: true,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ),
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 16,
-                child: Row(
-                  children: [
-                    Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-                    ValueListenableBuilder<VideoPlayerValue>(
-                      valueListenable: controller,
-                      builder: (context, value, _) => IconButton.filled(
-                        onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
-                        style: IconButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
-                        icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
 }
