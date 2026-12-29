@@ -1,12 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme/app_colors.dart';
 import 'features/admin/admin_room_screen.dart';
 import 'features/live/live_tv_screen.dart';
 import 'features/media/plugin_media_screen.dart';
 import 'features/quran/quran_screen.dart';
+import 'features/settings/settings_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +52,19 @@ class TvHomeShell extends StatefulWidget {
 class _TvHomeShellState extends State<TvHomeShell> {
   TvSection selected = TvSection.home;
 
+  @override
+  void initState() {
+    super.initState();
+    _restoreStartSection();
+  }
+
+  Future<void> _restoreStartSection() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('64tv.start_section');
+    final matches = TvSection.values.where((value) => value.name == saved);
+    if (mounted && matches.isNotEmpty) setState(() => selected = matches.first);
+  }
+
   static const sections = <TvSection, ({String title, IconData icon})>{
     TvSection.home: (title: 'الرئيسية', icon: Icons.home_rounded),
     TvSection.live: (title: 'البث المباشر', icon: Icons.live_tv_rounded),
@@ -66,7 +81,7 @@ class _TvHomeShellState extends State<TvHomeShell> {
               final isTv = constraints.maxWidth >= 900;
               return Column(
                 children: [
-                  _TopBar(onSettings: _openAdmin),
+                  _TopBar(onSettings: _openSettings),
                   Expanded(
                     child: Row(
                       children: [
@@ -129,6 +144,20 @@ class _TvHomeShellState extends State<TvHomeShell> {
         TvSection.quran => 'سيتم نقل تجربة القرآن والتلاوات والقرّاء مع الحفاظ على وظائفها.',
         TvSection.home => '',
       };
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          onOpenAdmin: () {
+            Navigator.of(context).pop();
+            _openAdmin();
+          },
+        ),
+      ),
+    );
+    await _restoreStartSection();
+  }
 
   void _openAdmin() {
     Navigator.of(context).push(
