@@ -42,11 +42,14 @@ class _StreamPlayerScreenState extends State<StreamPlayerScreen> {
   Future<void> _discoverQualities() async {
     if (widget.candidates.isEmpty) return;
     final found = await StreamQualityDiscovery.discover(widget.candidates.first);
-    if (mounted) setState(() => _qualities = found);
+    if (mounted) setState(() {
+      _qualities = found;
+      _selectedQuality ??= found.first.label;
+    });
   }
 
   Future<void> _selectQuality(StreamQualityOption quality) async {
-    if (quality.isAuto || _switchingQuality || _selectedQuality == quality.label) return;
+    if (_switchingQuality || _selectedQuality == quality.label) return;
     final source = widget.candidates.first;
     final old = _controller;
     final wasPlaying = old.value.isPlaying;
