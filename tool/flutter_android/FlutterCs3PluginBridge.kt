@@ -395,7 +395,14 @@ class FlutterCs3PluginBridge(context: Context) : MethodChannel.MethodCallHandler
         }
         val next = record.copy(enabled = enabled, updatedAtMs = System.currentTimeMillis())
         registry.upsertPlugin(next)
-        if (enabled) manager.launchSyncPlugin(next) else manager.syncPlugin(next)
+        if (enabled) {
+            // Wait until provider loading and the first catalog synchronization have settled.
+            // This prevents the Admin Room from reporting success while the plugin is still
+            // silently loading or has already failed during DEX/provider initialization.
+            manager.launchSyncPlugin(next).join()
+        } else {
+            manager.syncPlugin(next)
+        }
         return listPlugins().first { it["pluginId"] == pluginId }
     }
 
