@@ -144,10 +144,21 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   Future<void> _openFullScreen() async {
     final controller = _player;
     if (controller == null) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _FullScreenLivePlayer(
+    await Navigator.of(context).push(PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 280),
+      reverseTransitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (_, animation, __) => _FullScreenLivePlayer(
         controller: controller,
         title: _selectedChannel?.title ?? '64 TV',
+      ),
+      transitionsBuilder: (_, animation, __, child) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: .94, end: 1).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+          ),
+          child: child,
+        ),
       ),
     ));
   }
@@ -261,7 +272,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     ]),
   );
 
-  Widget _focusTile({required bool selected, required String title, String? subtitle, FocusNode? focusNode, required VoidCallback onPressed}) =>
+  Widget _focusTile({required bool selected, required String title, String? subtitle, String? imageUrl, FocusNode? focusNode, required VoidCallback onPressed}) =>
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Focus(
@@ -294,9 +305,32 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: focused || selected ? AppColors.gold : Colors.transparent),
                     ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: selected || focused ? AppColors.goldBright : AppColors.text)),
-                      if (subtitle != null) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                    child: Row(children: [
+                      if (imageUrl != null && imageUrl.isNotEmpty) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            imageUrl,
+                            width: 42,
+                            height: 42,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const SizedBox(
+                              width: 42,
+                              height: 42,
+                              child: Icon(Icons.live_tv_rounded, color: AppColors.gold),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: selected || focused ? AppColors.goldBright : AppColors.text)),
+                          if (subtitle != null) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                        ],
+                      )),
                     ]),
                   ),
                 ),
