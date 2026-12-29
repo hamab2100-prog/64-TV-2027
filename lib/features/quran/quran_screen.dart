@@ -44,6 +44,8 @@ class _QuranScreenState extends State<QuranScreen> {
 
   final repository = QuranRepository();
   final audio = AudioPlayer();
+  final _searchController = TextEditingController();
+  String _surahQuery = '';
   List<QuranSurah> surahs = const [];
   List<QuranAyah> ayahs = const [];
   QuranSurah? selected;
@@ -99,6 +101,7 @@ class _QuranScreenState extends State<QuranScreen> {
   void dispose() {
     audio.dispose();
     repository.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -131,13 +134,34 @@ class _QuranScreenState extends State<QuranScreen> {
     _playerBar(),
   ]);
 
-  Widget _surahList() => Container(
-    margin: const EdgeInsets.all(8),
-    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
-    child: ListView.builder(
-      itemCount: surahs.length,
-      itemBuilder: (context, index) {
-        final surah = surahs[index];
+  Widget _surahList() {
+    final filtered = surahs.where((surah) =>
+      surah.name.contains(_surahQuery) ||
+      surah.number.toString() == _surahQuery.trim()
+    ).toList(growable: false);
+    return Container(
+      margin: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.all(10),
+          child: TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _surahQuery = value),
+            decoration: InputDecoration(
+              hintText: 'ابحث عن سورة...',
+              prefixIcon: const Icon(Icons.search, color: AppColors.gold),
+              filled: true,
+              fillColor: AppColors.surfaceRaised,
+              isDense: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            ),
+          ),
+        ),
+        Expanded(child: ListView.builder(
+          itemCount: filtered.length,
+          itemBuilder: (context, index) {
+            final surah = filtered[index];
         final active = selected?.number == surah.number;
         return ListTile(
           dense: true,
@@ -145,12 +169,14 @@ class _QuranScreenState extends State<QuranScreen> {
           selectedTileColor: AppColors.gold.withValues(alpha: .14),
           leading: Text('${surah.number}', style: const TextStyle(color: AppColors.gold)),
           title: Text(surah.name, style: TextStyle(color: active ? AppColors.goldBright : AppColors.text)),
-          subtitle: Text('${surah.ayahCount} آية', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+          subtitle: Text('${surah.ayahCount} آية • ${surah.revelationType == 'Meccan' ? 'مكية' : surah.revelationType == 'Medinan' ? 'مدنية' : ''}', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
           onTap: () => _loadAyahs(surah),
         );
-      },
-    ),
-  );
+          },
+        )),
+      ]),
+    );
+  }
 
   Widget _reader() => Container(
     margin: const EdgeInsets.all(8),
@@ -162,6 +188,7 @@ class _QuranScreenState extends State<QuranScreen> {
         ? const Center(child: Text('اختر سورة'))
         : Column(children: [
             Text(selected!.name, style: const TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.bold)),
+            Text('${selected!.ayahCount} آية', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
             const Divider(height: 28, color: Color(0xFF35312A)),
             Expanded(
               child: SingleChildScrollView(
@@ -180,9 +207,10 @@ class _QuranScreenState extends State<QuranScreen> {
 
   Widget _playerBar() => Container(
     margin: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(color: AppColors.surfaceRaised, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF51452B))),
-    child: Row(children: [
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
       const Icon(Icons.graphic_eq_rounded, color: AppColors.gold),
       const SizedBox(width: 8),
       Expanded(
@@ -207,6 +235,38 @@ class _QuranScreenState extends State<QuranScreen> {
           );
         },
       ),
+      ]),
+      StreamBuilder<Duration?>(
+        stream: audio.durationStream,
+        builder: (context, durationSnapshot) {
+          final duration = durationSnapshot.data ?? Duration.zero;
+          return StreamBuilder<Duration>(
+            stream: audio.positionStream,
+            builder: (context, positionSnapshot) {
+              final position = positionSnapshot.data ?? Duration.zero;
+              final max = duration.inMilliseconds.toDouble();
+              final value = max <= 0 ? 0.0 : position.inMilliseconds.clamp(0, duration.inMilliseconds).toDouble();
+              return Row(children: [
+                Text(_time(position), style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+                Expanded(child: Slider(
+                  value: max <= 0 ? 0 : value,
+                  max: max <= 0 ? 1 : max,
+                  activeColor: AppColors.gold,
+                  onChanged: max <= 0 ? null : (next) => audio.seek(Duration(milliseconds: next.round())),
+                )),
+                Text(_time(duration), style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+              ]);
+            },
+          );
+        },
+      ),
     ]),
   );
+
+  String _time(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = value.inHours;
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
+  }
 }
