@@ -210,7 +210,13 @@ class _TopBarState extends State<_TopBar> {
             border: Border.all(color: AppColors.gold, width: 1.6),
             gradient: const LinearGradient(colors: [AppColors.surfaceRaised, AppColors.background]),
           ),
-          child: const Icon(Icons.live_tv_rounded, color: AppColors.gold),
+          child: ClipOval(
+            child: Image.network(
+              'https://raw.githubusercontent.com/hamab2100-prog/64-TV-2027/main/app/src/main/res/drawable/img_app_icon_clean_1781088825402.png',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(Icons.live_tv_rounded, color: AppColors.gold),
+            ),
+          ),
         ),
         const SizedBox(width: 14),
         const Text('64 TV', style: TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
