@@ -128,6 +128,7 @@ fun DashboardScreen(
     onNavigateToCategory: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToLogin: () -> Unit,
+    onOpenFlutter: () -> Unit = {},
     onOpenMediaDetails: (MediaModel) -> Unit = {}
 ) {
     val currentLang by viewModel.language.collectAsState()
@@ -741,6 +742,15 @@ fun DashboardScreen(
                     onClick = {
                         showMenuDrawer = false
                         onNavigateToLogin()
+                    }
+                )
+                DrawerMenuItem(
+                    icon = Icons.Default.Tv,
+                    label = if (isArabic) "واجهة Flutter الجديدة" else "New Flutter interface",
+                    tag = "open_flutter_ui",
+                    onClick = {
+                        showMenuDrawer = false
+                        onOpenFlutter()
                     }
                 )
                 DrawerMenuItem(
