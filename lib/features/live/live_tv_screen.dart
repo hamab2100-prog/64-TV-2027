@@ -25,6 +25,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   VideoPlayerController? _player;
   final FocusNode _firstChannelFocus = FocusNode(debugLabel: 'first-live-channel');
   bool _loading = true;
+  int _playRequestId = 0;
   String? _error;
 
   List<String> get _groups => _channels.map((e) => e.groupName).toSet().toList();
@@ -90,6 +91,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       _openFullScreen();
       return;
     }
+    final requestId = ++_playRequestId;
     final old = _player;
     setState(() {
       _selectedChannel = channel;
@@ -97,8 +99,9 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       _error = null;
     });
     await old?.dispose();
-    if (!mounted) return;
-    VideoPlayerController? pendingController;
+    if (!mounted || requestId != _playRequestId) return;
+    VideoPlayerController? controller;
+    var published = false;
     try {
       var streamUrl = channel.url;
       var headers = Map<String, String>.from(channel.headers);
@@ -118,22 +121,24 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
         }
         if (streamUrl.isEmpty) throw Exception('لم تُرجع إضافة البث رابطاً صالحاً.');
       }
-      if (!mounted) return;
-      final controller = VideoPlayerController.networkUrl(Uri.parse(streamUrl), httpHeaders: headers);
-      pendingController = controller;
+      if (!mounted || requestId != _playRequestId) return;
+      controller = VideoPlayerController.networkUrl(Uri.parse(streamUrl), httpHeaders: headers);
       await controller.initialize();
-      if (!mounted) {
+      if (!mounted || requestId != _playRequestId) {
         await controller.dispose();
-        pendingController = null;
         return;
       }
       setState(() => _player = controller);
+      published = true;
       await controller.play();
-      pendingController = null;
-      if (mounted) setState(() {});
+      if (mounted && requestId == _playRequestId) setState(() {});
     } catch (error) {
-      await pendingController?.dispose();
+      if (requestId != _playRequestId) {
+        if (!published) await controller?.dispose();
+        return;
+      }
       if (mounted) setState(() { _player = null; _error = 'تعذر تشغيل القناة: $error'; });
+      await controller?.dispose();
     }
   }
   @override
