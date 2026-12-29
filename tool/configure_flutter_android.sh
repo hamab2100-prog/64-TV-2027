@@ -32,7 +32,7 @@ sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' \
 # every Android library/application module to API 36 avoids AAR metadata failures
 # when a transitive plugin (for example flutter_plugin_android_lifecycle) requires it.
 ROOT_ANDROID_BUILD="$ANDROID_DIR/build.gradle.kts"
-if ! grep -q "Force Android subprojects to compile against API 36" "$ROOT_ANDROID_BUILD"; then
+if ! grep -q "Force Android subprojects to the same compile SDK" "$ROOT_ANDROID_BUILD"; then
   cat >> "$ROOT_ANDROID_BUILD" <<'GRADLE'
 
 // Force Android subprojects to the same compile SDK as the host application.
