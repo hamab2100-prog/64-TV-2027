@@ -26,6 +26,20 @@ class _QuranScreenState extends State<QuranScreen> {
     QuranReciter(name: 'عبد الباسط عبد الصمد', folder: 'basit', server: 7),
     QuranReciter(name: 'سعد الغامدي', folder: 's_gmd', server: 7),
     QuranReciter(name: 'أحمد بن علي العجمي', folder: 'ajm', server: 10),
+    QuranReciter(name: 'ناصر القطامي', folder: 'qtm', server: 6),
+    QuranReciter(name: 'فارس عباد', folder: 'frs_a', server: 8),
+    QuranReciter(name: 'سعود الشريم', folder: 'shur', server: 7),
+    QuranReciter(name: 'رعد محمد الكردي', folder: 'raad', server: 16),
+    QuranReciter(name: 'خالد الجليل', folder: 'jlel', server: 10),
+    QuranReciter(name: 'هزاع البلوشي', folder: 'hazza', server: 11),
+    QuranReciter(name: 'وديع اليمني', folder: 'wde3', server: 6),
+    QuranReciter(name: 'إسلام صبحي', folder: 'shb', server: 14),
+    QuranReciter(name: 'علي جابر', folder: 'jabr', server: 11),
+    QuranReciter(name: 'صلاح بو خاطر', folder: 'bu_khtr', server: 8),
+    QuranReciter(name: 'أبو بكر الشاطري', folder: 'shatri', server: 11),
+    QuranReciter(name: 'إدريس أبكر', folder: 'abkr', server: 6),
+    QuranReciter(name: 'منصور السالمي', folder: 'mansor', server: 14),
+    QuranReciter(name: 'عبد الرشيد صوفي', folder: 'sof_g', server: 9),
   ];
 
   final repository = QuranRepository();
