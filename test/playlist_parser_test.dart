@@ -36,6 +36,20 @@ https://stream.example/live.m3u8
     expect(items.single.headers['Referer'], 'https://ref.example/');
   });
 
+  test('parses JSON HTTP headers from EXTHTTP metadata', () {
+    const source = '''
+#EXTM3U
+#EXTINF:-1,قناة برؤوس JSON
+#EXTHTTP:{"User-Agent":"64TV-JSON-Agent","Referer":"https://origin.example/"}
+https://stream.example/json.m3u8
+''';
+    final items = parser.parse(source);
+
+    expect(items, hasLength(1));
+    expect(items.single.headers['User-Agent'], '64TV-JSON-Agent');
+    expect(items.single.headers['Referer'], 'https://origin.example/');
+  });
+
   test('parses simple text group declarations and URL lines', () {
     const source = '''
 [قنوات الجزائر]
