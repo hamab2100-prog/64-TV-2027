@@ -3,10 +3,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme/app_colors.dart';
 import 'features/admin/admin_room_screen.dart';
+import 'features/auth/login_screen.dart';
 import 'features/live/live_tv_screen.dart';
 import 'features/media/plugin_media_screen.dart';
 import 'features/quran/quran_screen.dart';
@@ -52,13 +54,43 @@ class TvHomeShell extends StatefulWidget {
 }
 
 class _TvHomeShellState extends State<TvHomeShell> {
+  static const _authChannel = MethodChannel('64tv/cs3');
   TvSection selected = TvSection.home;
   int _mediaRevision = 0;
+  bool _sessionLoading = true;
+  bool _authenticated = false;
+  Map<String, dynamic> _session = const {};
 
   @override
   void initState() {
     super.initState();
     _restoreStartSection();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final session = await _authChannel.invokeMapMethod<String, dynamic>('getSession');
+      if (!mounted) return;
+      setState(() {
+        _session = session ?? const {};
+        _authenticated = session?['isLoggedIn'] == true;
+        _sessionLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() { _authenticated = false; _sessionLoading = false; });
+    }
+  }
+
+  void _onAuthenticated(Map<String, dynamic> session) {
+    if (!mounted) return;
+    setState(() { _session = session; _authenticated = true; });
+  }
+
+  Future<void> _logout() async {
+    try { await _authChannel.invokeMethod('logout'); } catch (_) {}
+    if (!mounted) return;
+    setState(() { _authenticated = false; _session = const {}; selected = TvSection.home; });
   }
 
   Future<void> _restoreStartSection() async {
@@ -69,7 +101,10 @@ class _TvHomeShellState extends State<TvHomeShell> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    if (_sessionLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.gold)));
+    if (!_authenticated) return LoginScreen(onAuthenticated: _onAuthenticated);
+    return Scaffold(
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -127,12 +162,14 @@ class _TvHomeShellState extends State<TvHomeShell> {
           ),
         ),
       );
-
+  }
 
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SettingsScreen(
+          session: _session,
+          onLogout: () { Navigator.of(context).pop(); _logout(); },
           onOpenAdmin: () {
             Navigator.of(context).pop();
             _openAdmin();
