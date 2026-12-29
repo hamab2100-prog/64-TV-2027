@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -643,6 +644,9 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onNavigateToLogin = {
                                             navigationStack = navigationStack + AppScreen.Login
+                                        },
+                                        onOpenFlutter = {
+                                            startActivity(Intent(this@MainActivity, FlutterHomeActivity::class.java))
                                         },
                                         onOpenMediaDetails = { media ->
                                             navigationStack = navigationStack + AppScreen.MediaDetails(media)
