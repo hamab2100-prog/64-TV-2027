@@ -54,6 +54,7 @@ class _QuranScreenState extends State<QuranScreen> {
   bool loadingText = false;
   bool readingMode = false;
   String? error;
+  int? _selectedPage;
 
   @override
   void initState() {
@@ -81,7 +82,7 @@ class _QuranScreenState extends State<QuranScreen> {
     setState(() { selected = surah; loadingText = true; error = null; });
     try {
       final result = await repository.fetchAyahs(surah.number);
-      if (mounted) setState(() { ayahs = result; loadingText = false; });
+      if (mounted) setState(() { ayahs = result; _selectedPage = result.isEmpty ? null : result.first.page; loadingText = false; });
     } catch (e) {
       if (mounted) setState(() { loadingText = false; error = e.toString(); });
     }
@@ -116,7 +117,7 @@ class _QuranScreenState extends State<QuranScreen> {
         const Expanded(child: Text('القرآن الكريم', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
         IconButton(
           tooltip: readingMode ? 'عرض فهرس السور' : 'وضع القراءة',
-          onPressed: () => setState(() => readingMode = !readingMode),
+          onPressed: () => setState(() { readingMode = !readingMode; if (_selectedPage == null && ayahs.isNotEmpty) _selectedPage = ayahs.first.page; }),
           icon: Icon(readingMode ? Icons.view_sidebar_rounded : Icons.chrome_reader_mode_rounded, color: AppColors.gold),
         ),
       ]),
@@ -179,67 +180,83 @@ class _QuranScreenState extends State<QuranScreen> {
     );
   }
 
-  Widget _reader() => Container(
-    margin: const EdgeInsets.all(8),
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF35312A))),
-    child: loadingText
-      ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
-      : selected == null
-        ? const Center(child: Text('اختر سورة'))
-        : Column(children: [
-            Text(selected!.name, style: const TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.bold)),
-            Text('${selected!.ayahCount} آية', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-            const Divider(height: 28, color: Color(0xFF35312A)),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Directionality(
-                  textDirection: TextDirection.rtl,
-                  child: StreamBuilder<Duration?>(
-                    stream: audio.durationStream,
-                    builder: (context, durationSnapshot) {
-                      final duration = durationSnapshot.data ?? Duration.zero;
-                      return StreamBuilder<Duration>(
-                        stream: audio.positionStream,
-                        builder: (context, positionSnapshot) {
-                          final position = positionSnapshot.data ?? Duration.zero;
-                          final activeIndex = audio.playing && duration.inMilliseconds > 0
-                              ? ((position.inMilliseconds / duration.inMilliseconds) * ayahs.length)
-                                  .floor()
-                                  .clamp(0, ayahs.isEmpty ? 0 : ayahs.length - 1)
-                              : -1;
-                          return RichText(
-                            textDirection: TextDirection.rtl,
-                            textAlign: TextAlign.justify,
-                            text: TextSpan(
-                              children: [
-                                for (var index = 0; index < ayahs.length; index++)
-                                  TextSpan(
-                                    text: '${ayahs[index].text} ۞  ',
-                                    style: TextStyle(
-                                      color: index == activeIndex ? AppColors.goldBright : AppColors.text,
-                                      backgroundColor: index == activeIndex
-                                          ? AppColors.gold.withValues(alpha: .18)
-                                          : Colors.transparent,
-                                      fontWeight: index == activeIndex ? FontWeight.bold : FontWeight.normal,
-                                      fontSize: 23,
-                                      height: 2,
-                                      fontFamily: 'serif',
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          );
-                        },
-                      );
-                    },
+  Widget _reader() {
+    final pages = ayahs.map((ayah) => ayah.page).where((page) => page > 0).toSet().toList()..sort();
+    final visibleAyahs = readingMode && pages.isNotEmpty
+        ? ayahs.where((ayah) => ayah.page == (_selectedPage ?? pages.first)).toList(growable: false)
+        : ayahs;
+    final currentPageIndex = pages.indexOf(_selectedPage ?? (pages.isEmpty ? 0 : pages.first));
+    return Container(
+      margin: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF35312A))),
+      child: loadingText
+          ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
+          : selected == null
+              ? const Center(child: Text('اختر سورة'))
+              : Column(children: [
+                  Text(selected!.name, style: const TextStyle(color: AppColors.goldBright, fontSize: 25, fontWeight: FontWeight.bold)),
+                  Text('${selected!.ayahCount} آية', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                  if (readingMode && pages.isNotEmpty)
+                    Text('صفحة المصحف ${_selectedPage ?? pages.first}', style: const TextStyle(color: AppColors.gold, fontSize: 12)),
+                  const Divider(height: 28, color: Color(0xFF35312A)),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Directionality(
+                        textDirection: TextDirection.rtl,
+                        child: StreamBuilder<Duration?>(
+                          stream: audio.durationStream,
+                          builder: (context, durationSnapshot) {
+                            final duration = durationSnapshot.data ?? Duration.zero;
+                            return StreamBuilder<Duration>(
+                              stream: audio.positionStream,
+                              builder: (context, positionSnapshot) {
+                                final position = positionSnapshot.data ?? Duration.zero;
+                                final activeIndex = audio.playing && duration.inMilliseconds > 0
+                                    ? ((position.inMilliseconds / duration.inMilliseconds) * ayahs.length).floor().clamp(0, ayahs.isEmpty ? 0 : ayahs.length - 1)
+                                    : -1;
+                                return RichText(
+                                  textDirection: TextDirection.rtl,
+                                  textAlign: TextAlign.justify,
+                                  text: TextSpan(children: [
+                                    for (final ayah in visibleAyahs)
+                                      TextSpan(
+                                        text: '${ayah.text} ۞  ',
+                                        style: TextStyle(
+                                          color: ayahs.indexOf(ayah) == activeIndex ? AppColors.goldBright : AppColors.text,
+                                          backgroundColor: ayahs.indexOf(ayah) == activeIndex ? AppColors.gold.withValues(alpha: .18) : Colors.transparent,
+                                          fontWeight: ayahs.indexOf(ayah) == activeIndex ? FontWeight.bold : FontWeight.normal,
+                                          fontSize: 23,
+                                          height: 2,
+                                          fontFamily: 'serif',
+                                        ),
+                                      ),
+                                  ]),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-          ]),
-  );
-
+                  if (readingMode && pages.length > 1)
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      TextButton.icon(
+                        onPressed: currentPageIndex > 0 ? () => setState(() => _selectedPage = pages[currentPageIndex - 1]) : null,
+                        icon: const Icon(Icons.arrow_forward_rounded),
+                        label: const Text('الصفحة السابقة'),
+                      ),
+                      Text('${currentPageIndex + 1} / ${pages.length}', style: const TextStyle(color: AppColors.muted)),
+                      TextButton.icon(
+                        onPressed: currentPageIndex >= 0 && currentPageIndex < pages.length - 1 ? () => setState(() => _selectedPage = pages[currentPageIndex + 1]) : null,
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        label: const Text('الصفحة التالية'),
+                      ),
+                    ]),
+                ]),
+    );
+  }
   Widget _playerBar() => Container(
     margin: const EdgeInsets.fromLTRB(16, 4, 16, 14),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
