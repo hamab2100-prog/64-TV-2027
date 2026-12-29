@@ -177,7 +177,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ]),
           ),
-          if (const ['hama', 'admin'].contains(widget.session['username']?.toString().toLowerCase() ?? '')) ...[
             const SizedBox(height: 12),
             _panel(
               icon: Icons.tune_rounded,
@@ -193,7 +192,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ]),
             ),
-          ],
           const SizedBox(height: 12),
           _panel(
             icon: Icons.info_outline_rounded,
