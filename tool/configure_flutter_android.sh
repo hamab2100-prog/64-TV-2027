@@ -113,6 +113,7 @@ SOURCE_ICON="$ROOT_DIR/app/src/main/res/drawable/img_app_icon_clean_178108882540
 if [ -f "$SOURCE_ICON" ]; then
   mkdir -p "$ANDROID_DIR/app/src/main/res/drawable"
   cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/drawable/ic_launcher_foreground.png"
+  cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/drawable/img_app_icon_clean_1781088825402.png"
   for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
     mkdir -p "$ANDROID_DIR/app/src/main/res/mipmap-$density"
     cp "$SOURCE_ICON" "$ANDROID_DIR/app/src/main/res/mipmap-$density/ic_launcher.png"
