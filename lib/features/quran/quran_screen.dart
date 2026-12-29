@@ -79,6 +79,7 @@ class _QuranScreenState extends State<QuranScreen> {
 
   Future<void> _loadAyahs(QuranSurah surah) async {
     await audio.stop();
+    if (!mounted) return;
     setState(() { selected = surah; loadingText = true; ayahs = const []; error = null; });
     try {
       final result = await repository.fetchAyahs(surah.number);
@@ -93,6 +94,7 @@ class _QuranScreenState extends State<QuranScreen> {
     if (surah == null) return;
     try {
       await audio.setUrl(reciter.url(surah.number));
+      if (!mounted) return;
       await audio.play();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تشغيل التلاوة: $e')));
