@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
@@ -159,7 +161,8 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     _loadRequestId++;
     _playRequestId++;
     _repository.dispose();
-    _player?.dispose();
+    final player = _player;
+    if (player != null) unawaited(player.dispose());
     _firstChannelFocus.dispose();
     super.dispose();
   }
