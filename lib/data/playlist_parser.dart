@@ -29,6 +29,41 @@ class PlaylistParser {
         continue;
       }
 
+      if (line.startsWith('#EXTVLCOPT:',)) {
+        final option = line.substring('#EXTVLCOPT:'.length);
+        final separator = option.indexOf('=');
+        if (separator > 0) {
+          final key = option.substring(0, separator).trim().toLowerCase();
+          final value = option.substring(separator + 1).trim();
+          final headerName = switch (key) {
+            'http-user-agent' => 'User-Agent',
+            'http-referrer' => 'Referer',
+            'http-cookie' => 'Cookie',
+            'http-origin' => 'Origin',
+            _ => null,
+          };
+          if (headerName != null && value.isNotEmpty) headers[headerName] = value;
+        }
+        continue;
+      }
+
+      if (line.startsWith('#EXTHTTP:')) {
+        final rawHeaders = line.substring('#EXTHTTP:'.length).trim();
+        try {
+          final decoded = jsonDecode(rawHeaders);
+          if (decoded is Map) {
+            decoded.forEach((key, value) {
+              if (value != null && key.toString().trim().isNotEmpty) {
+                headers[key.toString()] = value.toString();
+              }
+            });
+          }
+        } catch (_) {
+          // Ignore malformed optional header metadata; keep the channel entry.
+        }
+        continue;
+      }
+
       if (line.startsWith('#EXTGRP:',)) {
         group = line.substring(8).trim().isEmpty ? group : line.substring(8).trim();
         continue;
