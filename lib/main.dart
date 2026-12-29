@@ -140,7 +140,6 @@ class _TvHomeShellState extends State<TvHomeShell> {
         ),
       ),
     );
-    await _restoreStartSection();
   }
 
   Future<void> _openAdmin() async {
