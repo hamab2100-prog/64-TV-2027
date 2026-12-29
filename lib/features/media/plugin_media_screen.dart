@@ -358,14 +358,14 @@ class _PluginVideoPlayer extends StatelessWidget {
           Row(children: [
             Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-            IconButton(onPressed: () => controller.seekTo(Duration(milliseconds: (value.position.inMilliseconds - 10000).clamp(0, value.duration.inMilliseconds))),
+            IconButton(onPressed: () => controller.seekTo(Duration(milliseconds: (value.position.inMilliseconds - 10000).clamp(0, value.duration.inMilliseconds).toInt())),
               color: Colors.white, icon: const Icon(Icons.replay_10_rounded)),
             IconButton.filled(
               onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
               style: IconButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
               icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
             ),
-            IconButton(onPressed: () => controller.seekTo(Duration(milliseconds: (value.position.inMilliseconds + 10000).clamp(0, value.duration.inMilliseconds))),
+            IconButton(onPressed: () => controller.seekTo(Duration(milliseconds: (value.position.inMilliseconds + 10000).clamp(0, value.duration.inMilliseconds).toInt())),
               color: Colors.white, icon: const Icon(Icons.forward_10_rounded)),
           ]),
           Row(children: [
