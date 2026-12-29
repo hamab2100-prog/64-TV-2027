@@ -27,10 +27,11 @@ class QuranAyah {
 }
 
 class QuranReciter {
-  const QuranReciter({required this.name, required this.folder, required this.server});
+  const QuranReciter({required this.name, required this.folder, required this.server, this.imageUrl = ''});
   final String name;
   final String folder;
   final int server;
+  final String imageUrl;
 
   String url(int surah) =>
       'https://server$server.mp3quran.net/$folder/${surah.toString().padLeft(3, '0')}.mp3';
