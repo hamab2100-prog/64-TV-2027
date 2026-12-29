@@ -15,9 +15,11 @@ import com.lagradost.cloudstream3.newLiveStreamLoadResponse
 import com.lagradost.cloudstream3.newMovieSearchResponse
 import com.lagradost.cloudstream3.newTvSeriesLoadResponse
 import com.lagradost.cloudstream3.newTvSeriesSearchResponse
+import com.lagradost.cloudstream3.utils.ExtractorApi
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
+import com.lagradost.cloudstream3.utils.extractorApis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -381,6 +383,28 @@ class MultiPluginManagerTest {
     }
 
     @Test
+    fun unregisterByPluginAlsoRemovesItsExtractorApis() {
+        APIHolder.clearAllForTest()
+        val extractorA = object : ExtractorApi() {
+            override val name = "SharedExtractor"
+            override val mainUrl = "https://a.example"
+            override val requiresReferer = false
+        }.apply { sourcePlugin = "plugin_a" }
+        val extractorB = object : ExtractorApi() {
+            override val name = "SharedExtractor"
+            override val mainUrl = "https://b.example"
+            override val requiresReferer = false
+        }.apply { sourcePlugin = "plugin_b" }
+
+        APIHolder.registerExtractorApi(extractorA)
+        APIHolder.registerExtractorApi(extractorB)
+        APIHolder.unregisterByPlugin("plugin_a")
+
+        assertEquals(listOf("plugin_b"), extractorApis.map { it.sourcePlugin })
+        APIHolder.clearAllForTest()
+    }
+
+    @Test
     fun repositoryParserHandlesDirectUrlObjectArrayAndInvalidJson() {
         assertTrue(PluginRepositoryParser.isDirectCs3Url("https://host.example/repo/MyPlugin.cs3?v=2"))
         assertFalse(PluginRepositoryParser.isDirectCs3Url("https://host.example/repo/plugins.json"))
@@ -630,6 +654,42 @@ class MultiPluginManagerTest {
         assertEquals(listOf("Ch 1"), manager.getMergedSectionItems(PluginSectionKey.LIVE).map { it.title })
         assertEquals(listOf("Film 1"), manager.getMergedSectionItems(PluginSectionKey.MOVIE).map { it.title })
         assertEquals(listOf("Show 1"), manager.getMergedSectionItems(PluginSectionKey.SERIES).map { it.title })
+        manager.shutdown()
+    }
+
+    @Test
+    fun singleSectionRoutingPresetRemapsItemsIntoItsTargetSection() = runBlocking {
+        val manager = MultiPluginManager(
+            providerLoader = {
+                listOf(
+                    FakeProvider(
+                        name = "MisclassifiedLiveProvider",
+                        supportedTypes = setOf(TvType.Movie),
+                        pageHandler = { _, _ ->
+                            HomePageResponse(
+                                listOf(
+                                    HomePageList(
+                                        "Channels",
+                                        listOf(newMovieSearchResponse("Channel One", "https://live.example/channel-one", TvType.Movie, fix = false))
+                                    )
+                                ),
+                                hasNext = false
+                            )
+                        }
+                    )
+                )
+            },
+            cacheStore = InMemoryPluginCacheStore()
+        )
+        val routed = record("p_routed", "OscarTv").copy(
+            detectedSections = setOf(PluginSectionKey.MOVIE),
+            assignedSections = setOf(PluginSectionKey.LIVE)
+        )
+
+        manager.syncPlugin(routed)
+
+        assertEquals(listOf("Channel One"), manager.getMergedSectionItems(PluginSectionKey.LIVE).map { it.title })
+        assertTrue(manager.getMergedSectionItems(PluginSectionKey.MOVIE).isEmpty())
         manager.shutdown()
     }
 
