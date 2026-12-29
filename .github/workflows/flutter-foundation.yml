@@ -32,7 +32,12 @@ jobs:
           cache: true
       - name: Generate Flutter add-to-app module
         working-directory: flutter_app
-        run: flutter create --template=module --org com.sixtyfourtv --project-name sixty_four_tv .
+        run: |
+          mkdir -p /tmp/64tv-flutter-source
+          cp -a lib test /tmp/64tv-flutter-source/
+          flutter create --template=module --org com.sixtyfourtv --project-name sixty_four_tv --overwrite .
+          rm -rf lib test
+          cp -a /tmp/64tv-flutter-source/lib /tmp/64tv-flutter-source/test .
       - name: Resolve Flutter module packages
         working-directory: flutter_app
         run: flutter pub get
