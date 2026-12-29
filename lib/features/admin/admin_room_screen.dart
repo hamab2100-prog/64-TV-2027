@@ -284,15 +284,32 @@ class _AdminRoomScreenState extends State<AdminRoomScreen> {
     }
   }
 
-  void _useCustomUrl() {
+  Future<void> _useCustomUrl() async {
     final uri = Uri.tryParse(_urlController.text.trim());
     if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
       setState(() => _error = 'أدخل رابط HTTP أو HTTPS صالحاً.');
       return;
     }
-    setState(() => _activeUrl = uri.toString());
-    SharedPreferences.getInstance().then((prefs) => prefs.setString('64tv.cs3.catalog_url', _activeUrl));
-    _loadCatalog();
+    final url = uri.toString();
+    if (uri.path.toLowerCase().endsWith('.cs3')) {
+      try {
+        final results = await _cs3.invokeListMethod<dynamic>('addUrl', {'url': url});
+        for (final value in results ?? const []) {
+          if (value is Map) await _finishUnsignedApproval(Map<String, dynamic>.from(value));
+        }
+        await _loadInstalledPlugins();
+        if (mounted) _notice('تم تنزيل وفحص ملف CS3 من الرابط وحفظه متوقفاً.');
+      } on PlatformException catch (error) {
+        if (mounted) _notice(error.message ?? 'تعذر تنزيل ملف CS3 من الرابط.');
+      } catch (error) {
+        if (mounted) _notice(error.toString().replaceFirst('Exception: ', ''));
+      }
+      return;
+    }
+    setState(() => _activeUrl = url);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('64tv.cs3.catalog_url', url);
+    await _loadCatalog();
   }
 
   @override
