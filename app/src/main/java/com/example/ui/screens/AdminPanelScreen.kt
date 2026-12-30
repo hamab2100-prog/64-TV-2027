@@ -353,8 +353,8 @@ fun AdminPanelScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // Live executive overview: values are sourced from the current app state.
-            Row(
+            // Executive metrics belong to the landing dashboard, not the section pages.
+            if (activeTab == null) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -432,11 +432,12 @@ fun AdminPanelScreen(
                                 val visibleChannels = managedLiveChannels.count { com.example.data.ChannelVisibilityStore.isVisible(localContext, it.title) }
                                 val enabledPlugins = pluginRegistry.plugins.count { it.enabled }
                                 val statusRows = listOf(
-                                    Triple("البث المباشر", visibleChannels, enabledPlugins > 0 && visibleChannels > 0),
-                                    Triple("الأفلام", pluginMovies.size, enabledPlugins > 0 && pluginMovies.isNotEmpty()),
-                                    Triple("المسلسلات", pluginSeries.size, enabledPlugins > 0 && pluginSeries.isNotEmpty())
+                                    Triple("البث المباشر", visibleChannels, if (enabledPlugins == 0) "لا توجد إضافات مفعّلة" else if (visibleChannels > 0) "مفعّل وظاهر" else "مفعّل لكن لا توجد قنوات ظاهرة"),
+                                    Triple("الأفلام", pluginMovies.size, if (enabledPlugins == 0) "لا توجد إضافات مفعّلة" else if (pluginMovies.isNotEmpty()) "مفعّل وظاهر" else "مفعّل لكن لا توجد أفلام ظاهرة"),
+                                    Triple("المسلسلات", pluginSeries.size, if (enabledPlugins == 0) "لا توجد إضافات مفعّلة" else if (pluginSeries.isNotEmpty()) "مفعّل وظاهر" else "مفعّل لكن لا توجد مسلسلات ظاهرة")
                                 )
-                                statusRows.forEach { (label, count, active) ->
+                                statusRows.forEach { (label, count, stateLabel) ->
+                                    val isVisible = count > 0
                                     Row(
                                         Modifier.fillMaxWidth().background(adminSurfaceElevated, RoundedCornerShape(12.dp)).padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -445,8 +446,8 @@ fun AdminPanelScreen(
                                             Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                             Text("$count عنصر ظاهر في التطبيق", color = adminTextMuted, fontSize = 11.sp)
                                         }
-                                        Surface(color = if (active) Color(0xFF173B2B) else Color(0xFF40251F), shape = RoundedCornerShape(20.dp)) {
-                                            Text(if (active) "مفعّل ويعرض المحتوى" else "غير نشط أو بلا محتوى", color = if (active) Color(0xFF8BE0AC) else Color(0xFFFFB18C), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                                        Surface(color = if (isVisible) Color(0xFF173B2B) else Color(0xFF40251F), shape = RoundedCornerShape(20.dp)) {
+                                            Text(stateLabel, color = if (isVisible) Color(0xFF8BE0AC) else Color(0xFFFFB18C), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                                         }
                                     }
                                 }
