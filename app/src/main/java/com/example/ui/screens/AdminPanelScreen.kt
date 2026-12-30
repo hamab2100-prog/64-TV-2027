@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -86,13 +87,16 @@ fun AdminPanelScreen(
     var statusMessage by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
 
-    var activeTab by remember { mutableStateOf(AdminSectionTab.UPDATES) }
+    var activeTab by remember { mutableStateOf<AdminSectionTab?>(null) }
     var showAddonsScreen by remember { mutableStateOf(false) }
     var isAddonsLeaving by remember { mutableStateOf(false) }
 
     val pluginRegistry by viewModel.pluginRegistry.collectAsState()
     val pluginRuntimeStates by viewModel.pluginRuntimeStates.collectAsState()
     val pluginBusy by viewModel.pluginBusy.collectAsState()
+    val pluginMovies by viewModel.pluginMovies.collectAsState()
+    val pluginSeries by viewModel.pluginSeries.collectAsState()
+    val localContext = LocalContext.current
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
     val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
     val liveAddonSections by viewModel.liveAddonSections.collectAsState()
@@ -179,7 +183,7 @@ fun AdminPanelScreen(
     }
 
     BackHandler(enabled = !showAddonsScreen) {
-        onBack()
+        if (activeTab != null) activeTab = null else onBack()
     }
 
     if (!isUserAdmin) {
@@ -320,7 +324,7 @@ fun AdminPanelScreen(
                     onClick = {
                         focusManager.clearFocus()
                         keyboardController?.hide()
-                        onBack()
+                        if (activeTab != null) activeTab = null else onBack()
                     },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
@@ -334,7 +338,7 @@ fun AdminPanelScreen(
                 Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = adminGold, modifier = Modifier.size(30.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "غرفة المدير",
+                        text = activeTab?.label ?: "غرفة المدير",
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -357,8 +361,10 @@ fun AdminPanelScreen(
                 val metrics = listOf(
                     Triple("مستودعات الجهاز", pluginRegistry.repositories.size.toString(), Icons.Default.Storage),
                     Triple("إضافات الجهاز", (localPlugins.size + remotePlugins.size).toString(), Icons.Default.Extension),
-                    Triple("القنوات", managedLiveChannels.size.toString(), Icons.Default.LiveTv),
-                    Triple("المزامنة", if (isSyncingLiveCatalog) "جارية" else "جاهز", Icons.Default.CloudSync)
+                    Triple("القنوات الظاهرة", managedLiveChannels.count { com.example.data.ChannelVisibilityStore.isVisible(localContext, it.title) }.toString(), Icons.Default.LiveTv),
+                    Triple("الأفلام", pluginMovies.size.toString(), Icons.Default.Movie),
+                    Triple("المسلسلات", pluginSeries.size.toString(), Icons.Default.Tv),
+                    Triple("الإضافات النشطة", pluginRegistry.plugins.count { it.enabled }.toString(), Icons.Default.CloudDone)
                 )
                 metrics.forEach { (label, value, icon) ->
                     Card(
@@ -413,6 +419,41 @@ fun AdminPanelScreen(
                     label = "admin_section_cinematic_transition"
                 ) { selectedTab ->
                     when (selectedTab) {
+                    null -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
+                            border = BorderStroke(1.dp, adminBorderDark),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("نظرة عامة على المحتوى", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("هذه الأرقام تعكس المحتوى المحمّل حالياً وحالة الإضافات.", color = adminTextMuted, fontSize = 12.sp)
+                                val visibleChannels = managedLiveChannels.count { com.example.data.ChannelVisibilityStore.isVisible(localContext, it.title) }
+                                val enabledPlugins = pluginRegistry.plugins.count { it.enabled }
+                                val statusRows = listOf(
+                                    Triple("البث المباشر", visibleChannels, enabledPlugins > 0 && visibleChannels > 0),
+                                    Triple("الأفلام", pluginMovies.size, enabledPlugins > 0 && pluginMovies.isNotEmpty()),
+                                    Triple("المسلسلات", pluginSeries.size, enabledPlugins > 0 && pluginSeries.isNotEmpty())
+                                )
+                                statusRows.forEach { (label, count, active) ->
+                                    Row(
+                                        Modifier.fillMaxWidth().background(adminSurfaceElevated, RoundedCornerShape(12.dp)).padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            Text("$count عنصر ظاهر في التطبيق", color = adminTextMuted, fontSize = 11.sp)
+                                        }
+                                        Surface(color = if (active) Color(0xFF173B2B) else Color(0xFF40251F), shape = RoundedCornerShape(20.dp)) {
+                                            Text(if (active) "مفعّل ويعرض المحتوى" else "غير نشط أو بلا محتوى", color = if (active) Color(0xFF8BE0AC) else Color(0xFFFFB18C), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                                        }
+                                    }
+                                }
+                                Text("اختر قسماً من القائمة الجانبية لفتحه في نافذته المستقلة.", color = adminGold, fontSize = 11.sp)
+                            }
+                        }
+                    }
                     AdminSectionTab.UPDATES -> {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -649,7 +690,7 @@ fun AdminPanelScreen(
                 Spacer(Modifier.height(16.dp))
             }
 
-            Column(
+            if (activeTab == null) Column(
                 modifier = Modifier
                     .widthIn(min = 126.dp, max = 154.dp)
                     .fillMaxHeight()
