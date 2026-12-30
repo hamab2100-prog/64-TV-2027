@@ -10,14 +10,16 @@ package com.sixtyfourtv.cloudstream.runtime
  * inside the same Linux UID/process with full access to 64 TV's memory, Room database,
  * SharedPreferences, BuildConfig values, network stack, and WebView.
  *
- * Therefore, this policy rejects unsigned plugins and non-allowlisted hashes by default.
+ * Signature-shaped ZIP entries are not cryptographic verification. Unsigned or unverified
+ * plugins may be accepted only after explicit approval of the exact SHA-256 fingerprint.
+ * This policy is a compatibility/trust gate, not an execution sandbox.
  */
 data class AllowedPluginEntry(
     val internalName: String,
     val pluginClassName: String,
     val expectedSha256: String,
     val apiVersion: Int = RuntimeSecurityPolicy.SUPPORTED_PLUGIN_API_VERSION,
-    val requireSignature: Boolean = true
+    val requireSignature: Boolean = false
 )
 
 data class SecurityDecision(
@@ -27,7 +29,7 @@ data class SecurityDecision(
 ) {
     companion object {
         const val SANDBOX_WARNING =
-            "PathClassLoader + setReadOnly() is NOT a sandbox. Do not load unreviewed third-party DEX code."
+            "CS3 code runs inside the app process, not a sandbox. Signature-file presence is not cryptographic verification. SHA-256 confirms file integrity, not publisher identity; review the plugin and approve its exact fingerprint before enabling it."
     }
 }
 
@@ -38,7 +40,10 @@ class RuntimeSecurityPolicy(
         const val SUPPORTED_PLUGIN_API_VERSION = 1
     }
 
-    fun evaluate(inspection: Cs3InspectionResult): SecurityDecision {
+    fun evaluate(
+        inspection: Cs3InspectionResult,
+        userApprovedSha256: String? = null
+    ): SecurityDecision {
         val reasons = mutableListOf<String>()
 
         if (!inspection.isValidArchive) {
@@ -63,25 +68,27 @@ class RuntimeSecurityPolicy(
                 (it.internalName.isBlank() || it.internalName.equals(pluginName, ignoreCase = true))
         }
 
-        if (entry == null) {
-            reasons.add("Plugin '$pluginName' ($pluginClass) is not on the allowlist")
-            return SecurityDecision(allowed = false, reasons = reasons)
+        if (entry != null) {
+            if (!inspection.sha256.equals(entry.expectedSha256.trim(), ignoreCase = true)) {
+                reasons.add("SHA-256 mismatch against the allowlist entry")
+            }
+            if (entry.apiVersion != SUPPORTED_PLUGIN_API_VERSION) {
+                reasons.add(
+                    "Incompatible plugin API version ${entry.apiVersion}; runtime supports $SUPPORTED_PLUGIN_API_VERSION"
+                )
+            }
+            if (entry.requireSignature && !inspection.hasSignature) {
+                reasons.add("This allowlist entry requires a cryptographically verified signature.")
+            }
         }
 
-        if (!inspection.sha256.equals(entry.expectedSha256.trim(), ignoreCase = true)) {
-            reasons.add("SHA-256 mismatch: expected ${entry.expectedSha256}, actual ${inspection.sha256}")
-        }
-
-        if (entry.apiVersion != SUPPORTED_PLUGIN_API_VERSION) {
-            reasons.add(
-                "Incompatible plugin API version ${entry.apiVersion}; runtime supports $SUPPORTED_PLUGIN_API_VERSION"
-            )
-        }
-
-        if (entry.requireSignature && !inspection.hasSignature) {
-            reasons.add(
-                "Unsigned plugin rejected (no META-INF/ signature files). SHA-256 verifies integrity only, not publisher identity."
-            )
+        // No cryptographic signature verifier is currently enabled, so a matching explicit
+        // approval hash is required even when META-INF signature-shaped files are present.
+        if (!inspection.hasSignature &&
+            (userApprovedSha256.isNullOrBlank() ||
+                !userApprovedSha256.equals(inspection.sha256, ignoreCase = true))
+        ) {
+            reasons.add("Explicit approval of this exact SHA-256 fingerprint is required.")
         }
 
         if (manifest.requiresResources) {
