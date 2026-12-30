@@ -277,7 +277,7 @@ fun AdminPanelScreen(
 
     if (showAddonsScreen) {
         AdminAddonsScreen(
-            supabaseUrl = viewModel.supabaseUrl.value,
+            supabaseUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL,
             supabaseAnonKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY,
             adminAccessToken = viewModel.adminAccessToken(),
             isLiveCatalogSyncing = isSyncingLiveCatalog,
