@@ -662,6 +662,13 @@ fun AdminPanelScreen(
                         }
                     }
 
+                    AdminSectionTab.SUBSCRIBERS -> {
+                        AdminSubscribersScreen(
+                            adminAccessToken = viewModel.adminAccessToken(),
+                            onSyncCatalog = { viewModel.syncAllSubscriberCatalogsToSupabase() }
+                        )
+                    }
+
                     AdminSectionTab.UPLOAD_CS3 -> {
                         AdminUploadCs3Section(
                             localPlugins = localPlugins,

@@ -755,8 +755,117 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun resolveSupabaseLiveChannel(channel: PlaylistItem): Result<PlaylistItem> =
         withContext(Dispatchers.IO) {
-            supabaseLiveCatalogRepository.resolveChannel(channel, pluginHost)
+            val token = adminAuthRepository.currentAccessToken()
+                ?: return@withContext Result.failure(IllegalStateException("سجّل دخول المدير لتشغيل القنوات."))
+            supabaseLiveCatalogRepository.resolveChannel(channel, pluginHost, token)
         }
+
+    /**
+     * Publishes loaded movie/series metadata from approved CS3 plugins to the shared
+     * Supabase catalog so the Admin Room can grant individual titles to subscribers.
+     * Only stable cs3:// references are sent; no resolved stream URLs or headers.
+     */
+    suspend fun syncInstalledMediaPluginsToSupabase(): Result<String> = withContext(Dispatchers.IO) {
+        if (!_isAdminAuthenticated.value) {
+            return@withContext Result.failure(IllegalStateException("سجّل دخول المدير قبل مزامنة المحتوى."))
+        }
+        val accessToken = adminAuthRepository.currentAccessToken()
+            ?: return@withContext Result.failure(IllegalStateException("جلسة المدير غير متاحة."))
+        val movies = pluginHost.buildMediaCatalogSyncItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
+        val series = pluginHost.buildMediaCatalogSyncItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
+        if (movies.isEmpty() && series.isEmpty()) {
+            return@withContext Result.failure(
+                IllegalStateException("لا يوجد محتوى أفلام أو مسلسلات محمّل من إضافات CS3 المعتمدة حالياً.")
+            )
+        }
+
+        val repository = com.example.data.SupabaseMediaCatalogRepository()
+        var saved = 0
+        var skipped = 0
+        if (movies.isNotEmpty()) {
+            val result = repository.syncRuntimeCatalog("movies", movies, accessToken)
+                .getOrElse { return@withContext Result.failure(it) }
+            saved += result.saved
+            skipped += result.skipped
+        }
+        if (series.isNotEmpty()) {
+            val result = repository.syncRuntimeCatalog("series", series, accessToken)
+                .getOrElse { return@withContext Result.failure(it) }
+            saved += result.saved
+            skipped += result.skipped
+        }
+        Result.success("تمت مزامنة كتالوج CS3 إلى Supabase: $saved عنصر، وتم تخطي $skipped عنصر.")
+    }
+
+    /**
+     * One action for the subscriber content picker: publish the selected Live, Movies,
+     * and Series catalogs into the shared Supabase catalog, then let the picker reload.
+     */
+    suspend fun syncAllSubscriberCatalogsToSupabase(): Result<String> = withContext(Dispatchers.IO) {
+        val messages = mutableListOf<String>()
+        var successfulSections = 0
+
+        val liveResult = syncInstalledLiveCatalogForSubscribers()
+        liveResult.onSuccess {
+            successfulSections++
+            messages += "البث المباشر: $it"
+        }.onFailure {
+            messages += "البث المباشر: ${it.message ?: "لم تتم المزامنة"}"
+        }
+
+        val mediaResult = syncInstalledMediaPluginsToSupabase()
+        mediaResult.onSuccess {
+            successfulSections++
+            messages += "الأفلام والمسلسلات: $it"
+        }.onFailure {
+            messages += "الأفلام والمسلسلات: ${it.message ?: "لم تتم المزامنة"}"
+        }
+
+        if (successfulSections == 0) {
+            Result.failure(IllegalStateException(messages.joinToString("؛ ")))
+        } else {
+            Result.success(messages.joinToString("؛ "))
+        }
+    }
+
+    private suspend fun syncInstalledLiveCatalogForSubscribers(): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            if (!_isAdminAuthenticated.value) {
+                throw IllegalStateException("سجّل دخول المدير قبل مزامنة القنوات.")
+            }
+            val accessToken = adminAuthRepository.currentAccessToken()
+                ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+            val entries = pluginHost.buildLiveSections(includeDuplicateChannels = true).flatMap { section ->
+                val loaded = section.state as? com.example.data.AddonChannelLoadState.Loaded
+                    ?: return@flatMap emptyList()
+                loaded.items.mapNotNull { channel ->
+                    val ref = com.example.plugins.PluginHostController.decodeRef(channel.url)
+                        ?: return@mapNotNull null
+                    if (section.addon.sourceUrl.isBlank()) return@mapNotNull null
+                    com.example.data.LiveCatalogIngestItem(
+                        pluginId = ref.pluginId,
+                        itemUrl = ref.targetUrl,
+                        title = channel.title,
+                        addonSourceUrl = section.addon.sourceUrl,
+                        categoryName = channel.groupName,
+                        logoUrl = channel.logoUrl
+                    )
+                }
+            }.distinctBy { "${it.pluginId}|${it.itemUrl}" }
+            if (entries.isEmpty()) {
+                throw IllegalStateException("لم أجد قنوات بث محمّلة من إضافات معتمدة.")
+            }
+            val result = supabaseLiveCatalogRepository.ingestLiveCatalog(entries, accessToken)
+                .getOrElse { throw it }
+            val saved = result.optInt("saved_sources")
+            val skipped = result.optInt("skipped_items")
+            val channels = result.optInt("unique_channels")
+            loadSupabaseLiveCatalog(forceRefresh = true).join()
+            Result.success("تمت مزامنة $channels قناة و$saved مصدر؛ تم تخطي $skipped.")
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
 
     /**
      * Publishes metadata from already-installed, enabled and loaded CS3 Live plugins.
@@ -1067,7 +1176,9 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch(Dispatchers.IO) {
                 _isResolvingPluginLink.value = true
                 _pluginPlaybackError.value = null
-                val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item)
+                val token = adminAuthRepository.currentAccessToken()
+                    ?: throw IllegalStateException("سجّل دخول المدير لتشغيل المحتوى.")
+                val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item, token, pluginHost)
                 _isResolvingPluginLink.value = false
                 resolved.onSuccess { playable -> setNowPlaying(playable) }
                     .onFailure { error ->
