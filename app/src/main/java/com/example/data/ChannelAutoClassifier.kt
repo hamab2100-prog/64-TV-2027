@@ -42,13 +42,13 @@ object ChannelAutoClassifier {
         CountryRule("أمريكا", listOf("usa", "united states", "american", "أمريكا", "الامريكية", "الأمريكية"))
     )
 
-    private val cookingMarkers = listOf("cooking", "food", "kitchen", "chef", "recipe", "recipes", "طبخ", "مطبخ", "مأكولات", "وصفات", "شهيوات")
+    private val cookingMarkers = listOf("cooking", "food", "kitchen", "chef", "recipe", "recipes", "طبخ", "مطبخ", "مأكولات", "وصفات", "شهيوات", "fatafeat", "فتافيت", "samira tv", "سميرة", "sofra", "سفرة")
     private val sportsMarkers = listOf("sports", "sport", "football", "soccer", "رياضة", "رياضي", "كرة القدم", "الكورة")
     private val newsMarkers = listOf("news", "news hd", "أخبار", "الاخبار", "الأخبار", "نشرة")
-    private val kidsMarkers = listOf("kids", "children", "cartoon", "cartoons", "كرتون", "أطفال", "اطفال", "صغار")
-    private val documentaryMarkers = listOf("documentary", "documentaries", "discovery", "national geographic", "وثائقي", "وثائقيات")
-    private val religiousMarkers = listOf("quran", "islam", "religion", "religious", "قرآن", "القرآن", "اسلام", "إسلام", "دينية", "ديني", "السنة")
-    private val musicMarkers = listOf("music", "songs", "music tv", "موسيقى", "اغاني", "أغاني", "طرب")
+    private val kidsMarkers = listOf("kids", "children", "cartoon", "cartoons", "كرتون", "أطفال", "اطفال", "صغار", "spacetoon", "space toon", "سبيستون", "طيور الجنة", "براعم", "ماجد", "mbc 3")
+    private val documentaryMarkers = listOf("documentary", "documentaries", "discovery", "national geographic", "وثائقي", "وثائقيات", "animal planet", "history channel", "nat geo")
+    private val religiousMarkers = listOf("quran", "islam", "religion", "religious", "قرآن", "القرآن", "اسلام", "إسلام", "دينية", "ديني", "السنة", "اقرأ", "اقرا", "المجد")
+    private val musicMarkers = listOf("music", "songs", "music tv", "موسيقى", "اغاني", "أغاني", "طرب", "mazzika", "ميلودي")
     private val entertainmentMarkers = listOf("entertainment", "variety", "comedy", "ترفيه", "منوعات", "كوميديا")
 
     fun classify(item: PlaylistItem): PlaylistItem {
