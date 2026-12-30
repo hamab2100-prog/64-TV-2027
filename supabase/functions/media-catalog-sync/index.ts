@@ -57,6 +57,10 @@ Deno.serve(async(req:Request)=>{
     const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
     const {data:isAdmin,error:adminError}=await db.rpc("check_64tv_admin",{p_user_id:userData.user.id});
     if(adminError||!["owner","admin"].includes(String(isAdmin??"")))return reply(403,{ok:false,error:"admin_required"});
+    const {data:rateAllowed,error:rateError}=await db.rpc("consume_64tv_admin_limit",{
+      p_actor_id:userData.user.id,p_action:"media.catalog.sync",p_limit:4,p_window_seconds:60
+    });
+    if(rateError||rateAllowed!==true)return reply(429,{ok:false,error:"rate_limit_exceeded"});
     const raw=await req.text();if(raw.length>1024)return reply(413,{ok:false,error:"request_too_large"});
     let body:Record<string,unknown>;try{body=JSON.parse(raw);}catch{return reply(400,{ok:false,error:"invalid_json"});}
     const section=str(body.section,20).toLowerCase();
