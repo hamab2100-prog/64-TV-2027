@@ -173,7 +173,7 @@ fun AdminAddonsScreen(
 
     Column(Modifier.fillMaxSize().background(Color(0xFF07030F)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().tvFocus(shape = RoundedCornerShape(10.dp))) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = onBack, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = gold)
             }
