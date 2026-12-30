@@ -57,15 +57,14 @@ class LiveStreamLoadErrorHandlingPolicy(
 fun createLiveLoadControl(): DefaultLoadControl {
     return DefaultLoadControl.Builder()
         .setBufferDurationsMs(
-            45_000,  // Keep a deep rolling queue ahead so segment boundaries stay gapless
-            120_000, // Allow up to 2 minutes buffered ahead when the server window provides it
-            3_500,   // Start cleanly with a small anti-stutter cushion
-            6_000    // Rebuild a smooth cushion after any brief network dip
+            12_000, // Keep a modest live buffer to reduce memory pressure on TV boxes and phones
+            30_000, // Cap buffered media instead of allowing two minutes per active player
+            2_500,  // Start quickly without an oversized startup buffer
+            4_000   // Rebuffer threshold balances stability and memory use
         )
-        .setTargetBufferBytes(C.LENGTH_UNSET)
-        // Retain 5s behind playback for smooth keyframe handoff while discarding older segments automatically
-        .setBackBuffer(5_000, false)
-        .setPrioritizeTimeOverSizeThresholds(true)
+        .setTargetBufferBytes(24 * 1024 * 1024)
+        .setBackBuffer(0, false)
+        .setPrioritizeTimeOverSizeThresholds(false)
         .build()
 }
 
