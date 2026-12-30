@@ -385,67 +385,18 @@ fun AdminPanelScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // 3 Independent Admin Sections
+            // Main workspace: content on the left, compact vertical navigation on the right.
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AdminSectionTab.entries.forEach { tab ->
-                    val selected = activeTab == tab
-                    val tabScale by animateFloatAsState(
-                        targetValue = if (selected) 1.035f else 1f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-                        label = "admin_tab_scale"
-                    )
-                    Surface(
-                        color = if (selected) Color(0x332D2412) else Color(0x6611161D),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(
-                            if (selected) 1.5.dp else 1.dp,
-                            if (selected) adminGold.copy(alpha = 0.95f) else Color(0x557D8794)
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 58.dp)
-                            .graphicsLayer { scaleX = tabScale; scaleY = tabScale }
-                            .shadow(if (selected) 16.dp else 4.dp, RoundedCornerShape(16.dp))
-                            .tvFocus(shape = RoundedCornerShape(16.dp))
-                            .clickable {
-                                activeTab = tab
-                                viewModel.clearPluginMessages()
-                            }
-                            .testTag(tab.testTag)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.label,
-                                tint = if (selected) adminGold else Color(0xFFB8C0CA),
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = tab.label,
-                                color = if (selected) Color.White else adminTextMuted,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+            Column(
+                modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -696,6 +647,62 @@ fun AdminPanelScreen(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
+            }
+
+            Column(
+                modifier = Modifier
+                    .widthIn(min = 126.dp, max = 154.dp)
+                    .fillMaxHeight()
+                    .background(
+                        color = Color(0x6611161D),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                AdminSectionTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    Surface(
+                        color = if (selected) Color(0x443A2D12) else Color.Transparent,
+                        shape = RoundedCornerShape(11.dp),
+                        border = BorderStroke(
+                            if (selected) 1.3.dp else 1.dp,
+                            if (selected) adminGold.copy(alpha = 0.9f) else Color(0x337D8794)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 46.dp)
+                            .tvFocus(shape = RoundedCornerShape(11.dp))
+                            .clickable {
+                                activeTab = tab
+                                viewModel.clearPluginMessages()
+                            }
+                            .testTag(tab.testTag)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 7.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = if (selected) adminGold else Color(0xFFB8C0CA),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = tab.label,
+                                color = if (selected) Color.White else adminTextMuted,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 2,
+                                lineHeight = 12.sp
+                            )
+                        }
+                    }
+                }
             }
         }
     }
