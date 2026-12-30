@@ -197,8 +197,9 @@ object Cs3CompatibilityAnalyzer {
 
         val summary = when {
             notes.isNotEmpty() -> notes.joinToString(" • ")
-            !inspection.hasSignature -> "فحص ساكن ناجح — غير موقّعة رقمياً وتنتظر موافقة المستخدم (لا يُثبت الفحص نجاح التشغيل)"
-            else -> "فحص ساكن ناجح — جاهزة للاختبار الفعلي على Android"
+            inspection.hasSignature -> "فحص ساكن ناجح — تم التحقق من التوقيع تشفيرياً"
+            inspection.hasSignatureEntries -> "فحص ساكن ناجح — توجد ملفات توقيع لكن لم يتم التحقق منها تشفيرياً؛ يلزم اعتماد SHA-256 وموافقة المدير"
+            else -> "فحص ساكن ناجح — الإضافة غير موقّعة؛ يلزم اعتماد SHA-256 وموافقة المدير"
         }
 
         return Cs3CompatibilityReport(
