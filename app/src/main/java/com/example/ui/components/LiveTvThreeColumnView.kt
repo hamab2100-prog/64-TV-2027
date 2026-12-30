@@ -195,6 +195,7 @@ fun LiveTvThreeColumnView(
             selectedAddonSection != null -> {
                 ChannelAutoClassifier.classifyAll(
                     (selectedAddonSection.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
+                        .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
                 )
             }
             selectedSpecialTab == "RECENT" -> recentChannels
