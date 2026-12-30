@@ -16,18 +16,27 @@ Login request:
 }
 ```
 
-The response contains an Auth access token, refresh token, expiry, and the subscriber's plan. Do not derive or send the internal synthetic email address from the client. The server maps usernames to Supabase Auth identities.
+The response contains an opaque session access token, expiry, and the subscriber's plan. Subscriber credentials are app-native username/password credentials; they are not represented by synthetic email addresses or Supabase Auth users.
 
 Refresh request:
 
 ```json
 {
   "action": "refresh",
-  "refresh_token": "..."
+  "session_token": "..."
 }
 ```
 
-Store the returned tokens using the platform's secure credential storage. Never log passwords or refresh/access tokens.
+Logout request:
+
+```json
+{
+  "action": "logout",
+  "session_token": "..."
+}
+```
+
+The server rotates the session token on refresh and stores only its SHA-256 hash. Store the returned token using the platform's secure credential storage. Never log passwords or session tokens.
 
 ## Subscriber catalog
 
