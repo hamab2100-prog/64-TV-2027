@@ -53,6 +53,8 @@ fun AdminPanelScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val isUserAdmin by viewModel.isAdminAuthenticated.collectAsState()
+    val isSyncingLiveCatalog by viewModel.isSyncingLiveCatalog.collectAsState()
+    val liveCatalogSyncMessage by viewModel.liveCatalogSyncMessage.collectAsState()
 
     var adminUsernameInput by remember { mutableStateOf("") }
     var adminPasswordInput by remember { mutableStateOf("") }
@@ -256,6 +258,9 @@ fun AdminPanelScreen(
             supabaseUrl = viewModel.supabaseUrl.value,
             supabaseAnonKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY,
             adminAccessToken = viewModel.adminAccessToken(),
+            isLiveCatalogSyncing = isSyncingLiveCatalog,
+            liveCatalogSyncMessage = liveCatalogSyncMessage,
+            onSyncInstalledLivePlugins = { viewModel.syncInstalledLivePluginsToSupabase() },
             onBack = { showAddonsScreen = false }
         )
         return
