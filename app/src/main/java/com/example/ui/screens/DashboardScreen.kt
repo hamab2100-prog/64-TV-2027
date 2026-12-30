@@ -142,6 +142,7 @@ private data class DashboardHeroSlide(
     val kindLabel: String,
     val title: String,
     val imageUrl: String = "",
+    val posterUrl: String = "",
     val year: String = "",
     val rating: Double = 0.0,
     val subtitle: String = "",
@@ -261,7 +262,7 @@ fun DashboardScreen(
             displayedMovies.maxByOrNull { it.releaseDate }?.let { media ->
                 add(DashboardHeroSlide(
                     key = "movie:${media.id}", kindLabel = if (isArabic) "أحدث فيلم" else "LATEST MOVIE",
-                    title = media.title, imageUrl = media.backdropUrl.ifBlank { media.posterUrl },
+                    title = media.title, imageUrl = media.backdropUrl, posterUrl = media.posterUrl,
                     year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
                 ))
             }
@@ -275,7 +276,7 @@ fun DashboardScreen(
             mostWatchedChannels.firstOrNull()?.let { channel ->
                 add(DashboardHeroSlide(
                     key = "channel:${channel.id}", kindLabel = if (isArabic) "أفضل قناة" else "FEATURED CHANNEL",
-                    title = channel.title, imageUrl = channel.logoUrl, subtitle = channel.groupName, channel = channel
+                    title = channel.title, posterUrl = channel.logoUrl, subtitle = channel.groupName, channel = channel
                 ))
             }
             todayMatches.firstOrNull { it.status.uppercase(Locale.ROOT) in setOf("LIVE", "1H", "HT", "2H", "ET", "P", "BT", "INT") }?.let { match ->
@@ -358,27 +359,41 @@ fun DashboardScreen(
                             modifier = Modifier.fillMaxSize()
                         ) { featured ->
                             val imageUrl = featured?.imageUrl.orEmpty()
-                            if (imageUrl.isNotBlank()) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(context)
-                                        .data(imageUrl)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = featured?.title ?: "64 TV spotlight",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.radialGradient(
-                                                colors = listOf(AppBgTop, AppBgMid, AppBgDeep),
-                                                radius = 1200f
-                                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(AppBgTop, AppBgMid, AppBgDeep),
+                                            radius = 1200f
                                         )
-                                )
+                                    )
+                            ) {
+                                if (imageUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(imageUrl)
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = featured?.title ?: "64 TV spotlight",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else if (!featured?.posterUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(featured?.posterUrl)
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = featured?.title ?: "64 TV spotlight",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .fillMaxHeight(0.88f)
+                                            .width(250.dp)
+                                            .padding(end = 44.dp)
+                                    )
+                                }
                             }
                         }
 
