@@ -413,7 +413,7 @@ fun PlayerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF0B0912)),
+                    .background(Color(0xFF020303)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -468,29 +468,31 @@ fun PlayerScreen(
             }
         }
 
-        // Highly visible TV Back Button in Top-Start Corner
-        Box(
+        // Cinema-style player header: persistent back control and current title.
+        Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(14.dp)
-                .align(Alignment.TopStart)
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+                .align(Alignment.TopStart),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
                 onClick = safeExit,
-                shape = RoundedCornerShape(10.dp),
-                color = Color.Black.copy(alpha = 0.75f),
-                border = androidx.compose.foundation.BorderStroke(1.5.dp, Color.White.copy(alpha = 0.5f)),
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFF17110D).copy(alpha = 0.94f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF58544B)),
                 modifier = Modifier.tvFocus(
-                    shape = RoundedCornerShape(10.dp),
-                    scaleFactor = 1.15f,
-                    focusedBorderColor = Color(0xFFA6A3A4),
-                    focusedBorderWidth = 3.5.dp
+                    shape = RoundedCornerShape(12.dp),
+                    scaleFactor = 1.12f,
+                    focusedBorderColor = Color(0xFFA66131),
+                    focusedBorderWidth = 3.dp
                 )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -498,13 +500,22 @@ fun PlayerScreen(
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)
                     )
-                    Text(
-                        text = "رجوع للخلف",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("رجوع", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFF020303).copy(alpha = 0.78f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF58544B).copy(alpha = 0.8f))
+            ) {
+                Text(
+                    text = title.ifBlank { "64 TV" },
+                    color = Color(0xFFE8E8E8),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
             }
         }
     }
