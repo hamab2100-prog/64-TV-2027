@@ -7,6 +7,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -613,7 +618,8 @@ class MainActivity : ComponentActivity() {
                     } else {
                         // 1. Core Screen Workspace Routing
                         val isPlayingActive = nowPlaying != null
-                        Box(
+                        AnimatedContent(
+                            targetState = currentScreen,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(
@@ -624,9 +630,22 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         Modifier
                                     }
-                                )
-                        ) {
-                            when (currentScreen) {
+                                ),
+                            transitionSpec = {
+                                (slideInHorizontally(
+                                    animationSpec = tween(durationMillis = 2_200)
+                                ) { fullWidth -> fullWidth / 5 } +
+                                    fadeIn(animationSpec = tween(durationMillis = 2_200)))
+                                    .togetherWith(
+                                        slideOutHorizontally(
+                                            animationSpec = tween(durationMillis = 2_200)
+                                        ) { fullWidth -> -fullWidth / 5 } +
+                                            fadeOut(animationSpec = tween(durationMillis = 2_200))
+                                    )
+                            },
+                            label = "64tv_screen_transition"
+                        ) { screen ->
+                            when (screen) {
                                 is AppScreen.Dashboard -> {
                                     DashboardScreen(
                                         viewModel = viewModel,
@@ -650,10 +669,10 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 is AppScreen.MediaHome -> {
-                                    val isSeriesRoute = currentScreen.category.equals("SERIES", ignoreCase = true) ||
-                                        currentScreen.category.equals("TV", ignoreCase = true)
-                                    val isMovieRoute = currentScreen.category.equals("MOVIE", ignoreCase = true) ||
-                                        currentScreen.category.equals("MOVIES", ignoreCase = true)
+                                    val isSeriesRoute = screen.category.equals("SERIES", ignoreCase = true) ||
+                                        screen.category.equals("TV", ignoreCase = true)
+                                    val isMovieRoute = screen.category.equals("MOVIE", ignoreCase = true) ||
+                                        screen.category.equals("MOVIES", ignoreCase = true)
                                     val addonSectionKey = if (isSeriesRoute) "series" else "movies"
                                     val movieAddons by viewModel.movieAddonSections.collectAsState()
                                     val seriesAddons by viewModel.seriesAddonSections.collectAsState()
@@ -669,7 +688,7 @@ class MainActivity : ComponentActivity() {
                                         isMovieRoute -> pluginMovies
                                         else -> (pluginMovies + pluginSeries).distinctBy { it.id }
                                     }
-                                    LaunchedEffect(currentScreen.category) {
+                                    LaunchedEffect(screen.category) {
                                         if (isSeriesRoute || !isMovieRoute) {
                                             viewModel.loadAddonsForSection("series", forceRefresh = false)
                                         }
@@ -678,7 +697,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     MediaHomeScreen(
-                                        initialCategory = currentScreen.category,
+                                        initialCategory = screen.category,
                                         onMediaClick = { media ->
                                             navigationStack = navigationStack + AppScreen.MediaDetails(media)
                                         },
@@ -740,7 +759,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 is AppScreen.MediaDetails -> {
                                     com.example.ui.screens.MediaDetailsScreen(
-                                        media = currentScreen.media,
+                                        media = screen.media,
                                         onWatchNow = { media, streamUrl, title ->
                                             viewModel.setNowPlaying(null)
                                             navigationStack = navigationStack + AppScreen.Player(
@@ -760,7 +779,7 @@ class MainActivity : ComponentActivity() {
                                 is AppScreen.CategoryList -> {
                                     CategoryListScreen(
                                         viewModel = viewModel,
-                                        categoryName = currentScreen.category,
+                                        categoryName = screen.category,
                                         onBack = performBackNavigation
                                     )
                                 }
@@ -788,8 +807,8 @@ class MainActivity : ComponentActivity() {
 
                                 is AppScreen.PlatformWebView -> {
                                     PlatformWebViewScreen(
-                                        platformName = currentScreen.platformName,
-                                        url = currentScreen.url,
+                                        platformName = screen.platformName,
+                                        url = screen.url,
                                         viewModel = viewModel,
                                         onBack = performBackNavigation
                                     )
@@ -797,8 +816,8 @@ class MainActivity : ComponentActivity() {
 
                                  is AppScreen.Player -> {
                                     com.example.ui.screens.PlayerScreen(
-                                        title = currentScreen.title,
-                                        streamUrl = currentScreen.streamUrl,
+                                        title = screen.title,
+                                        streamUrl = screen.streamUrl,
                                         onBack = performBackNavigation
                                     )
                                 }
