@@ -1315,7 +1315,7 @@ private fun ShimmerCategoryRow(shimmerBrush: Brush) {
 }
 
 @Composable
-private fun AddonMediaSectionRow(
+fun AddonMediaSectionRow(
     section: LiveAddonSection,
     onRetryAddon: ((String) -> Unit)?,
     onPlayAddonItem: ((PlaylistItem) -> Unit)?
