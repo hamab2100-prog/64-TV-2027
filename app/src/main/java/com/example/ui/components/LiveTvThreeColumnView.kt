@@ -48,6 +48,8 @@ import com.example.data.LiveAddonSection
 import com.example.data.PlaylistItem
 import com.example.ui.theme.tvFocus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.*
 
 @Composable
@@ -71,10 +73,13 @@ fun LiveTvThreeColumnView(
     onResolvePluginStream: (suspend (PlaylistItem) -> Result<PlaylistItem>)? = null,
     modifier: Modifier = Modifier
 ) {
-    val liveItems = remember(allItems) {
-        ChannelAutoClassifier.classifyAll(
-            allItems.filter { it.category.equals("LIVE", ignoreCase = true) }
-        )
+    var liveItems by remember { mutableStateOf<List<PlaylistItem>>(emptyList()) }
+    LaunchedEffect(allItems) {
+        liveItems = withContext(Dispatchers.Default) {
+            ChannelAutoClassifier.classifyAll(
+                allItems.filter { it.category.equals("LIVE", ignoreCase = true) }
+            )
+        }
     }
 
     var topChannelSearchQuery by remember { mutableStateOf("") }
@@ -130,11 +135,14 @@ fun LiveTvThreeColumnView(
         }
     }
 
-    val allLoadedAddonItems = remember(addonSections) {
-        ChannelAutoClassifier.classifyAll(
-            addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
-                .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
-        )
+    var allLoadedAddonItems by remember { mutableStateOf<List<PlaylistItem>>(emptyList()) }
+    LaunchedEffect(addonSections) {
+        allLoadedAddonItems = withContext(Dispatchers.Default) {
+            ChannelAutoClassifier.classifyAll(
+                addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
+                    .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
+            )
+        }
     }
 
     val context = LocalContext.current
@@ -178,13 +186,11 @@ fun LiveTvThreeColumnView(
     val currentChannelsList = remember(selectedSpecialTab, selectedAddonSection, effectiveActiveGroup, unifiedLiveItems, favorites, recentChannels) {
         when {
             selectedAddonSection != null -> {
-                ChannelAutoClassifier.classifyAll(
-                    (selectedAddonSection.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
-                        .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
-                )
+                (selectedAddonSection.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
+                    .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
             }
             selectedSpecialTab == "RECENT" -> recentChannels
-            selectedSpecialTab == "FAVORITES" -> ChannelAutoClassifier.classifyAll(favorites.filter { it.category == "LIVE" && com.example.data.ChannelVisibilityStore.isVisible(context, it.title) })
+            selectedSpecialTab == "FAVORITES" -> favorites.filter { it.category == "LIVE" && com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
             else -> {
                 if (effectiveActiveGroup == null) unifiedLiveItems
                 else unifiedLiveItems.filter { it.groupName == effectiveActiveGroup }
