@@ -55,7 +55,7 @@ import com.example.data.LiveAddonSection
 import com.example.data.MediaModel
 import com.example.data.PlaylistItem
 
-private val DarkBackgroundColor = Color(0xFF080807)
+private val DarkBackgroundColor = Color(0xFF020303)
 private val MediaAccent = Color(0xFFA66131)
 
 @Composable
@@ -384,7 +384,7 @@ fun MediaHomeScreen(
                                 )
                                 Text(
                                     text = "يرجى تفعيل إضافة CS3 تحتوي على هذا القسم من غرفة المدير.",
-                                    color = Color(0xFFA7AEC0),
+                                    color = Color(0xFFA6A3A4),
                                     fontSize = 13.sp,
                                     textAlign = TextAlign.Center
                                 )
@@ -846,7 +846,7 @@ private fun TvKeyButton(
     ) {
         Text(
             text = text,
-            color = if (isFocused) Color.White else (if (bgColor == Color.Transparent) Color(0xFFEEEEEE) else Color.White),
+            color = if (isFocused) Color.White else (if (bgColor == Color.Transparent) Color(0xFFE8E8E8) else Color.White),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
@@ -1455,7 +1455,7 @@ fun AddonMediaSectionRow(
                                 if (state.message.isNotBlank() && state.message != "بانتظار ربط مصدر الإضافة") {
                                     Text(
                                         text = state.message,
-                                        color = Color(0xFF9CA3AF),
+                                        color = Color(0xFFA6A3A4),
                                         fontSize = 11.sp,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
@@ -1661,7 +1661,7 @@ private fun AddonMediaPosterCard(
                 if (item.groupName.isNotBlank() && !item.groupName.equals(sectionTitle, true)) {
                     Text(
                         text = item.groupName,
-                        color = Color(0xFF9CA3AF),
+                        color = Color(0xFFA6A3A4),
                         fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
