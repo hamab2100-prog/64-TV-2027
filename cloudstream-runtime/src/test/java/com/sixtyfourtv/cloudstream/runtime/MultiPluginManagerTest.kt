@@ -231,18 +231,30 @@ class MultiPluginManagerTest {
                     )
                     2 -> {
                         delay(120)
+                        // Page 2 overlaps page 1 completely; page 3 still has a new item.
                         HomePageResponse(
                             items = listOf(
                                 HomePageList(
                                     "Movies",
                                     listOf(
-                                        newMovieSearchResponse("M2", "https://example.invalid/m/2", TvType.Movie, fix = false)
+                                        newMovieSearchResponse("M1 overlap", "https://example.invalid/m/1", TvType.Movie, fix = false)
                                     )
                                 )
                             ),
                             hasNext = true
                         )
                     }
+                    3 -> HomePageResponse(
+                        items = listOf(
+                            HomePageList(
+                                "Movies",
+                                listOf(
+                                    newMovieSearchResponse("M2", "https://example.invalid/m/2", TvType.Movie, fix = false)
+                                )
+                            )
+                        ),
+                        hasNext = true
+                    )
                     else -> HomePageResponse(
                         items = listOf(
                             HomePageList(
@@ -252,7 +264,7 @@ class MultiPluginManagerTest {
                                 )
                             )
                         ),
-                        hasNext = true
+                        hasNext = false
                     )
                 }
             }
@@ -287,7 +299,7 @@ class MultiPluginManagerTest {
         assertTrue("Expected page 1 emission before page 2+ completed", observedPage1BeforeComplete.get())
         assertEquals(2, manager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
         assertTrue(telemetry.duplicatesDropped >= 2)
-        assertTrue(telemetry.stopReason.contains("no_new_unique_items"))
+        assertTrue(telemetry.stopReason.contains("hasNext=false"))
         manager.shutdown()
     }
 
