@@ -361,8 +361,8 @@ fun AdminPanelScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val metrics = listOf(
-                    Triple("المستودعات", pluginRegistry.repositories.size.toString(), Icons.Default.Storage),
-                    Triple("الإضافات", (localPlugins.size + remotePlugins.size).toString(), Icons.Default.Extension),
+                    Triple("مستودعات الجهاز", pluginRegistry.repositories.size.toString(), Icons.Default.Storage),
+                    Triple("إضافات الجهاز", (localPlugins.size + remotePlugins.size).toString(), Icons.Default.Extension),
                     Triple("القنوات", supabaseLiveChannels.size.toString(), Icons.Default.LiveTv),
                     Triple("المزامنة", if (isSyncingLiveCatalog) "جارية" else "جاهز", Icons.Default.CloudSync)
                 )
