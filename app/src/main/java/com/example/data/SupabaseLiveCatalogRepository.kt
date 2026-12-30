@@ -155,32 +155,17 @@ class SupabaseLiveCatalogRepository {
                 !channelId.matches(Regex("[0-9a-fA-F-]{36}"))
             ) throw IOException("مرجع القناة غير صالح.")
 
-            val servers = postPlayback(JSONObject()
-                .put("action", "servers")
+            val response = postPlayback(JSONObject()
+                .put("action", "resolve_all")
                 .put("channel_id", channelId))
-                .optJSONArray("servers") ?: org.json.JSONArray()
-
+            val servers = response.optJSONArray("servers") ?: org.json.JSONArray()
             if (servers.length() == 0) throw IOException("لا توجد سيرفرات معتمدة لهذه القناة.")
 
             val candidates = mutableListOf<String>()
             for (index in 0 until minOf(servers.length(), 8)) {
                 val server = servers.optJSONObject(index) ?: continue
-                val sourceId = server.optString("source_id").trim()
-                if (sourceId.isBlank()) continue
-
-                val issued = postPlayback(JSONObject()
-                    .put("action", "issue")
-                    .put("channel_id", channelId)
-                    .put("source_id", sourceId))
-                val token = issued.optString("token").trim()
-                if (token.isBlank()) continue
-
-                val resolved = postPlayback(JSONObject()
-                    .put("action", "resolve")
-                    .put("token", token))
-                val stream = resolved.optJSONObject("stream") ?: continue
-                val streamUrl = stream.optString("url").trim()
-                val streamKind = stream.optString("type").trim().lowercase()
+                val streamUrl = server.optString("url").trim()
+                val streamKind = server.optString("type").trim().lowercase()
                 if (streamKind == "plugin_ref") {
                     val ref = PluginHostController.decodeRef(streamUrl) ?: continue
                     val pluginPlayback = pluginHost.resolvePlayableLinks(
@@ -196,7 +181,7 @@ class SupabaseLiveCatalogRepository {
                 if (!streamUrl.startsWith("https://", true)) continue
 
                 val candidate = StringBuilder(streamUrl)
-                val headers = stream.optJSONObject("headers")
+                val headers = server.optJSONObject("headers")
                 if (headers != null) {
                     val keys = headers.keys()
                     while (keys.hasNext()) {
