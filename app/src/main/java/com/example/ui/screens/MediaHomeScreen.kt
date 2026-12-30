@@ -448,7 +448,7 @@ fun MediaHomeScreen(
                 isSeriesCategory -> "SERIES"
                 else -> "ALL"
             }
-            PluginCatalogSearchOverlay(
+            TmdbSearchOverlay(
                 categoryFilter = categoryFilter,
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
