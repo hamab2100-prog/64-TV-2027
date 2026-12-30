@@ -65,8 +65,6 @@ fun MediaDetailsScreen(
         return
     }
 
-    val configuration = LocalConfiguration.current
-    val backdropHeight = (configuration.screenHeightDp * 0.40f).dp
     val scrollState = rememberScrollState()
 
     val isSeries = media.type.equals("series", ignoreCase = true)
@@ -138,16 +136,15 @@ fun MediaDetailsScreen(
             .fillMaxSize()
             .background(DarkBackgroundColor)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            // Backdrop Header
+            // Cinematic backdrop rail: full-height artwork on the left.
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(backdropHeight)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.42f)
             ) {
                 AsyncImage(
                     model = if (media.backdropUrl.isNotBlank()) media.backdropUrl else media.posterUrl,
@@ -187,7 +184,7 @@ fun MediaDetailsScreen(
                             .tvFocus(
                                 shape = RoundedCornerShape(20.dp),
                                 scaleFactor = 1.15f,
-                                focusedBorderColor = Color(0xFFA6A3A4),
+                                focusedBorderColor = Color(0xFFA66131),
                                 focusedBorderWidth = 3.dp
                             )
                     ) {
@@ -203,8 +200,10 @@ fun MediaDetailsScreen(
             // Main Content Body
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
@@ -238,7 +237,7 @@ fun MediaDetailsScreen(
 
                     if (media.rating > 0.0) {
                         Surface(
-                            color = Color(0xFFFFB300),
+                            color = Color(0xFFA66131),
                             shape = RoundedCornerShape(4.dp)
                         ) {
                             Text(
@@ -283,7 +282,7 @@ fun MediaDetailsScreen(
                 ) {
                     Text(
                         text = "جودة عالية 1080p",
-                        color = Color(0xFF00E676),
+                        color = Color(0xFF7C877A),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -373,7 +372,7 @@ fun MediaDetailsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF1B1713))
+                            .background(Color(0xFF17110D))
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
