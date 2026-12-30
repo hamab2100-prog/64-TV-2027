@@ -233,7 +233,7 @@ fun AdminAddonsScreen(
                                         .build()
                                     val result = withContext(Dispatchers.IO) {
                                         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS)
-                                            .readTimeout(60, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+                                            .readTimeout(180, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
                                                 val raw = response.body?.string().orEmpty()
                                                 val json = JSONObject(raw)
                                                 if (!response.isSuccessful || !json.optBoolean("ok")) {
