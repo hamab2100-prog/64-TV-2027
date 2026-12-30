@@ -101,6 +101,7 @@ fun AdminAddonsScreen(
     isLiveCatalogSyncing: Boolean,
     liveCatalogSyncMessage: String?,
     onSyncInstalledLivePlugins: () -> Unit,
+    onSyncInstalledMediaPlugins: suspend () -> Result<String>,
     onInstallAddon: suspend (String) -> Result<String>,
     onBack: () -> Unit
 ) {
@@ -304,18 +305,20 @@ fun AdminAddonsScreen(
                             error = null
                             status = null
                             try {
-                                val apiKey = supabaseAnonKey
-                                val token = adminAccessToken?.takeIf { it.isNotBlank() }
-                                    ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+                                // CS3 sources are indexed from the installed runtime. The legacy
+                                // endpoint below only imports JSON sources and skips source_type=cs3.
+                                val runtimeResult = onSyncInstalledMediaPlugins()
                                 var totalSaved = 0
                                 var totalSources = 0
                                 var totalSkipped = 0
+                                val token = adminAccessToken?.takeIf { it.isNotBlank() }
+                                    ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
                                 for (section in listOf("movies", "series")) {
                                     val payload = JSONObject().put("section", section)
                                     val request = Request.Builder()
                                         .url("$ADMIN_API_BASE/functions/v1/media-catalog-sync")
                                         .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-                                        .header("apikey", apiKey)
+                                        .header("apikey", supabaseAnonKey)
                                         .header("Authorization", "Bearer $token")
                                         .header("Content-Type", "application/json")
                                         .build()
@@ -325,7 +328,7 @@ fun AdminAddonsScreen(
                                                 val raw = response.body?.string().orEmpty()
                                                 val json = JSONObject(raw)
                                                 if (!response.isSuccessful || !json.optBoolean("ok")) {
-                                                    throw IllegalStateException("فشلت فهرسة $section (HTTP ${response.code}).")
+                                                    throw IllegalStateException("فشلت فهرسة مصادر JSON لقسم $section (HTTP ${response.code}).")
                                                 }
                                                 json
                                             }
@@ -334,7 +337,13 @@ fun AdminAddonsScreen(
                                     totalSources += result.optInt("sources")
                                     totalSkipped += result.optInt("skipped")
                                 }
-                                status = "اكتملت الفهرسة: $totalSaved عمل، $totalSources مصدر احتياطي، $totalSkipped عنصر متجاوز."
+                                val runtimeMessage = runtimeResult.getOrNull().orEmpty()
+                                val jsonMessage = "مصادر JSON: $totalSaved عمل، $totalSources مصدر، $totalSkipped متجاوز."
+                                status = listOf(runtimeMessage, jsonMessage).filter { it.isNotBlank() }.joinToString(" ")
+                                if (runtimeResult.isFailure && totalSaved == 0 && totalSources == 0) {
+                                    error = runtimeResult.exceptionOrNull()?.message
+                                        ?: "لا يوجد محتوى CS3 محمّل من الإضافات المعتمدة."
+                                }
                             } catch (e: Exception) {
                                 error = e.message ?: "تعذرت فهرسة المحتوى."
                             } finally {
