@@ -69,6 +69,7 @@ class SupabaseMediaCatalogRepository {
             .url("${SupabaseAdminAuthRepository.PROJECT_URL.trimEnd('/')}/functions/v1/playback-api")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("apikey", SupabaseAdminAuthRepository.PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer $accessToken")
             .header("Content-Type", "application/json")
             .build()
         return client.newCall(request).execute().use { response ->
