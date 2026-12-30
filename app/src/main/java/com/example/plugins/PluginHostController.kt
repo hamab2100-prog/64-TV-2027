@@ -766,7 +766,7 @@ class PluginHostController(private val appContext: Context) {
         return Cs3CompatibilityAnalyzer.probeClasspath(appContext.classLoader)
     }
 
-    fun buildLiveSections(): List<LiveAddonSection> {
+    fun buildLiveSections(includeDuplicateChannels: Boolean = false): List<LiveAddonSection> {
         val statesMap = runtimeStates.value
         val seenLiveKeys = linkedSetOf<String>()
         return _registry.value.plugins
@@ -777,7 +777,7 @@ class PluginHostController(private val appContext: Context) {
                 val rawItems = liveSnap?.items.orEmpty()
                 val items = rawItems.filter { item ->
                     val key = manager.canonicalDedupeKey(PluginSectionKey.LIVE, item.itemUrl, item.title, item.categoryName)
-                    seenLiveKeys.add(key)
+                    if (includeDuplicateChannels) true else seenLiveKeys.add(key)
                 }
                 val stage = state?.stage ?: PluginLoadStage.IDLE
 
