@@ -290,7 +290,7 @@ fun DashboardScreen(
             if (!isPortrait) {
                 HomeSideNavigationRail(
                     isArabic = isArabic,
-                    currentCategory = currentCategory,
+                    currentCategory = "HOME",
                     onSearchClick = { viewModel.setSearchActive(true) },
                     onHomeClick = { scope.launch { homeListState.animateScrollToItem(0) } },
                     onLiveClick = { onNavigateToCategory("LIVE") },
