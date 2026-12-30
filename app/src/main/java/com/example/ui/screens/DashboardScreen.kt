@@ -38,6 +38,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -1345,6 +1347,7 @@ private fun HomeSideNavigationRail(
             .width(154.dp)
             .fillMaxHeight()
             .background(Color(0xFF08080A))
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
