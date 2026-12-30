@@ -317,25 +317,23 @@ fun LoginScreen(
                                             kotlinx.coroutines.delay(200)
                                             val cleanU = uName.trim()
                                             val cleanP = pwd.trim()
-                                            if (cleanU.equals("hama", ignoreCase = true) && cleanP == "hamab2100" || cleanU.equals("admin", ignoreCase = true) && cleanP == "admin123") {
-                                                viewModel.login(cleanU, cleanP)
-                                                loginMessage = "مرحباً بك يا مدير التطبيق! جاري فتح غرفة التحكم..."
-                                                kotlinx.coroutines.delay(200)
-                                                onAdminLogin()
+                                            if (cleanU.contains("@")) {
+                                                val result = viewModel.loginAdmin(cleanU, cleanP)
+                                                if (result.isSuccess) {
+                                                    loginMessage = "تم التحقق من حساب الإدارة وصلاحيته بنجاح."
+                                                    kotlinx.coroutines.delay(200)
+                                                    onAdminLogin()
+                                                } else {
+                                                    loginMessage = result.exceptionOrNull()?.message ?: "تعذر التحقق من صلاحية المدير."
+                                                }
                                             } else {
                                                 val checked = viewModel.login(cleanU, cleanP)
                                                 if (checked) {
-                                                    if (cleanU.equals("hama", ignoreCase = true) || cleanU.equals("admin", ignoreCase = true)) {
-                                                        loginMessage = "مرحباً بك يا مدير التطبيق! جاري فتح غرفة التحكم..."
-                                                        kotlinx.coroutines.delay(200)
-                                                        onAdminLogin()
-                                                    } else {
-                                                        loginMessage = "تم التحقق من الحساب وتفعيل باقة الاشتراك بنجاح!"
-                                                        kotlinx.coroutines.delay(200)
-                                                        onBack()
-                                                    }
+                                                    loginMessage = "تم التحقق من الحساب وتفعيل باقة الاشتراك بنجاح!"
+                                                    kotlinx.coroutines.delay(200)
+                                                    onBack()
                                                 } else {
-                                                    loginMessage = "خطأ: اسم المستخدم أو الباسوورد غير صحيح!"
+                                                    loginMessage = "خطأ: اسم المستخدم أو رمز الاشتراك غير صحيح!"
                                                 }
                                             }
                                         }
@@ -571,11 +569,15 @@ fun LoginScreen(
                                             keyboardController?.hide()
                                             coroutineScope.launch {
                                                 kotlinx.coroutines.delay(200)
-                                                if (uName == "hama" && pwd == "hamab2100") {
-                                                 viewModel.login("hama", "hamab2100")
-                                                    loginMessage = "مرحباً بك يا مدير التطبيق! جاري فتح لوحة التحكم..."
-                                                    kotlinx.coroutines.delay(600)
-                                                    onAdminLogin()
+                                                if (uName.contains("@")) {
+                                                    val result = viewModel.loginAdmin(uName, pwd)
+                                                    if (result.isSuccess) {
+                                                        loginMessage = "تم التحقق من حساب الإدارة وصلاحيته بنجاح."
+                                                        kotlinx.coroutines.delay(200)
+                                                        onAdminLogin()
+                                                    } else {
+                                                        loginMessage = result.exceptionOrNull()?.message ?: "تعذر التحقق من صلاحية المدير."
+                                                    }
                                                 } else {
                                                     val checked = viewModel.login(uName, pwd)
                                                     if (checked) {
@@ -583,7 +585,7 @@ fun LoginScreen(
                                                         kotlinx.coroutines.delay(200)
                                                         onBack()
                                                     } else {
-                                                        loginMessage = "خطأ: اسم المستخدم أو الباسوورد غير صحيح!"
+                                                        loginMessage = "خطأ: اسم المستخدم أو رمز الاشتراك غير صحيح!"
                                                     }
                                                 }
                                             }
