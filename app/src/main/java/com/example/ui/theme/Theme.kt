@@ -14,10 +14,10 @@ import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme =
   darkColorScheme(
-    primary = Color(0xFFD6B45A),
-    secondary = Color(0xFFFFD978),
-    background = Color(0xFF050505),
-    surface = Color(0xFF15130D),
+    primary = Color(0xFFB30201),
+    secondary = Color(0xFFA66131),
+    background = Color(0xFF020303),
+    surface = Color(0xFF17110D),
     onPrimary = Color.Black,
     onSecondary = Color.White,
     onBackground = Color.White,
