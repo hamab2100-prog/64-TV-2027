@@ -122,8 +122,8 @@ fun AdminPanelScreen(
         if (!isUserAdmin) return@LaunchedEffect
         viewModel.loadSupabaseLiveCatalog(forceRefresh = false)
         statusMessage = "جاري جلب بيانات التحديث الحالية..."
-        val url = viewModel.supabaseUrl.value
-        val key = viewModel.supabaseKey.value
+        val url = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+        val key = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
         if (url.isNotEmpty() && key.isNotEmpty()) {
             val restUrl = if (url.contains("/rest/v1")) url.removeSuffix("/") else "${url.removeSuffix("/")}/rest/v1"
             val client = okhttp3.OkHttpClient.Builder()
