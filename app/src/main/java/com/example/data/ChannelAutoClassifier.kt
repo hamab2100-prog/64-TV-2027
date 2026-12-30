@@ -10,8 +10,8 @@ object ChannelAutoClassifier {
     private val arabicDiacritics = Regex("[\\u064B-\\u065F\\u0670]")
     private val nonLettersOrDigits = Regex("[^\\p{L}\\p{N}]+")
     private val repeatedWhitespace = Regex("\\s+")
-    private val leadingDecoration = Regex("""^\\s*[.\\-–—]+\\s*""")
-    private val edgeAsterisks = Regex("""^\\*+|\\*+$""")
+    private val leadingDecoration = Regex("^\\s*[.\\-–—]+\\s*")
+    private val edgeAsterisks = Regex("^\\*+|\\*+$")
     private val genericGroups = setOf("other", "default", "live", "قنوات", "عام", "عامه", "غير مصنف")
 
     private data class CountryRule(val label: String, val markers: List<String>)
