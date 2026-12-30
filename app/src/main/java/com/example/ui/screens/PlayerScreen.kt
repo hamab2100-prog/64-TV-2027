@@ -396,7 +396,7 @@ fun PlayerScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = Color(0xFFA78BFA), strokeWidth = 3.dp)
+                    CircularProgressIndicator(color = Color(0xFFB30201), strokeWidth = 3.dp)
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         "جاري تجهيز مشغل الفيديو وبدء البث...",
@@ -436,11 +436,11 @@ fun PlayerScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Button(
                             onClick = safeExit,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA78BFA)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB30201)),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.tvFocus(
                                 shape = RoundedCornerShape(8.dp),
-                                focusedBorderColor = Color(0xFFC4B5FD),
+                                focusedBorderColor = Color(0xFFA6A3A4),
                                 focusedBorderWidth = 3.dp
                             )
                         ) {
@@ -455,7 +455,7 @@ fun PlayerScreen(
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.tvFocus(
                                 shape = RoundedCornerShape(8.dp),
-                                focusedBorderColor = Color(0xFFC4B5FD),
+                                focusedBorderColor = Color(0xFFA6A3A4),
                                 focusedBorderWidth = 3.dp
                             )
                         ) {
@@ -483,7 +483,7 @@ fun PlayerScreen(
                 modifier = Modifier.tvFocus(
                     shape = RoundedCornerShape(10.dp),
                     scaleFactor = 1.15f,
-                    focusedBorderColor = Color(0xFFC4B5FD),
+                    focusedBorderColor = Color(0xFFA6A3A4),
                     focusedBorderWidth = 3.5.dp
                 )
             ) {
