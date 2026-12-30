@@ -76,7 +76,7 @@ Deno.serve(async (req: Request) => {
       const title = str(item.title, 200);
       const itemType = str(item.content_type, 16).toLowerCase();
       if (!pluginId || !/^https?:\/\//i.test(itemUrl) || !/^https:\/\//i.test(addonSourceUrl) ||
-          !/^cs3:\/\/[A-Za-z0-9._%+-]{1,240}\/0\/https?%3A%2F%2F/i.test(pluginRef) ||
+          !/^cs3:\/\/[A-Za-z0-9._%+_-]{1,240}\/0\/https?%3A%2F%2F/i.test(pluginRef) ||
           !title || itemType !== (section === "movies" ? "movie" : "series")) return [];
       return [{
         plugin_id: pluginId,
