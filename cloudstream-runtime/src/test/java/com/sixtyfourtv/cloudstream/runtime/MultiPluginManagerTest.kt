@@ -146,6 +146,46 @@ class MultiPluginManagerTest {
     }
 
     @Test
+    fun vavooRetriesArabiaWithDefaultRequestWhenCategoryResponseOmitsItems() = runBlocking {
+        val fake = FakeProvider(
+            name = "Vavoo",
+            mainPage = listOf(MainPageData("Arabia", "arabia")),
+            pageHandler = { _, request ->
+                if (request.data == "arabia") {
+                    throw IllegalStateException("No value for items")
+                }
+                HomePageResponse(
+                    items = listOf(
+                        HomePageList(
+                            "Arabia",
+                            listOf(
+                                newLiveSearchResponse(
+                                    "Arabic Channel",
+                                    "https://example.invalid/vavoo/channel",
+                                    TvType.Live,
+                                    fix = false
+                                )
+                            )
+                        )
+                    ),
+                    hasNext = false
+                )
+            }
+        )
+        val manager = MultiPluginManager(
+            providerLoader = { listOf(fake) },
+            cacheStore = InMemoryPluginCacheStore()
+        )
+
+        manager.syncPlugin(record("vavoo", "Vavoo"))
+
+        assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertEquals(PluginLoadStage.READY, manager.states.value["vavoo"]?.stage)
+        assertEquals(null, manager.states.value["vavoo"]?.errorMessage)
+        manager.shutdown()
+    }
+
+    @Test
     fun concurrentPluginsRespectSemaphoreAndIsolateErrors() = runBlocking {
         val activeNow = AtomicInteger(0)
         val maxObserved = AtomicInteger(0)
