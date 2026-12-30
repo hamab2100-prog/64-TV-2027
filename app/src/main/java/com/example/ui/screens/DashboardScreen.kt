@@ -229,17 +229,21 @@ fun DashboardScreen(
         }
     }
 
-    val heroItems = remember(trendingList, moviesList, seriesList) {
-        val pool = (trendingList.filter { it.backdropUrl.isNotBlank() || it.posterUrl.isNotBlank() })
-            .ifEmpty { moviesList + seriesList }
-        pool.take(6)
+    // The home hero is a rotating showcase of five series from the actual series catalog.
+    // It is not a static background and must never mix movies into this featured rotation.
+    val heroItems = remember(seriesList) {
+        seriesList
+            .filter { it.backdropUrl.isNotBlank() || it.posterUrl.isNotBlank() }
+            .take(5)
+            .ifEmpty { seriesList.take(5) }
     }
     var heroIndex by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(heroItems.size) {
+    LaunchedEffect(heroItems) {
+        heroIndex = 0
         if (heroItems.size > 1) {
             while (true) {
-                delay(5000)
+                delay(6_000)
                 heroIndex = (heroIndex + 1) % heroItems.size
             }
         }
