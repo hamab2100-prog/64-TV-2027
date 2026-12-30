@@ -121,7 +121,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     private val _supabaseStorageFiles = MutableStateFlow<List<String>>(emptyList())
     val supabaseStorageFiles: StateFlow<List<String>> = _supabaseStorageFiles.asStateFlow()
 
-    private val addonsRepository by lazy { com.example.data.AddonsRepository(repository) }
+    private val addonsRepository by lazy { com.example.data.AddonsRepository() }
     val pluginHost by lazy { com.example.plugins.PluginHostController(getApplication()) }
     private val _supabaseLiveAddonSections = MutableStateFlow<List<com.example.data.LiveAddonSection>>(emptyList())
     private val _supabaseMovieAddonSections = MutableStateFlow<List<com.example.data.LiveAddonSection>>(emptyList())
