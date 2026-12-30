@@ -92,8 +92,8 @@ class AddonsRepository(private val playlistRepository: PlaylistRepository) {
         val baseUrl = cleanBaseUrl(supabaseUrl)
         val encodedSection = URLEncoder.encode(section.trim().lowercase(), "UTF-8")
         val endpoint = "$baseUrl/rest/v1/addons" +
-            "?select=id,slug,name,description,icon_url,target_section,group_title,source_type,source_url,headers_json,is_active,is_enabled_global,sort_order" +
-            "&is_active=eq.true&is_enabled_global=eq.true&target_section=eq.$encodedSection&order=sort_order.asc"
+            "?select=id,slug,name,description,icon_url,target_section,group_title,source_type,is_approved,is_active,is_enabled_global,sort_order" +
+            "&is_approved=eq.true&is_active=eq.true&is_enabled_global=eq.true&target_section=eq.$encodedSection&order=sort_order.asc"
 
         try {
             val reqBuilder = Request.Builder()
@@ -118,6 +118,8 @@ class AddonsRepository(private val playlistRepository: PlaylistRepository) {
                     val id = obj.optString("id", "").trim()
                     val slug = obj.optString("slug", "").trim()
                     if (id.isEmpty() || slug.isEmpty()) continue
+                    // Defense in depth: never render an addon unless the server marks it approved.
+                    if (!obj.optBoolean("is_approved", false)) continue
                     list.add(
                         SupabaseAddon(
                             id = id,
@@ -128,8 +130,9 @@ class AddonsRepository(private val playlistRepository: PlaylistRepository) {
                             targetSection = obj.optString("target_section", section).trim(),
                             groupTitle = obj.optString("group_title", "").trim(),
                             sourceType = obj.optString("source_type", "json").trim(),
-                            sourceUrl = obj.optString("source_url", "").trim(),
-                            headersJson = parseHeadersMap(obj),
+                            // Private repository/source URLs and headers must never be exposed to the client.
+                            sourceUrl = "",
+                            headersJson = emptyMap(),
                             isActive = obj.optBoolean("is_active", false),
                             isEnabledGlobal = obj.optBoolean("is_enabled_global", false),
                             sortOrder = obj.optInt("sort_order", i + 1)
@@ -163,54 +166,34 @@ class AddonsRepository(private val playlistRepository: PlaylistRepository) {
 
         if (extractorMapResult.isFailure) {
             val errMsg = extractorMapResult.exceptionOrNull()?.message ?: "تعذر الاتصال بدالة addon-extractor"
-            // Fall back to each addon's own source_url if configured; otherwise isolate the error to that card
-            return@withContext activeAddons.map { addon ->
-                val title = formatAddonDisplayTitle(addon)
-                if (addon.sourceUrl.isNotBlank()) {
-                    val fb = fetchFromSourceUrl(addon, title, category)
-                    if (fb.isSuccess && fb.getOrNull()?.isNotEmpty() == true) {
-                        LiveAddonSection(addon, title, AddonChannelLoadState.Loaded(fb.getOrNull()!!))
-                    } else {
-                        LiveAddonSection(addon, title, AddonChannelLoadState.Error(errMsg))
-                    }
-                } else {
-                    LiveAddonSection(addon, title, AddonChannelLoadState.Error(errMsg))
+            // Fail closed: no client-side source URL fallback is allowed.
+            return@withContext activeAddons
+                .filter { it.isActive && it.isEnabledGlobal }
+                .map { addon ->
+                    LiveAddonSection(
+                        addon = addon.copy(sourceUrl = "", headersJson = emptyMap()),
+                        displayTitle = formatAddonDisplayTitle(addon),
+                        state = AddonChannelLoadState.Error(errMsg)
+                    )
                 }
-            }
         }
 
         val extractedEntries = extractorMapResult.getOrNull().orEmpty()
-        val activeBySlug = activeAddons.associateBy { it.slug.trim().lowercase() }
         val resultSections = mutableListOf<LiveAddonSection>()
         val handledSlugs = mutableSetOf<String>()
 
-        // Preserve public.addons sort_order first without duplicating normalized slugs
-        for (addon in activeAddons) {
+        // Only render addons present in the approved+enabled metadata response.
+        for (addon in activeAddons.filter { it.isActive && it.isEnabledGlobal }) {
             val slugKey = addon.slug.trim().lowercase()
             if (!handledSlugs.add(slugKey)) continue
             val entryObj = extractedEntries[slugKey]
-            resultSections.add(buildSectionFromEntry(addon, entryObj, category))
-        }
-
-        // Also include any addon returned by response.addons that wasn't already in activeAddons
-        for ((slugKey, entryObj) in extractedEntries) {
-            if (slugKey in handledSlugs || activeBySlug.containsKey(slugKey)) continue
-            val fallbackAddon = SupabaseAddon(
-                id = "extractor_${normalizedSection}_$slugKey",
-                slug = entryObj.optString("slug", slugKey).ifBlank { slugKey },
-                name = entryObj.optString("name", slugKey).ifBlank { slugKey },
-                description = entryObj.optString("message", ""),
-                iconUrl = entryObj.optString("icon_url", ""),
-                targetSection = entryObj.optString("target_section", normalizedSection),
-                groupTitle = entryObj.optString("group_title", ""),
-                sourceType = "json",
-                sourceUrl = "",
-                headersJson = emptyMap(),
-                isActive = true,
-                isEnabledGlobal = true,
-                sortOrder = 999
+            resultSections.add(
+                buildSectionFromEntry(
+                    addon.copy(sourceUrl = "", headersJson = emptyMap()),
+                    entryObj,
+                    category
+                )
             )
-            resultSections.add(buildSectionFromEntry(fallbackAddon, entryObj, category))
         }
 
         resultSections
@@ -230,18 +213,19 @@ class AddonsRepository(private val playlistRepository: PlaylistRepository) {
         val extractorResult = callAddonExtractorPost(supabaseUrl, supabaseKey, normalizedSection)
         if (extractorResult.isSuccess) {
             val entryObj = extractorResult.getOrNull()?.get(slugKey)
-            return@withContext buildSectionFromEntry(addon, entryObj, category)
-        }
-
-        if (addon.sourceUrl.isNotBlank()) {
-            val fb = fetchFromSourceUrl(addon, displayTitle, category)
-            if (fb.isSuccess && fb.getOrNull()?.isNotEmpty() == true) {
-                return@withContext LiveAddonSection(addon, displayTitle, AddonChannelLoadState.Loaded(fb.getOrNull()!!))
-            }
+            return@withContext buildSectionFromEntry(
+                addon.copy(sourceUrl = "", headersJson = emptyMap()),
+                entryObj,
+                category
+            )
         }
 
         val errMsg = extractorResult.exceptionOrNull()?.message ?: "تعذر إعادة تحميل $displayTitle"
-        LiveAddonSection(addon, displayTitle, AddonChannelLoadState.Error(errMsg))
+        LiveAddonSection(
+            addon = addon.copy(sourceUrl = "", headersJson = emptyMap()),
+            displayTitle = displayTitle,
+            state = AddonChannelLoadState.Error(errMsg)
+        )
     }
 
     private fun buildSectionFromEntry(
@@ -276,18 +260,6 @@ class AddonsRepository(private val playlistRepository: PlaylistRepository) {
             val needsSource = entryObj.optBoolean("needs_provider_source", false)
             val serverMsg = entryObj.optString("message", "").trim()
 
-            // If a non-empty source_url is configured locally, try it before reporting pending
-            if (enrichedAddon.sourceUrl.isNotBlank()) {
-                val fb = fetchFromSourceUrl(enrichedAddon, displayTitle, category)
-                if (fb.isSuccess && fb.getOrNull()?.isNotEmpty() == true) {
-                    return LiveAddonSection(
-                        addon = enrichedAddon,
-                        displayTitle = displayTitle,
-                        state = AddonChannelLoadState.Loaded(fb.getOrNull()!!)
-                    )
-                }
-            }
-
             if (needsSource || parsedItems.isEmpty()) {
                 val hint = if (serverMsg.isNotBlank()) serverMsg else ""
                 return LiveAddonSection(
@@ -298,20 +270,9 @@ class AddonsRepository(private val playlistRepository: PlaylistRepository) {
             }
         }
 
-        // No entry returned from extractor; try source_url fallback if set, else PendingSource
-        if (enrichedAddon.sourceUrl.isNotBlank()) {
-            val fb = fetchFromSourceUrl(enrichedAddon, displayTitle, category)
-            if (fb.isSuccess && fb.getOrNull()?.isNotEmpty() == true) {
-                return LiveAddonSection(
-                    addon = enrichedAddon,
-                    displayTitle = displayTitle,
-                    state = AddonChannelLoadState.Loaded(fb.getOrNull()!!)
-                )
-            }
-        }
-
+        // No approved server-side catalog entry means no content is rendered.
         return LiveAddonSection(
-            addon = enrichedAddon,
+            addon = enrichedAddon.copy(sourceUrl = "", headersJson = emptyMap()),
             displayTitle = displayTitle,
             state = AddonChannelLoadState.PendingSource("")
         )
