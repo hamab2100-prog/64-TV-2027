@@ -199,8 +199,8 @@ fun LiveTvThreeColumnView(
         }
     }
 
-    LaunchedEffect(liveItems, currentChannelsList) {
-        val candidateList = if (currentChannelsList.isNotEmpty()) currentChannelsList else liveItems
+    LaunchedEffect(categorySourceItems, currentChannelsList) {
+        val candidateList = if (currentChannelsList.isNotEmpty()) currentChannelsList else categorySourceItems
         if (candidateList.isNotEmpty()) {
             val current = selectedChannelForPreview
             val matchedById = current?.let { c -> candidateList.firstOrNull { it.id == c.id } }
