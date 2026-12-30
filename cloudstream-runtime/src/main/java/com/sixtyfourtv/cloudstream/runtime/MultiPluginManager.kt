@@ -938,11 +938,12 @@ class MultiPluginManager(
             .forEach { state ->
                 val record = activeRecords[state.pluginId]
                 if (record != null) {
-                    // Explicit Admin Room routing remains strict. In automatic mode, union
-                    // declared/profile hints with sections discovered from real providers and results.
+                    // Only an explicit Admin Room override is strict. A profile is an
+                    // initial hint, not a permanent restriction: real provider types and
+                    // fetched section snapshots must also be surfaced in the matching UI.
                     val configuredSections = record.effectiveSections()
                     val runtimeSections = state.detectedSections + state.sections.keys
-                    val allowedSections = if (record.isManualRouting || record.isProfileRouting) {
+                    val allowedSections = if (record.isManualRouting) {
                         configuredSections
                     } else {
                         configuredSections + runtimeSections
