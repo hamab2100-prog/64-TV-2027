@@ -12,6 +12,10 @@ import java.util.Locale
  */
 object ChannelAutoClassifier {
 
+    private val arabicDiacritics = Regex("[\\\\u064B-\\\\u065F\\\\u0670]")
+    private val nonLettersOrDigits = Regex("[^\\\\p{L}\\\\p{N}]+")
+    private val repeatedWhitespace = Regex("\\\\s+")
+
     private data class CountryRule(
         val label: String,
         val markers: List<String>
@@ -41,6 +45,8 @@ object ChannelAutoClassifier {
         CountryRule("بريطانيا", listOf("united kingdom", "britain", "british", "uk tv", "بريطانيا", "البريطانية")),
         CountryRule("أمريكا", listOf("usa", "united states", "american", "أمريكا", "الامريكية", "الأمريكية"))
     )
+
+    private val normalizedCountryRules = countryRules.map { rule -> rule.copy(markers = rule.markers.map(::normalize)) }
 
     private val cookingMarkers = listOf("cooking", "food", "kitchen", "chef", "recipe", "recipes", "طبخ", "مطبخ", "مأكولات", "وصفات", "شهيوات", "fatafeat", "فتافيت", "samira tv", "سميرة", "sofra", "سفرة")
     private val sportsMarkers = listOf("sports", "sport", "football", "soccer", "رياضة", "رياضي", "كرة القدم", "الكورة")
@@ -101,19 +107,33 @@ object ChannelAutoClassifier {
         return groups.distinct().sortedWith(compareBy<String> { rank(it) }.thenBy { it })
     }
 
+    private val normalizedCookingMarkers = normalizedCookingMarkers
+    private val normalizedSportsMarkers = normalizedSportsMarkers
+    private val normalizedNewsMarkers = normalizedNewsMarkers
+    private val normalizedKidsMarkers = normalizedKidsMarkers
+    private val normalizedDocumentaryMarkers = normalizedDocumentaryMarkers
+    private val normalizedReligiousMarkers = normalizedReligiousMarkers
+    private val normalizedMusicMarkers = normalizedMusicMarkers
+    private val normalizedEntertainmentMarkers = normalizedEntertainmentMarkers
+    private val specialSportsMarkers = listOf("bein sports", "beinsports", "bein max", "bein premium", "bein connect", "bein", "بين سبورت", "بي ان سبورت", "بين ماكس")
+    private val specialAlwanMarkers = listOf("alwan sports", "alwan sport", "alwan", "ألوان سبورت", "الوان سبورت", "ألوان الرياضية", "الوان الرياضية")
+    private val genericGroups = setOf("other", "default", "live", "قنوات", "عام", "عامه", "غير مصنف")
+    private val leadingDecoration = Regex("""^\\s*[.\\-–—]+\\s*""")
+    private val edgeAsterisks = Regex("""^\\*+|\\*+$""")
+
     fun classifyGroup(title: String, sourceGroup: String): String {
         val titleText = normalize(title)
         val groupText = normalize(sourceGroup)
         val combined = listOf(titleText, groupText).filter { it.isNotBlank() }.joinToString(" ")
 
-        if (containsAny(combined, listOf("bein sports", "beinsports", "bein max", "bein premium", "bein connect", "bein", "بين سبورت", "بي ان سبورت", "بين ماكس"))) {
+        if (containsAny(combined, specialSportsMarkers)) {
             return "beIN SPORTS"
         }
-        if (containsAny(combined, listOf("alwan sports", "alwan sport", "alwan", "ألوان سبورت", "الوان سبورت", "ألوان الرياضية", "الوان الرياضية"))) {
+        if (containsAny(combined, specialAlwanMarkers)) {
             return "ألوان سبورت"
         }
 
-        val country = countryRules.firstOrNull { rule -> containsAny(combined, rule.markers.map(::normalize)) }
+        val country = normalizedCountryRules.firstOrNull { rule -> containsAny(combined, rule.markers) }
         val genre = when {
             containsAny(combined, cookingMarkers.map(::normalize)) -> "طبخ"
             containsAny(combined, sportsMarkers.map(::normalize)) -> "رياضة"
@@ -130,12 +150,12 @@ object ChannelAutoClassifier {
         if (genre != null) return genre
 
         val original = sourceGroup.trim()
-        return if (original.isBlank() || normalize(original) in setOf("other", "default", "live", "قنوات", "عام", "عامه", "غير مصنف")) {
+        return if (original.isBlank() || normalize(original) in genericGroups) {
             "قنوات أخرى"
         } else {
             original
-                .replace(Regex("""^\*+|\*+$"""), "")
-                .replace(Regex("""^\s*[.\-–—]+\s*"""), "")
+                .replace(edgeAsterisks, "")
+                .replace(leadingDecoration, "")
                 .trim()
                 .ifBlank { "قنوات أخرى" }
         }
@@ -146,14 +166,14 @@ object ChannelAutoClassifier {
 
     private fun normalize(value: String): String {
         return value.lowercase(Locale.ROOT)
-            .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+            .replace(arabicDiacritics, "")
             .replace('أ', 'ا')
             .replace('إ', 'ا')
             .replace('آ', 'ا')
             .replace('ى', 'ي')
             .replace('ة', 'ه')
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(nonLettersOrDigits, " ")
             .trim()
-            .replace(Regex("\\s+"), " ")
+            .replace(repeatedWhitespace, " ")
     }
 }
