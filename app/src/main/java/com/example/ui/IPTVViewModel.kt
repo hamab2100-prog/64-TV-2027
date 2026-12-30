@@ -891,8 +891,28 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshAllActiveAddons() {
         refreshLivePlugins(force = true)
-        loadAddonsForSection("movies", forceRefresh = true)
-        loadAddonsForSection("series", forceRefresh = true)
+        if (_isAdminAuthenticated.value) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val token = adminAuthRepository.currentAccessToken()
+                if (!token.isNullOrBlank()) {
+                    val mediaCatalog = com.example.data.SupabaseMediaCatalogRepository()
+                    listOf("movies", "series").forEach { section ->
+                        val result = mediaCatalog.syncApprovedCatalog(section, token)
+                        result.onFailure { error ->
+                            android.util.Log.w(
+                                "IPTVViewModel",
+                                "Approved media catalog sync failed for $section: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+                            )
+                        }
+                    }
+                }
+                loadAddonsForSection("movies", forceRefresh = true)
+                loadAddonsForSection("series", forceRefresh = true)
+            }
+        } else {
+            loadAddonsForSection("movies", forceRefresh = true)
+            loadAddonsForSection("series", forceRefresh = true)
+        }
     }
 
     fun clearPluginMessages() {
