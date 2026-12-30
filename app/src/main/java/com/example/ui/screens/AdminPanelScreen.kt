@@ -52,8 +52,7 @@ fun AdminPanelScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    val username by viewModel.username.collectAsState()
-    val isUserAdmin = username == "hama"
+    val isUserAdmin by viewModel.isAdminAuthenticated.collectAsState()
 
     var adminUsernameInput by remember { mutableStateOf("") }
     var adminPasswordInput by remember { mutableStateOf("") }
@@ -231,13 +230,7 @@ fun AdminPanelScreen(
                             }
                             Button(
                                 onClick = {
-                                    val u = adminUsernameInput.trim()
-                                    val p = adminPasswordInput.trim()
-                                    if (u.equals("hama", ignoreCase = true) && viewModel.login(u, p)) {
-                                        adminLoginMessage = "تم فتح غرفة المدير بنجاح!"
-                                    } else {
-                                        adminLoginMessage = "خطأ: اسم المستخدم أو كلمة السر غير صحيحة!"
-                                    }
+                                    adminLoginMessage = "سجّل الدخول أولاً ببريد Supabase المعتمد من شاشة الدخول الرئيسية."
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = AdminGold, contentColor = Color.Black),
                                 shape = RoundedCornerShape(10.dp),
