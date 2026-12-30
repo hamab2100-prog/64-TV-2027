@@ -840,20 +840,19 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         return job
     }
 
+    @Synchronized
     fun loadAddonsForSection(section: String, forceRefresh: Boolean = false): kotlinx.coroutines.Job? {
         val normalized = when (section.trim().lowercase()) {
             "movies", "movie" -> "movies"
             "series", "tv" -> "series"
             else -> "live_tv"
         }
-        synchronized(addonJobs) {
-            if (forceRefresh) {
-                addonJobs[normalized]?.cancel()
-                loadedAddonSections.remove(normalized)
-            } else {
-                if (normalized in loadedAddonSections) return null
-                addonJobs[normalized]?.let { if (it.isActive) return it }
-            }
+        if (forceRefresh) {
+            addonJobs[normalized]?.cancel()
+            loadedAddonSections.remove(normalized)
+        } else {
+            if (normalized in loadedAddonSections) return null
+            addonJobs[normalized]?.let { if (it.isActive) return it }
         }
 
         val targetFlow = sectionStateFlow(normalized)
@@ -911,7 +910,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                 loadedAddonSections.add(normalized)
             }
         }
-        synchronized(addonJobs) { addonJobs[normalized] = job }
+        addonJobs[normalized] = job
         return job
     }
 
