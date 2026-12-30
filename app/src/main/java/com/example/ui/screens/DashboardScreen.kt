@@ -1082,6 +1082,7 @@ private fun HomeCarouselSection(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(8.dp))
+                    .tvFocus(shape = RoundedCornerShape(8.dp), focusedBorderColor = AppAccentGold)
                     .clickable(onClick = onSeeAll)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
@@ -1209,6 +1210,7 @@ private fun MostWatchedChannelsSection(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(8.dp))
+                    .tvFocus(shape = RoundedCornerShape(8.dp), focusedBorderColor = AppAccentGold)
                     .clickable(onClick = onSeeAll)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
