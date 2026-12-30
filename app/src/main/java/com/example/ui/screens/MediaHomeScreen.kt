@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
@@ -85,24 +87,32 @@ fun MediaHomeScreen(
     var searchResults by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
 
-    val completePluginCatalog = remember(pluginItems, addonSections) {
-        val extractedItems = addonSections.flatMap { section ->
-            (section.state as? AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
-                MediaModel(
-                    id = "cs3:${section.addon.id}:${item.id}",
-                    title = item.title,
-                    posterUrl = item.logoUrl,
-                    backdropUrl = item.logoUrl,
-                    overview = item.groupName,
-                    streamVideoUrl = item.url,
-                    type = if (item.category.equals("SERIES", ignoreCase = true)) "series" else "movie",
-                    rating = 0.0,
-                    releaseDate = "",
-                    tmdbId = 0
-                )
+    // Merge potentially large CS3 catalogs away from the UI thread. This screen is
+    // entered directly from the TV home screen, so catalog mapping must not block first draw.
+    val completePluginCatalog by produceState(
+        initialValue = emptyList<MediaModel>(),
+        key1 = pluginItems,
+        key2 = addonSections
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val extractedItems = addonSections.flatMap { section ->
+                (section.state as? AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
+                    MediaModel(
+                        id = "cs3:${section.addon.id}:${item.id}",
+                        title = item.title,
+                        posterUrl = item.logoUrl,
+                        backdropUrl = item.logoUrl,
+                        overview = item.groupName,
+                        streamVideoUrl = item.url,
+                        type = if (item.category.equals("SERIES", ignoreCase = true)) "series" else "movie",
+                        rating = 0.0,
+                        releaseDate = "",
+                        tmdbId = 0
+                    )
+                }
             }
+            (pluginItems + extractedItems).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
         }
-        (pluginItems + extractedItems).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
 
     // Loaded server-approved addon items are part of the complete Movies/Series catalog.
