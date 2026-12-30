@@ -54,8 +54,9 @@ import kotlinx.coroutines.launch
 
 private enum class AdminSectionTab(val label: String, val icon: ImageVector, val testTag: String) {
     UPDATES("تحديث التطبيق", Icons.Default.SystemUpdate, "admin_tab_updates"),
-    UPLOAD_CS3("رفع CS3", Icons.Default.UploadFile, "admin_tab_upload_cs3"),
-    PLUGIN_LINKS("روابط الإضافات", Icons.Default.Hub, "admin_tab_plugin_links")
+    UPLOAD_CS3("إدارة CS3", Icons.Default.UploadFile, "admin_tab_upload_cs3"),
+    PLUGIN_LINKS("روابط الإضافات", Icons.Default.Hub, "admin_tab_plugin_links"),
+    LIVE_CHANNELS("إدارة القنوات", Icons.Default.LiveTv, "admin_tab_live_channels")
 }
 
 @Composable
@@ -63,12 +64,12 @@ fun AdminPanelScreen(
     viewModel: IPTVViewModel,
     onBack: () -> Unit
 ) {
-    val adminGold = Color(0xFFB30201)
-    val adminBgBlack = Color(0xFF020303)
-    val adminSurfaceDark = Color(0xFF17110D)
-    val adminSurfaceElevated = Color(0xFF512D1B)
-    val adminBorderDark = Color(0xFF58544B)
-    val adminTextMuted = Color(0xFFA6A3A4)
+    val adminGold = Color(0xFFD6B25E)
+    val adminBgBlack = Color(0xFF050607)
+    val adminSurfaceDark = Color(0xFF11151B)
+    val adminSurfaceElevated = Color(0xFF1B2028)
+    val adminBorderDark = Color(0xFF343B45)
+    val adminTextMuted = Color(0xFFAAB2BE)
 
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -114,7 +115,7 @@ fun AdminPanelScreen(
     }
 
     val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(Color(0xFF020303), Color(0xFF17110D), Color(0xFF020303))
+        colors = listOf(Color(0xFF050607), Color(0xFF11151B), Color(0xFF050607))
     )
 
     // Pre-fill existing app update data from Supabase
@@ -337,7 +338,7 @@ fun AdminPanelScreen(
             .testTag("admin_panel_root")
     ) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-            colors = listOf(Color(0x66A66131), Color(0x22512D1B), Color.Transparent),
+            colors = listOf(Color(0x44D6B25E), Color(0x181B2028), Color.Transparent),
             radius = 1050f
         )))
         Column(
@@ -699,6 +700,13 @@ fun AdminPanelScreen(
                             onUpdateRouting = { id, sections, manual -> viewModel.updatePluginRouting(id, sections, manual) },
                             onRetryPlugin = { id -> viewModel.pluginHost.retryPlugin(id) },
                             onDeletePlugin = { id -> viewModel.deletePlugin(id) }
+                        )
+                    }
+
+                    AdminSectionTab.LIVE_CHANNELS -> {
+                        AdminLiveChannelsSection(
+                            channels = supabaseLiveChannels,
+                            isBusy = pluginBusy || isSyncingLiveCatalog
                         )
                     }
 
