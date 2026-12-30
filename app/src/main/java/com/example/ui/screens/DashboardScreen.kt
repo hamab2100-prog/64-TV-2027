@@ -247,7 +247,8 @@ fun DashboardScreen(
                     onLiveClick = { onNavigateToCategory("LIVE") },
                     onMoviesClick = { onNavigateToCategory("MOVIE") },
                     onSeriesClick = { onNavigateToCategory("SERIES") },
-                    onFavoritesClick = { onNavigateToCategory("FAVORITES") }
+                    onFavoritesClick = { onNavigateToCategory("FAVORITES") },
+                    onQuranClick = { showMatchesOverlay = true }
                 )
             }
             Column(modifier = Modifier.fillMaxSize().weight(1f)) {
@@ -1335,7 +1336,8 @@ private fun HomeSideNavigationRail(
     onLiveClick: () -> Unit,
     onMoviesClick: () -> Unit,
     onSeriesClick: () -> Unit,
-    onFavoritesClick: () -> Unit
+    onFavoritesClick: () -> Unit,
+    onQuranClick: () -> Unit
 ) {
     val selected = currentCategory.uppercase(Locale.ROOT)
     Column(
@@ -1353,6 +1355,7 @@ private fun HomeSideNavigationRail(
         SideNavigationItem(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", selected == "MOVIE", "side_movies", onMoviesClick)
         SideNavigationItem(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "TV Shows", selected == "SERIES", "side_series", onSeriesClick)
         SideNavigationItem(Icons.Default.Favorite, if (isArabic) "المفضلة" else "Favorites", selected == "FAVORITES", "side_favorites", onFavoritesClick)
+        SideNavigationItem(Icons.Default.MenuBook, if (isArabic) "القرآن الكريم" else "Quran", false, "side_quran", onQuranClick)
     }
 }
 
