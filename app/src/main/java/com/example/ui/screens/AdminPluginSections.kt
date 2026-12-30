@@ -867,6 +867,7 @@ internal fun AdminLiveChannelsSection(
             putAll(ChannelVisibilityStore.visibilitySnapshot(context, channels.map { it.title }))
         }
     }
+    val channelCountByTitle = remember(channels) { channels.groupingBy { it.title }.eachCount() }
     var visibleCount by remember(channels) {
         mutableIntStateOf(channels.count { visibilityByTitle[it.title] ?: true })
     }
@@ -994,7 +995,10 @@ internal fun AdminLiveChannelsSection(
                                 checked = visible,
                                 onCheckedChange = {
                                     val wasVisible = visibilityByTitle[channel.title] ?: true
-                                    if (wasVisible != it) visibleCount += if (it) 1 else -1
+                                    if (wasVisible != it) {
+                                        val affectedCount = channelCountByTitle[channel.title] ?: 1
+                                        visibleCount += if (it) affectedCount else -affectedCount
+                                    }
                                     ChannelVisibilityStore.setVisible(context, channel.title, it)
                                     visibilityByTitle[channel.title] = it
                                 },
