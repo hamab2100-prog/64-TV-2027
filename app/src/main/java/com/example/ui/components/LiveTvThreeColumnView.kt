@@ -137,9 +137,11 @@ fun LiveTvThreeColumnView(
         )
     }
 
+    val context = LocalContext.current
     val unifiedLiveItems = remember(liveItems, allLoadedAddonItems) {
         (liveItems + allLoadedAddonItems)
             .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+            .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
     }
 
     val effectiveGroups = remember(unifiedLiveItems) {
@@ -196,7 +198,7 @@ fun LiveTvThreeColumnView(
                 )
             }
             selectedSpecialTab == "RECENT" -> recentChannels
-            selectedSpecialTab == "FAVORITES" -> ChannelAutoClassifier.classifyAll(favorites.filter { it.category == "LIVE" })
+            selectedSpecialTab == "FAVORITES" -> ChannelAutoClassifier.classifyAll(favorites.filter { it.category == "LIVE" && com.example.data.ChannelVisibilityStore.isVisible(context, it.title) })
             else -> {
                 if (effectiveActiveGroup == null) unifiedLiveItems
                 else unifiedLiveItems.filter { it.groupName == effectiveActiveGroup }
