@@ -269,7 +269,7 @@ fun DashboardScreen(
             displayedSeries.maxByOrNull { it.releaseDate }?.let { media ->
                 add(DashboardHeroSlide(
                     key = "series:${media.id}", kindLabel = if (isArabic) "أحدث مسلسل" else "LATEST SERIES",
-                    title = media.title, imageUrl = media.backdropUrl.ifBlank { media.posterUrl },
+                    title = media.title, imageUrl = media.backdropUrl, posterUrl = media.posterUrl,
                     year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
                 ))
             }
