@@ -1190,13 +1190,13 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val payload = org.json.JSONObject()
-                .put("p_latest_version_code", versionCode)
-                .put("p_update_url", cleanUpdateUrl)
+                .put("latest_version_code", versionCode)
+                .put("update_url", cleanUpdateUrl)
             val client = okhttp3.OkHttpClient.Builder()
                 .addInterceptor(com.example.util.SecurityInterceptor())
                 .build()
             val request = okhttp3.Request.Builder()
-                .url("${projectUrl.removeSuffix("/")}/rest/v1/rpc/publish_app_update")
+                .url("${projectUrl.removeSuffix("/")}/rest/v1/app_updates")
                 .post(
                     payload.toString().toRequestBody(
                         "application/json; charset=utf-8".toMediaType()
