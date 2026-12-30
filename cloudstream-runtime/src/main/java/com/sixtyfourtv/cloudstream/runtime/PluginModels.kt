@@ -145,7 +145,9 @@ data class RegisteredPluginRecord(
     val sha256: String = "",
     val pluginClassName: String = "",
     val apiVersion: Int = 1,
+    // Cryptographically verified signature only; signature-shaped ZIP entries are tracked separately.
     val hasSignature: Boolean = false,
+    val hasSignatureEntries: Boolean = false,
     val hasValidDex: Boolean = false,
     val dexMagic: String = "",
     val sizeBytes: Long = 0L,
@@ -362,7 +364,8 @@ data class PluginStaticReport(
     val manifestName: String,
     val manifestVersion: Int,
     val requiresResources: Boolean,
-    val error: String? = null
+    val error: String? = null,
+    val hasSignatureEntries: Boolean = false
 ) {
     val canLoadWithUserApproval: Boolean
         get() = isValidArchive && hasValidDex && pluginClassName.isNotBlank() && !requiresResources
