@@ -55,8 +55,8 @@ import com.example.data.LiveAddonSection
 import com.example.data.MediaModel
 import com.example.data.PlaylistItem
 
-private val DarkBackgroundColor = Color(0xFF0B0912)
-private val MediaAccent = Color(0xFFA78BFA)
+private val DarkBackgroundColor = Color(0xFF080807)
+private val MediaAccent = Color(0xFFD6B45A)
 
 @Composable
 fun MediaHomeScreen(
