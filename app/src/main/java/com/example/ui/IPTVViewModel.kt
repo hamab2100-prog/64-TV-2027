@@ -39,6 +39,19 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = PlaylistRepository(db.playlistDao())
     val subscriptionManager = SubscriptionManager(application)
     private val adminAuthRepository = SupabaseAdminAuthRepository(application)
+    private val supabaseLiveCatalogRepository = com.example.data.SupabaseLiveCatalogRepository()
+
+    private val _supabaseLiveChannels = MutableStateFlow<List<PlaylistItem>>(emptyList())
+    val supabaseLiveChannels: StateFlow<List<PlaylistItem>> = _supabaseLiveChannels.asStateFlow()
+
+    private val _supabaseLiveGroups = MutableStateFlow<List<String>>(emptyList())
+    val supabaseLiveGroups: StateFlow<List<String>> = _supabaseLiveGroups.asStateFlow()
+
+    private val _isSupabaseLiveLoading = MutableStateFlow(false)
+    val isSupabaseLiveLoading: StateFlow<Boolean> = _isSupabaseLiveLoading.asStateFlow()
+
+    private val _supabaseLiveError = MutableStateFlow<String?>(null)
+    val supabaseLiveError: StateFlow<String?> = _supabaseLiveError.asStateFlow()
 
     private val _isAdminAuthenticated = MutableStateFlow(false)
     val isAdminAuthenticated: StateFlow<Boolean> = _isAdminAuthenticated.asStateFlow()
@@ -688,6 +701,31 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             else -> _supabaseLiveAddonSections
         }
     }
+
+    fun adminAccessToken(): String? = adminAuthRepository.currentAccessToken()
+
+    fun loadSupabaseLiveCatalog(forceRefresh: Boolean = false) {
+        if (_isSupabaseLiveLoading.value && !forceRefresh) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isSupabaseLiveLoading.value = true
+            _supabaseLiveError.value = null
+            val result = supabaseLiveCatalogRepository.fetchCatalog()
+            result.onSuccess { catalog ->
+                _supabaseLiveChannels.value = catalog.channels
+                _supabaseLiveGroups.value = catalog.groups
+                _syncStatus.value = "تم تحديث كتالوج Supabase: ${catalog.channels.size} قناة"
+            }.onFailure { error ->
+                _supabaseLiveError.value = error.message ?: "تعذر تحميل كتالوج القنوات"
+                _syncStatus.value = _supabaseLiveError.value.orEmpty()
+            }
+            _isSupabaseLiveLoading.value = false
+        }
+    }
+
+    suspend fun resolveSupabaseLiveChannel(channel: PlaylistItem): Result<PlaylistItem> =
+        withContext(Dispatchers.IO) {
+            supabaseLiveCatalogRepository.resolveChannel(channel)
+        }
 
     private fun prettyAddonTitle(addon: com.example.data.SupabaseAddon): String {
         return addon.groupTitle.ifBlank { addon.name }.trim().ifBlank { addon.slug }
