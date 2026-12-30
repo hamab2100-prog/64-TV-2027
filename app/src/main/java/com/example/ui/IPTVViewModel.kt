@@ -755,7 +755,9 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun resolveSupabaseLiveChannel(channel: PlaylistItem): Result<PlaylistItem> =
         withContext(Dispatchers.IO) {
-            supabaseLiveCatalogRepository.resolveChannel(channel, pluginHost)
+            val token = adminAuthRepository.currentAccessToken()
+                ?: return@withContext Result.failure(IllegalStateException("سجّل دخول المدير لتشغيل القنوات."))
+            supabaseLiveCatalogRepository.resolveChannel(channel, pluginHost, token)
         }
 
     /**
@@ -1067,7 +1069,9 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch(Dispatchers.IO) {
                 _isResolvingPluginLink.value = true
                 _pluginPlaybackError.value = null
-                val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item)
+                val token = adminAuthRepository.currentAccessToken()
+                    ?: throw IllegalStateException("سجّل دخول المدير لتشغيل المحتوى.")
+                val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item, token)
                 _isResolvingPluginLink.value = false
                 resolved.onSuccess { playable -> setNowPlaying(playable) }
                     .onFailure { error ->
