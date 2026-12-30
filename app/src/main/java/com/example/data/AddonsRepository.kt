@@ -43,9 +43,8 @@ data class LiveAddonSection(
 )
 
 /**
- * Loads only approved/enabled addon metadata through the safe public RPC.
- * The addon-extractor Edge Function resolves private source URLs server-side and returns
- * catalog items without exposing repository or provider source URLs to the Android client.
+ * Loads approved addon metadata and published media metadata only.
+ * Provider playback URLs stay in private storage and are resolved after a viewer selects an item.
  */
 class AddonsRepository {
 
