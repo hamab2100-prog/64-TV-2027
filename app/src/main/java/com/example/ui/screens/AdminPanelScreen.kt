@@ -67,7 +67,6 @@ fun AdminPanelScreen(
 
     var activeTab by remember { mutableStateOf(AdminSectionTab.UPDATES) }
     var showAddonsScreen by remember { mutableStateOf(false) }
-    var addonsAdminSecret by remember { mutableStateOf("") }
 
     val pluginRegistry by viewModel.pluginRegistry.collectAsState()
     val pluginRuntimeStates by viewModel.pluginRuntimeStates.collectAsState()
@@ -255,9 +254,8 @@ fun AdminPanelScreen(
     if (showAddonsScreen) {
         AdminAddonsScreen(
             supabaseUrl = viewModel.supabaseUrl.value,
-            supabaseAnonKey = viewModel.supabaseKey.value,
-            adminSecret = addonsAdminSecret,
-            onAdminSecretChange = { addonsAdminSecret = it },
+            supabaseAnonKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY,
+            adminAccessToken = viewModel.adminAccessToken(),
             onBack = { showAddonsScreen = false }
         )
         return
