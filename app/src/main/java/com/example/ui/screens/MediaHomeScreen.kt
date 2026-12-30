@@ -1386,7 +1386,7 @@ fun AddonMediaSectionRow(
             is AddonChannelLoadState.Loading -> {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1F1F24),
+                    color = Color(0xFF211A30),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1413,7 +1413,7 @@ fun AddonMediaSectionRow(
             is AddonChannelLoadState.PendingSource -> {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1C1E26),
+                    color = Color(0xFF211A30),
                     border = BorderStroke(1.dp, accentGold.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1584,7 +1584,7 @@ private fun AddonMediaPosterCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF202026),
+        color = Color(0xFF211A30),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         modifier = Modifier
             .width(136.dp)
@@ -1601,7 +1601,7 @@ private fun AddonMediaPosterCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(110.dp)
-                    .background(Color(0xFF15151A)),
+                    .background(Color(0xFF171321)),
                 contentAlignment = Alignment.Center
             ) {
                 if (item.logoUrl.isNotBlank()) {
