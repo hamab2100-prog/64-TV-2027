@@ -184,6 +184,10 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val addonJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
+    // Central content coordinator: the manager-approved catalogs are loaded once here,
+    // never as a side effect of entering a presentation screen.
+    private val loadedAddonSections = mutableSetOf<String>()
+    private var selectedContentLoadJob: kotlinx.coroutines.Job? = null
 
     private val _language = MutableStateFlow(subscriptionManager.getLanguage())
     val language: StateFlow<String> = _language.asStateFlow()
@@ -324,6 +328,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             // Brief initial pause to let Compose draw the first frame cleanly, then sync CS3 plugins & updates
             kotlinx.coroutines.delay(250)
             refreshLivePlugins(force = false)
+            loadSelectedContentOnce(forceRefresh = false)
             launch(Dispatchers.IO) {
                 kotlinx.coroutines.delay(1000)
                 checkForUpdates()
@@ -793,6 +798,28 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         return addon.groupTitle.ifBlank { addon.name }.trim().ifBlank { addon.slug }
     }
 
+    /**
+     * Single entry point for loading content approved/enabled by Admin Room.
+     * Screens consume the resulting StateFlows and must not start network loading.
+     */
+    fun loadSelectedContentOnce(forceRefresh: Boolean = false) {
+        if (selectedContentLoadJob?.isActive == true && !forceRefresh) return
+        selectedContentLoadJob?.cancel()
+        selectedContentLoadJob = viewModelScope.launch(Dispatchers.IO) {
+            refreshLivePlugins(force = forceRefresh)
+            playlistSyncJob?.join()
+
+            // Supabase-approved add-on catalogs are fetched centrally for all display sections.
+            listOf("live_tv", "movies", "series").forEach { section ->
+                loadAddonsForSection(section, forceRefresh = forceRefresh)
+            }
+            addonJobs.values.toList().forEach { it.join() }
+
+            // The live catalog is also prepared centrally; Live TV only observes its StateFlows.
+            loadSupabaseLiveCatalog(forceRefresh = forceRefresh)
+        }
+    }
+
     fun loadAddonsForSection(section: String, forceRefresh: Boolean = false) {
         val normalized = when (section.trim().lowercase()) {
             "movies", "movie" -> "movies"
@@ -801,8 +828,10 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (forceRefresh) {
             addonJobs[normalized]?.cancel()
-        } else if (addonJobs[normalized]?.isActive == true) {
-            return
+            loadedAddonSections.remove(normalized)
+        } else {
+            if (normalized in loadedAddonSections) return
+            if (addonJobs[normalized]?.isActive == true) return
         }
 
         val targetFlow = sectionStateFlow(normalized)
@@ -856,6 +885,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 .distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
+            loadedAddonSections.add(normalized)
         }
     }
 
