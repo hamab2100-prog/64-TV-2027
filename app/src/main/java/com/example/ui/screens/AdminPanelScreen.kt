@@ -261,7 +261,16 @@ fun AdminPanelScreen(
             isLiveCatalogSyncing = isSyncingLiveCatalog,
             liveCatalogSyncMessage = liveCatalogSyncMessage,
             onSyncInstalledLivePlugins = { viewModel.syncInstalledLivePluginsToSupabase() },
-            onInstallAddon = { url -> viewModel.pluginHost.connectAndAddUrl(url) },
+            onInstallAddon = { url ->
+                val existing = viewModel.pluginHost.registry.value.plugins.firstOrNull {
+                    it.sourceUrl.equals(url, ignoreCase = true)
+                }
+                if (existing != null) {
+                    Result.success("الإضافة موجودة بالفعل على هذا الجهاز: ${existing.displayName}")
+                } else {
+                    viewModel.pluginHost.connectAndAddUrl(url)
+                }
+            },
             onBack = { showAddonsScreen = false }
         )
         return
