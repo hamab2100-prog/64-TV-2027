@@ -412,7 +412,7 @@ fun AdminPanelScreen(
                     label = "admin_section_cinematic_transition"
                 ) { selectedTab ->
                     when (selectedTab) {
-                    null -> {
+                    null, AdminSectionTab.OVERVIEW -> {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
