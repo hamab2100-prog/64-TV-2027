@@ -261,6 +261,7 @@ fun AdminPanelScreen(
             isLiveCatalogSyncing = isSyncingLiveCatalog,
             liveCatalogSyncMessage = liveCatalogSyncMessage,
             onSyncInstalledLivePlugins = { viewModel.syncInstalledLivePluginsToSupabase() },
+            onInstallAddon = { url -> viewModel.pluginHost.connectAndAddUrl(url) },
             onBack = { showAddonsScreen = false }
         )
         return
