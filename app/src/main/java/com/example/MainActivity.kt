@@ -633,14 +633,14 @@ class MainActivity : ComponentActivity() {
                                 ),
                             transitionSpec = {
                                 (slideInHorizontally(
-                                    animationSpec = tween(durationMillis = 2_200)
+                                    animationSpec = tween(durationMillis = 450)
                                 ) { fullWidth -> fullWidth / 5 } +
-                                    fadeIn(animationSpec = tween(durationMillis = 2_200)))
+                                    fadeIn(animationSpec = tween(durationMillis = 450)))
                                     .togetherWith(
                                         slideOutHorizontally(
-                                            animationSpec = tween(durationMillis = 2_200)
+                                            animationSpec = tween(durationMillis = 450)
                                         ) { fullWidth -> -fullWidth / 5 } +
-                                            fadeOut(animationSpec = tween(durationMillis = 2_200))
+                                            fadeOut(animationSpec = tween(durationMillis = 450))
                                     )
                             },
                             label = "64tv_screen_transition"
