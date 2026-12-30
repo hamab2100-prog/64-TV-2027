@@ -64,7 +64,7 @@ class SupabaseMediaCatalogRepository {
         }
     }
 
-    private fun postPlayback(payload: JSONObject): JSONObject {
+    private fun postPlayback(payload: JSONObject, accessToken: String): JSONObject {
         val request = Request.Builder()
             .url("${SupabaseAdminAuthRepository.PROJECT_URL.trimEnd('/')}/functions/v1/playback-api")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
