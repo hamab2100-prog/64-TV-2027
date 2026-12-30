@@ -252,7 +252,7 @@ class PluginHostController(private val appContext: Context) {
                     out.toByteArray()
                 } ?: return@withContext Result.failure(IllegalStateException("تعذر قراءة ملف الإضافة المحدد"))
 
-                val compat = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, classLoader = appContext.classLoader)
+                val compat = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, classLoader = appContext.classLoader, deviceApiLevel = android.os.Build.VERSION.SDK_INT)
                 val report = compat.toStaticReport()
                 if (!report.isValidArchive) {
                     return@withContext Result.failure(
@@ -922,7 +922,7 @@ class PluginHostController(private val appContext: Context) {
     ): Result<RegisteredPluginRecord> = withContext(Dispatchers.IO) {
         try {
             val bytes = fetchBytesBounded(sourceUrl, MAX_CS3_DOWNLOAD_BYTES)
-            val compat = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, classLoader = appContext.classLoader)
+            val compat = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, classLoader = appContext.classLoader, deviceApiLevel = android.os.Build.VERSION.SDK_INT)
             val report = compat.toStaticReport()
             if (!report.isValidArchive || !report.hasValidDex || report.pluginClassName.isBlank()) {
                 return@withContext Result.failure(
