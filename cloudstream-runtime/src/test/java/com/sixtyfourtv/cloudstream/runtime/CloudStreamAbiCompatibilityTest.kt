@@ -14,6 +14,7 @@ import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
+import com.lagradost.cloudstream3.VPNStatus
 import com.lagradost.cloudstream3.fixUrl
 import com.lagradost.cloudstream3.json
 import com.lagradost.cloudstream3.mapper
@@ -199,6 +200,18 @@ class CloudStreamAbiCompatibilityTest {
         // 11. TvType.Live enum field
         val tvType = Class.forName("com.lagradost.cloudstream3.TvType")
         assertEquals(TvType.Live, tvType.getField("Live").get(null))
+
+        // 12. VPNStatus enum and MainAPI getter used by CloudStream CS3 providers.
+        val vpnStatusClass = Class.forName("com.lagradost.cloudstream3.VPNStatus")
+        assertEquals(
+            listOf("None", "MightBeNeeded", "Torrent"),
+            vpnStatusClass.enumConstants.map { (it as Enum<*>).name }
+        )
+        assertEquals(
+            vpnStatusClass,
+            MainAPI::class.java.getMethod("getVpnStatus").returnType
+        )
+        assertEquals(VPNStatus.None, MainAPI().vpnStatus)
     }
 
     @Test
