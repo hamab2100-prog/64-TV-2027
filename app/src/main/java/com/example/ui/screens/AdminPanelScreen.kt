@@ -4,10 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -88,6 +91,7 @@ fun AdminPanelScreen(
 
     var activeTab by remember { mutableStateOf(AdminSectionTab.UPDATES) }
     var showAddonsScreen by remember { mutableStateOf(false) }
+    var isAddonsLeaving by remember { mutableStateOf(false) }
 
     val pluginRegistry by viewModel.pluginRegistry.collectAsState()
     val pluginRuntimeStates by viewModel.pluginRuntimeStates.collectAsState()
@@ -276,25 +280,45 @@ fun AdminPanelScreen(
     }
 
     if (showAddonsScreen) {
-        AdminAddonsScreen(
-            supabaseUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL,
-            supabaseAnonKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY,
-            adminAccessToken = viewModel.adminAccessToken(),
-            isLiveCatalogSyncing = isSyncingLiveCatalog,
-            liveCatalogSyncMessage = liveCatalogSyncMessage,
-            onSyncInstalledLivePlugins = { viewModel.syncInstalledLivePluginsToSupabase() },
-            onInstallAddon = { url ->
-                val existing = viewModel.pluginHost.registry.value.plugins.firstOrNull {
-                    it.sourceUrl.equals(url, ignoreCase = true)
+        AnimatedVisibility(
+            visible = !isAddonsLeaving,
+            enter = fadeIn(animationSpec = tween(durationMillis = 2200)) +
+                slideInVertically(animationSpec = tween(durationMillis = 2200)) { height -> height / 8 } +
+                scaleIn(initialScale = 0.97f, animationSpec = tween(durationMillis = 2200)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 2200)) +
+                slideOutVertically(animationSpec = tween(durationMillis = 2200)) { height -> height / 8 } +
+                scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 2200)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            AdminAddonsScreen(
+                supabaseUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL,
+                supabaseAnonKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY,
+                adminAccessToken = viewModel.adminAccessToken(),
+                isLiveCatalogSyncing = isSyncingLiveCatalog,
+                liveCatalogSyncMessage = liveCatalogSyncMessage,
+                onSyncInstalledLivePlugins = { viewModel.syncInstalledLivePluginsToSupabase() },
+                onInstallAddon = { url ->
+                    val existing = viewModel.pluginHost.registry.value.plugins.firstOrNull {
+                        it.sourceUrl.equals(url, ignoreCase = true)
+                    }
+                    if (existing != null) {
+                        Result.success("الإضافة موجودة بالفعل على هذا الجهاز: ${existing.displayName}")
+                    } else {
+                        viewModel.pluginHost.connectAndAddUrl(url)
+                    }
+                },
+                onBack = {
+                    if (!isAddonsLeaving) {
+                        isAddonsLeaving = true
+                        coroutineScope.launch {
+                            delay(2200)
+                            showAddonsScreen = false
+                            isAddonsLeaving = false
+                        }
+                    }
                 }
-                if (existing != null) {
-                    Result.success("الإضافة موجودة بالفعل على هذا الجهاز: ${existing.displayName}")
-                } else {
-                    viewModel.pluginHost.connectAndAddUrl(url)
-                }
-            },
-            onBack = { showAddonsScreen = false }
-        )
+            )
+        }
         return
     }
 
@@ -693,7 +717,7 @@ fun AdminPanelScreen(
                             onUpdateRouting = { id, sections, manual -> viewModel.updatePluginRouting(id, sections, manual) },
                             onRetryPlugin = { id -> viewModel.pluginHost.retryPlugin(id) },
                             onDeletePlugin = { id -> viewModel.deletePlugin(id) },
-                            onOpenSupabaseAddons = { showAddonsScreen = true }
+                            onOpenSupabaseAddons = { isAddonsLeaving = false; showAddonsScreen = true }
                         )
                     }
                     }
