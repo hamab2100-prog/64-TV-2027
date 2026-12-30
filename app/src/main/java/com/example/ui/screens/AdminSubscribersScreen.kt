@@ -43,6 +43,7 @@ private val subscriptionPlans = listOf(
     "lifetime" to "مدى الحياة"
 )
 
+// Manager-only subscription workspace: every grant is stored centrally in Supabase.
 @Composable
 internal fun AdminSubscribersScreen(
     adminAccessToken: String?,
