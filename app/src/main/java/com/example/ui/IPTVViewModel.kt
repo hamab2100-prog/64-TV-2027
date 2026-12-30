@@ -942,9 +942,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     fun retryLiveAddon(addonId: String) = retryAddonForSection("live_tv", addonId)
 
     fun refreshAllActiveAddons() {
-        refreshLivePlugins(force = true)
-        if (_isAdminAuthenticated.value) {
-            viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (_isAdminAuthenticated.value) {
                 val token = adminAuthRepository.currentAccessToken()
                 if (!token.isNullOrBlank()) {
                     val mediaCatalog = com.example.data.SupabaseMediaCatalogRepository()
@@ -958,12 +957,9 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-                loadAddonsForSection("movies", forceRefresh = true)
-                loadAddonsForSection("series", forceRefresh = true)
             }
-        } else {
-            loadAddonsForSection("movies", forceRefresh = true)
-            loadAddonsForSection("series", forceRefresh = true)
+            // All three sections refresh through the same coordinator after admin changes.
+            loadSelectedContentOnce(forceRefresh = true).join()
         }
     }
 
