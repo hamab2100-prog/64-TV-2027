@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -15,11 +17,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.tvFocus
+import com.example.data.PlaylistItem
+import com.example.data.ChannelVisibilityStore
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus
@@ -845,4 +850,129 @@ private fun sectionLabelAr(section: PluginSectionKey): String = when (section) {
     PluginSectionKey.LIVE -> "بث مباشر"
     PluginSectionKey.MOVIE -> "أفلام"
     PluginSectionKey.SERIES -> "مسلسلات"
+}
+
+
+@Composable
+internal fun AdminLiveChannelsSection(
+    channels: List<PlaylistItem>,
+    isBusy: Boolean
+) {
+    val context = LocalContext.current
+    var search by remember { mutableStateOf("") }
+    val visibilityRevision = ChannelVisibilityStore.revision
+    val visibleCount = channels.count { ChannelVisibilityStore.isVisible(context, it.title) }
+    val filtered = remember(channels, search, visibilityRevision) {
+        channels.filter {
+            search.isBlank() || it.title.contains(search, ignoreCase = true) ||
+                it.groupName.contains(search, ignoreCase = true)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
+            border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.4f)),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.LiveTv, contentDescription = null, tint = AdminGold, modifier = Modifier.size(26.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("إدارة ظهور القنوات", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("اختر القنوات التي تظهر للمشاهد في قسم البث المباشر", color = AdminTextMuted, fontSize = 11.sp)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AdminMetricPill("كل القنوات", channels.size.toString(), Modifier.weight(1f))
+                    AdminMetricPill("ظاهرة", visibleCount.toString(), Modifier.weight(1f))
+                    AdminMetricPill("مخفية", (channels.size - visibleCount).toString(), Modifier.weight(1f))
+                }
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth().testTag("admin_live_channel_search"),
+                    singleLine = true,
+                    label = { Text("ابحث عن قناة أو تصنيف") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = AdminGold) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedBorderColor = AdminGold, unfocusedBorderColor = AdminBorderDark,
+                        cursorColor = AdminGold
+                    )
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { channels.forEach { ChannelVisibilityStore.setVisible(context, it.title, true) } },
+                        enabled = !isBusy && channels.isNotEmpty(),
+                        modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
+                        border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.7f))
+                    ) { Text("إظهار الكل", color = AdminGold, fontWeight = FontWeight.Bold) }
+                    OutlinedButton(
+                        onClick = { channels.forEach { ChannelVisibilityStore.setVisible(context, it.title, false) } },
+                        enabled = !isBusy && channels.isNotEmpty(),
+                        modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
+                        border = BorderStroke(1.dp, AdminDangerRed.copy(alpha = 0.7f))
+                    ) { Text("إخفاء الكل", color = AdminDangerRed, fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+        if (channels.isEmpty()) {
+            EmptyPluginsCard(
+                title = "لا توجد قنوات محمّلة حالياً",
+                subtitle = "حمّل إضافة قنوات ثم حدّث قائمة البث المباشر لتتمكن من التحكم في ظهور كل قناة."
+            )
+        } else {
+            Text("قائمة القنوات (${filtered.size})", color = AdminGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                items(filtered, key = { it.id }) { channel ->
+                    val visible = ChannelVisibilityStore.isVisible(context, channel.title)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
+                        border = BorderStroke(1.dp, if (visible) AdminGold.copy(alpha = 0.28f) else AdminBorderDark),
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                contentDescription = null, tint = if (visible) AdminGold else AdminTextMuted)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(channel.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(channel.groupName, color = AdminTextMuted, fontSize = 10.sp,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(if (visible) "ظاهرة" else "مخفية",
+                                color = if (visible) AdminSuccessGreen else AdminTextMuted, fontSize = 10.sp)
+                            Switch(
+                                checked = visible,
+                                onCheckedChange = { ChannelVisibilityStore.setVisible(context, channel.title, it) },
+                                enabled = !isBusy,
+                                modifier = Modifier.testTag("admin_channel_visibility_${channel.id}")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminMetricPill(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = AdminBgBlack, shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, AdminBorderDark)) {
+        Column(Modifier.padding(horizontal = 9.dp, vertical = 8.dp)) {
+            Text(label, color = AdminTextMuted, fontSize = 10.sp)
+            Text(value, color = AdminGold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+    }
 }
