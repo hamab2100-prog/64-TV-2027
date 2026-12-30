@@ -257,11 +257,11 @@ fun AdminAddonsScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
                     modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))
                 ) {
                     if (busyId == "sync_media_catalog") {
-                        CircularProgressIndicator(Modifier.size(16.dp), color = Color.Black, strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
                     } else {
                         Icon(Icons.Default.CloudSync, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
@@ -296,7 +296,7 @@ fun AdminAddonsScreen(
                         busyId = null
                     }
                 }, enabled = client != null && repositoryName.isNotBlank() && repositoryUrl.startsWith("https://"),
-                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
                 modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("حفظ المستودع") }
             }
         }
@@ -323,7 +323,7 @@ fun AdminAddonsScreen(
                 Button(
                     onClick = onSyncInstalledLivePlugins,
                     enabled = client != null && !isLiveCatalogSyncing,
-                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
                 modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                     if (isLiveCatalogSyncing) {
                         CircularProgressIndicator(
