@@ -832,8 +832,22 @@ class MainActivity : ComponentActivity() {
                         // Seamlessly slides onto the screen whenever 'nowPlaying' has active media item
                         AnimatedVisibility(
                             visible = nowPlaying != null,
-                            enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-                            exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+                            enter = fadeIn(animationSpec = tween(durationMillis = 2200)) +
+                                slideInVertically(
+                                    animationSpec = tween(durationMillis = 2200)
+                                ) { fullHeight -> fullHeight / 8 } +
+                                scaleIn(
+                                    initialScale = 0.97f,
+                                    animationSpec = tween(durationMillis = 2200)
+                                ),
+                            exit = fadeOut(animationSpec = tween(durationMillis = 2200)) +
+                                slideOutVertically(
+                                    animationSpec = tween(durationMillis = 2200)
+                                ) { fullHeight -> fullHeight / 8 } +
+                                scaleOut(
+                                    targetScale = 1.02f,
+                                    animationSpec = tween(durationMillis = 2200)
+                                ),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             lastActiveChannel?.let { activeChannel ->
