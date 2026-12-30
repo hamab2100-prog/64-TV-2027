@@ -70,6 +70,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -116,7 +118,9 @@ import com.example.ui.theme.CinemaBorder
 import com.example.ui.theme.CinemaSurface
 import com.example.ui.theme.CinemaText
 import com.example.ui.theme.CinemaTextMuted
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -141,6 +145,7 @@ fun DashboardScreen(
     onNavigateToLogin: () -> Unit,
     onOpenMediaDetails: (MediaModel) -> Unit = {}
 ) {
+    SideEffect { com.example.util.AppDiagnostics.setCurrentScreen("Dashboard") }
     val currentLang by viewModel.language.collectAsState()
     val currentCategory by viewModel.currentCategory.collectAsState()
     val isSearchActive by viewModel.isSearchActive.collectAsState()
@@ -153,22 +158,36 @@ fun DashboardScreen(
     val movieAddonSections by viewModel.movieAddonSections.collectAsState()
     val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
     val context = LocalContext.current
-    val mostWatchedChannels = remember(allPlaylistItems, liveAddonSections, favoriteItems, com.example.data.ChannelVisibilityStore.revision) {
-        val cs3Live = liveAddonSections.flatMap { section ->
-            (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
+    val mostWatchedChannels by produceState(
+        initialValue = emptyList<PlaylistItem>(),
+        allPlaylistItems,
+        liveAddonSections,
+        favoriteItems,
+        com.example.data.ChannelVisibilityStore.revision
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val cs3Live = liveAddonSections.flatMap { section ->
+                (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
+            }
+            val legacyCs3Room = allPlaylistItems.filter {
+                it.category.equals("LIVE", ignoreCase = true) &&
+                    com.example.plugins.PluginHostController.isPluginRef(it.url)
+            }
+            val liveOnly = (cs3Live + legacyCs3Room).distinctBy { it.url }
+                .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
+            val favIds = favoriteItems.asSequence()
+                .filter { it.category.equals("LIVE", ignoreCase = true) }
+                .map { it.id }
+                .toSet()
+            val favorites = liveOnly.filter { it.id in favIds }
+                .sortedByDescending { it.logoUrl.startsWith("http", ignoreCase = true) }
+            val remaining = liveOnly.asSequence()
+                .filterNot { it.id in favIds }
+                .sortedByDescending { it.logoUrl.startsWith("http", ignoreCase = true) }
+                .take((20 - favorites.size.coerceAtMost(20)).coerceAtLeast(0))
+                .toList()
+            (favorites.take(20) + remaining).take(20)
         }
-        val legacyCs3Room = allPlaylistItems.filter {
-            it.category.equals("LIVE", ignoreCase = true) &&
-                com.example.plugins.PluginHostController.isPluginRef(it.url)
-        }
-        val liveOnly = (cs3Live + legacyCs3Room).distinctBy { it.url }
-            .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
-        val favIds = favoriteItems.filter { it.category.equals("LIVE", ignoreCase = true) }.map { it.id }.toSet()
-        val withPriority = liveOnly.sortedWith(
-            compareByDescending<PlaylistItem> { it.id in favIds }
-                .thenByDescending { it.logoUrl.startsWith("http", ignoreCase = true) }
-        )
-        withPriority.take(20)
     }
     val strings = AppStrings(currentLang)
     val isArabic = currentLang == "ar"
@@ -229,19 +248,9 @@ fun DashboardScreen(
             .take(5)
             .ifEmpty { displayedSeries.take(5) }
     }
-    var heroIndex by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(heroItems) {
-        heroIndex = 0
-        if (heroItems.size > 1) {
-            while (true) {
-                delay(6_000)
-                heroIndex = (heroIndex + 1) % heroItems.size
-            }
-        }
-    }
-
-    val activeHero = heroItems.getOrNull(heroIndex.coerceIn(0, (heroItems.size - 1).coerceAtLeast(0)))
+    // Keep the dashboard stable: rotating this state here used to recompose the entire
+    // screen every six seconds, including all navigation and content rows.
+    val activeHero = heroItems.firstOrNull()
 
     var searchTempQuery by remember { mutableStateOf("") }
     var showMenuDrawer by remember { mutableStateOf(false) }
