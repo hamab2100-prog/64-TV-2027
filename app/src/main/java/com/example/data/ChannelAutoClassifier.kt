@@ -57,8 +57,8 @@ object ChannelAutoClassifier {
     private val diacriticsRegex = Regex("[\\u064B-\\u065F\\u0670]")
     private val nonLetterOrNumberRegex = Regex("[^\\p{L}\\p{N}]+")
     private val whitespaceRegex = Regex("\\s+")
-    private val leadingDecorationRegex = Regex("""^\\s*[.\\-–—]+\\s*""")
-    private val edgeAsterisksRegex = Regex("""^\\*+|\\*+$""")
+    private val leadingDecorationRegex = Regex("""^\s*[.\-–—]+\s*""")
+    private val edgeAsterisksRegex = Regex("""^\*+|\*+$""")
 
     private val normalizedCountryRules = countryRules.map { rule ->
         CountryRule(rule.label, rule.markers.map(::normalize))
@@ -155,8 +155,8 @@ object ChannelAutoClassifier {
             "قنوات أخرى"
         } else {
             original
-                .replace(Regex("""^\*+|\*+$"""), "")
-                .replace(Regex("""^\s*[.\-–—]+\s*"""), "")
+                .replace(edgeAsterisksRegex, "")
+                .replace(leadingDecorationRegex, "")
                 .trim()
                 .ifBlank { "قنوات أخرى" }
         }
