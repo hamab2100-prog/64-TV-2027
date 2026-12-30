@@ -383,7 +383,7 @@ class MultiPluginManager(
                     val urlKey = item.itemUrl.trim()
                     if (urlKey.isEmpty()) return false
                     val seen = sectionSeenUrls.getOrPut(item.section) { linkedSetOf() }
-                    val dedupKey = "${item.categoryName.trim().lowercase()}|$urlKey"
+                    val dedupKey = "${item.categoryName.trim().lowercase()}|$urlKey|${item.title.trim().lowercase()}"
                     if (!seen.add(dedupKey)) {
                         totalDuplicatesDropped++
                         return false
@@ -900,10 +900,11 @@ class MultiPluginManager(
      */
     fun canonicalDedupeKey(section: PluginSectionKey, itemUrl: String, title: String = "", categoryName: String = ""): String {
         val normalizedUrl = canonicalizeDedupeUrl(itemUrl)
+        val normalizedTitle = title.trim().lowercase()
         return if (normalizedUrl.isNotBlank()) {
-            "${section.wireValue}|$normalizedUrl"
+            "${section.wireValue}|$normalizedUrl|title:$normalizedTitle"
         } else {
-            "${section.wireValue}|title:${title.trim().lowercase()}|${categoryName.trim().lowercase()}"
+            "${section.wireValue}|title:$normalizedTitle|${categoryName.trim().lowercase()}"
         }
     }
 
