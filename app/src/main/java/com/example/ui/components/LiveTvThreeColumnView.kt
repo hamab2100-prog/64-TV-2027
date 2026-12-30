@@ -45,6 +45,7 @@ import coil.request.ImageRequest
 import com.example.data.AddonChannelLoadState
 import com.example.data.LiveAddonSection
 import com.example.data.PlaylistItem
+import com.example.data.ChannelAutoClassifier
 import com.example.ui.theme.tvFocus
 import kotlinx.coroutines.delay
 import java.util.*
@@ -71,15 +72,40 @@ fun LiveTvThreeColumnView(
     modifier: Modifier = Modifier
 ) {
     val liveItems = remember(allItems) {
-        allItems.filter { it.category.equals("LIVE", ignoreCase = true) }
+        ChannelAutoClassifier.classifyAll(
+            allItems.filter { it.category.equals("LIVE", ignoreCase = true) }
+        )
     }
 
-    val effectiveGroups = remember(groupsList, liveItems) {
-        if (groupsList.isNotEmpty()) {
-            groupsList
-        } else {
-            liveItems.map { it.groupName.ifBlank { "عام" } }.distinct()
-        }
+    val allLoadedAddonItems = remember(addonSections) {
+        ChannelAutoClassifier.classifyAll(
+            addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
+                .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+        )
+    }
+
+    // A unified channel pool allows categories to span all enabled Live TV add-ons.
+    val unifiedLiveItems = remember(liveItems, allLoadedAddonItems) {
+        (liveItems + allLoadedAddonItems)
+            .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+    }
+
+    var topChannelSearchQuery by remember { mutableStateOf("") }
+    var isSearchDropdownExpanded by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+
+    val selectedAddonSection = remember(addonSections, selectedAddonId) {
+        selectedAddonId?.let { id -> addonSections.firstOrNull { it.addon.id == id } }
+    }
+    val selectedAddonItems = remember(selectedAddonSection) {
+        ChannelAutoClassifier.classifyAll(
+            (selectedAddonSection?.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
+        )
+    }
+    val categorySourceItems = if (selectedAddonSection != null) selectedAddonItems else unifiedLiveItems
+    val effectiveActiveGroup = activeGroup?.let { ChannelAutoClassifier.classifyGroup("", it) }
+    val effectiveGroups = remember(categorySourceItems) {
+        categorySourceItems.map { it.groupName.ifBlank { "قنوات أخرى" } }.distinct()
     }
 
     var topChannelSearchQuery by remember { mutableStateOf("") }
@@ -134,60 +160,28 @@ fun LiveTvThreeColumnView(
         }
     }
 
-    val allLoadedAddonItems = remember(addonSections) {
-        addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
-            .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
-    }
-
-    // Automatically select the first CS3 addon section when Room liveItems is empty so enabled Live TV plugins appear immediately.
-    LaunchedEffect(liveItems.isEmpty(), addonSections) {
-        if (liveItems.isEmpty() && selectedSpecialTab == "NONE" && activeGroup == null) {
-            val currentStillExists = selectedAddonId != null && addonSections.any { it.addon.id == selectedAddonId }
-            if (!currentStillExists) {
-                val firstLoaded = addonSections.firstOrNull {
-                    val st = it.state
-                    st is AddonChannelLoadState.Loaded && st.items.isNotEmpty()
-                }
-                val fallbackAddon = firstLoaded ?: addonSections.firstOrNull()
-                if (fallbackAddon != null) {
-                    selectedAddonId = fallbackAddon.addon.id
-                }
-            }
-        }
-    }
-
-    val selectedAddonSection = remember(addonSections, selectedAddonId) {
-        selectedAddonId?.let { id -> addonSections.firstOrNull { it.addon.id == id } }
-    }
-
-    val searchableLiveItems = remember(liveItems, allLoadedAddonItems) {
-        (liveItems + allLoadedAddonItems).distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
-    }
+    val searchableLiveItems = unifiedLiveItems
 
     val topSearchResults = remember(searchableLiveItems, topChannelSearchQuery) {
         if (topChannelSearchQuery.isBlank()) emptyList()
         else searchableLiveItems.filter { it.title.contains(topChannelSearchQuery, ignoreCase = true) }.take(12)
     }
 
-    val groupCounts = remember(liveItems) {
-        liveItems.groupBy { it.groupName }.mapValues { it.value.size }
+    val groupCounts = remember(categorySourceItems) {
+        categorySourceItems.groupBy { it.groupName }.mapValues { it.value.size }
     }
 
     val recentChannels = remember(searchableLiveItems) {
         searchableLiveItems.take(15)
     }
 
-    val currentChannelsList = remember(selectedSpecialTab, selectedAddonSection, activeGroup, liveItems, favorites, recentChannels) {
+    val currentChannelsList = remember(selectedSpecialTab, selectedAddonSection, effectiveActiveGroup, selectedAddonItems, unifiedLiveItems, favorites, recentChannels) {
+        val source = if (selectedAddonSection != null) selectedAddonItems else unifiedLiveItems
         when {
-            selectedAddonSection != null -> {
-                (selectedAddonSection.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
-            }
             selectedSpecialTab == "RECENT" -> recentChannels
-            selectedSpecialTab == "FAVORITES" -> favorites.filter { it.category == "LIVE" }
-            else -> {
-                if (activeGroup == null) liveItems
-                else liveItems.filter { it.groupName == activeGroup }
-            }
+            selectedSpecialTab == "FAVORITES" -> ChannelAutoClassifier.classifyAll(favorites.filter { it.category == "LIVE" })
+            effectiveActiveGroup == null -> source
+            else -> source.filter { it.groupName == effectiveActiveGroup }
         }
     }
 
@@ -227,7 +221,7 @@ fun LiveTvThreeColumnView(
     BackHandler(enabled = true) {
         if (isFullscreenPlayer) {
             isFullscreenPlayer = false
-        } else if (selectedAddonId != null || activeGroup != null || selectedSpecialTab != "NONE") {
+        } else if (selectedAddonId != null || effectiveActiveGroup != null || selectedSpecialTab != "NONE") {
             selectedAddonId = null
             onSelectGroup(null)
             selectedSpecialTab = "NONE"
@@ -541,14 +535,13 @@ fun LiveTvThreeColumnView(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            if (liveItems.isNotEmpty()) {
+                            if (categorySourceItems.isNotEmpty()) {
                                 item {
                                     CategoryRowItem(
                                         title = "الكل",
-                                        badgeText = "${liveItems.size}",
-                                        isSelected = selectedAddonId == null && selectedSpecialTab == "NONE" && activeGroup == null,
+                                        badgeText = "${categorySourceItems.size}",
+                                        isSelected = effectiveActiveGroup == null && selectedSpecialTab == "NONE",
                                         onClick = {
-                                            selectedAddonId = null
                                             selectedSpecialTab = "NONE"
                                             onSelectGroup(null)
                                         }
@@ -556,7 +549,7 @@ fun LiveTvThreeColumnView(
                                 }
                             }
                             itemsIndexed(effectiveGroups) { _, groupName ->
-                                val isSelected = selectedAddonId == null && selectedSpecialTab == "NONE" && activeGroup == groupName
+                                val isSelected = selectedSpecialTab == "NONE" && effectiveActiveGroup == groupName
                                 val count = groupCounts[groupName] ?: 0
                                 CategoryRowItem(
                                     title = groupName,
@@ -569,7 +562,7 @@ fun LiveTvThreeColumnView(
                                     }
                                 )
                             }
-                            if (addonSections.isNotEmpty()) {
+                            if (selectedAddonId == null && addonSections.isNotEmpty()) {
                                 itemsIndexed(addonSections, key = { _, s -> "addon_${s.addon.id}" }) { _, section ->
                                     val badge = when (val st = section.state) {
                                         is AddonChannelLoadState.Loading -> "..."
@@ -879,19 +872,19 @@ fun LiveTvThreeColumnView(
                                     .background(Color.Black)
                             }
                         ) {
-                            val sameSectionTitle = remember(selectedSpecialTab, previewChannel.groupName, activeGroup) {
+                            val sameSectionTitle = remember(selectedSpecialTab, previewChannel.groupName, effectiveActiveGroup) {
                                 when (selectedSpecialTab) {
                                     "FAVORITES" -> "المفضلة"
                                     "RECENT" -> "المشاهدة مؤخراً"
-                                    else -> previewChannel.groupName.ifBlank { activeGroup ?: "القنوات المباشرة" }
+                                    else -> previewChannel.groupName.ifBlank { effectiveActiveGroup ?: "القنوات المباشرة" }
                                 }
                             }
-                            val sameSectionChannels = remember(selectedSpecialTab, previewChannel.groupName, liveItems, currentChannelsList) {
+                            val sameSectionChannels = remember(selectedSpecialTab, previewChannel.groupName, categorySourceItems, currentChannelsList) {
                                 when (selectedSpecialTab) {
                                     "FAVORITES", "RECENT" -> currentChannelsList
                                     else -> {
                                         if (previewChannel.groupName.isNotBlank()) {
-                                            liveItems.filter { it.groupName.equals(previewChannel.groupName, ignoreCase = true) }
+                                            categorySourceItems.filter { it.groupName.equals(previewChannel.groupName, ignoreCase = true) }
                                                 .ifEmpty { currentChannelsList }
                                         } else {
                                             currentChannelsList
