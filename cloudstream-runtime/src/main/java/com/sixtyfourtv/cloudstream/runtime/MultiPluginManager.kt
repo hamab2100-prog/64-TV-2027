@@ -154,6 +154,9 @@ class AndroidCs3ProviderLoader(
                     }
                 }
 
+                // Vavoo exposes multiple regional groups; 64 TV intentionally enables Arabia only.
+                VavooRegionPolicy.enforceArabicOnly(context.applicationContext, pluginClassName)
+
                 if (plugin is Plugin) {
                     plugin.load(context.applicationContext)
                 } else {
