@@ -613,7 +613,7 @@ class MultiPluginManager(
 
                 val nowMs = System.currentTimeMillis()
                 runtimeDetectedSections.addAll(sectionBuckets.keys)
-                val previousSnapshots = _states.value[record.pluginId]?.sections.orEmpty()
+                val previousSnapshots = if (hadAnyCache) cachedSections.toMap() else emptyMap()
                 // A partial refresh must not replace a previously complete catalog with only
                 // the subset fetched before one provider/page failed.
                 val snapshotsToPersist = if (partialErrors > 0) {
@@ -656,7 +656,7 @@ class MultiPluginManager(
                             page1CompleteMs = page1CompleteMs,
                             fullSyncDurationMs = totalDuration,
                             pagesFetched = sectionPages.values.sum(),
-                            uniqueItemsCount = finalCount,
+                            uniqueItemsCount = snapshotsToPersist.values.sumOf { it.items.size },
                             duplicatesDropped = totalDuplicatesDropped,
                             servedFromCache = hadAnyCache,
                             partialErrors = partialErrors,
