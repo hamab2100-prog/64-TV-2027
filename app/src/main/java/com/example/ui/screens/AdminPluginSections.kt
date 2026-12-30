@@ -711,7 +711,7 @@ private fun PluginManagementCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "تنبيه أمني: هذه الإضافة غير موقّعة وقد تكون من مصدر غير موثوق. بصمة SHA-256 تتحقق من سلامة الملف فقط ولا تثبت هوية الناشر، ومحمّل PathClassLoader ليس بيئة عزل أمني.",
+                        text = "تنبيه أمني: لم يتم التحقق تشفيرياً من توقيع ناشر هذه الإضافة. بصمة SHA-256 تتحقق من سلامة الملف فقط ولا تثبت هوية الناشر، وكود CS3 يعمل داخل عملية التطبيق وليس في بيئة عزل.",
                         color = AdminWarningAmber,
                         fontSize = 10.sp,
                         lineHeight = 15.sp,
