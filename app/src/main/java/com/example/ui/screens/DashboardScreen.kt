@@ -505,7 +505,7 @@ fun DashboardScreen(
                                     onClick = onNavigateToSettings,
                                     modifier = Modifier
                                         .tvFocus(shape = CircleShape, scaleOnFocus = true)
-                                        .testTag("settings_btn")
+                                        .testTag("home_settings_btn")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Settings,
