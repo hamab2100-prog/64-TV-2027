@@ -56,7 +56,7 @@ Deno.serve(async(req:Request)=>{
     const secret=readSecret("SUPABASE_SECRET_KEYS","SUPABASE_SERVICE_ROLE_KEY");
     const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
     const {data:isAdmin,error:adminError}=await db.rpc("check_64tv_admin",{p_user_id:userData.user.id});
-    if(adminError||isAdmin!==true)return reply(403,{ok:false,error:"admin_required"});
+    if(adminError||!["owner","admin"].includes(String(isAdmin??"")))return reply(403,{ok:false,error:"admin_required"});
     const raw=await req.text();if(raw.length>1024)return reply(413,{ok:false,error:"request_too_large"});
     let body:Record<string,unknown>;try{body=JSON.parse(raw);}catch{return reply(400,{ok:false,error:"invalid_json"});}
     const section=str(body.section,20).toLowerCase();
@@ -102,7 +102,7 @@ Deno.serve(async(req:Request)=>{
     await db.rpc("log_64tv_security_event",{
       p_actor_id:userData.user.id,p_action:"media.catalog.sync",
       p_reason:"section="+section+"; saved="+saved+"; sources="+sources+"; skipped="+skipped,
-      p_role:"admin"
+      p_role:String(isAdmin)
     });
     return reply(200,{ok:true,section,addons_seen:addons.length,saved,sources,skipped});
   }catch{return reply(500,{ok:false,error:"internal_error"});}
