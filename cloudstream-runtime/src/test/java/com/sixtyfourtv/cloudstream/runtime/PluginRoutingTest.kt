@@ -231,6 +231,28 @@ class PluginRoutingTest {
     }
 
     @Test
+    fun canonicalDeduplicationPreservesLiveAliasesButCollapsesVodAliases() {
+        val manager = MultiPluginManager(
+            providerLoader = { emptyList() },
+            cacheStore = InMemoryPluginCacheStore()
+        )
+        val url = "https://example.invalid/shared/item/"
+        assertTrue(
+            manager.canonicalDedupeKey(PluginSectionKey.LIVE, url, "Channel One") !=
+                manager.canonicalDedupeKey(PluginSectionKey.LIVE, url, "Channel Two")
+        )
+        assertEquals(
+            manager.canonicalDedupeKey(PluginSectionKey.MOVIE, url, "Film One"),
+            manager.canonicalDedupeKey(PluginSectionKey.MOVIE, url, "Film Two")
+        )
+        assertEquals(
+            manager.canonicalDedupeKey(PluginSectionKey.SERIES, url, "Series One"),
+            manager.canonicalDedupeKey(PluginSectionKey.SERIES, url, "Series Two")
+        )
+        manager.shutdown()
+    }
+
+    @Test
     fun registryStorePersistsManualRoutingAndReadsLegacyJsonWithoutRoutingFields() {
         val file = tempDir.newFile("cloudstream_registry.json")
         // Simulate an older registry file written before routing fields existed
