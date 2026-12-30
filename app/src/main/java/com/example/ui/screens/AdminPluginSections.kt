@@ -861,13 +861,17 @@ internal fun AdminLiveChannelsSection(
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
     val visibilityRevision = ChannelVisibilityStore.revision
-    val visibleCount = channels.count { ChannelVisibilityStore.isVisible(context, it.title) }
-    val filtered = remember(channels, search, visibilityRevision) {
+    val visibilitySnapshot = remember(channels, visibilityRevision) {
+        ChannelVisibilityStore.visibilitySnapshot(context, channels.map { it.title })
+    }
+    val visibleCount = channels.count { visibilitySnapshot[it.title] ?: true }
+    val filtered = remember(channels, search) {
         channels.filter {
             search.isBlank() || it.title.contains(search, ignoreCase = true) ||
                 it.groupName.contains(search, ignoreCase = true)
         }
     }
+    val channelListState = androidx.compose.foundation.lazy.rememberLazyListState()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -904,13 +908,13 @@ internal fun AdminLiveChannelsSection(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        onClick = { channels.forEach { ChannelVisibilityStore.setVisible(context, it.title, true) } },
+                        onClick = { ChannelVisibilityStore.setAllVisible(context, channels.map { it.title }, true) },
                         enabled = !isBusy && channels.isNotEmpty(),
                         modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.7f))
                     ) { Text("إظهار الكل", color = AdminGold, fontWeight = FontWeight.Bold) }
                     OutlinedButton(
-                        onClick = { channels.forEach { ChannelVisibilityStore.setVisible(context, it.title, false) } },
+                        onClick = { ChannelVisibilityStore.setAllVisible(context, channels.map { it.title }, false) },
                         enabled = !isBusy && channels.isNotEmpty(),
                         modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminDangerRed.copy(alpha = 0.7f))
@@ -926,11 +930,12 @@ internal fun AdminLiveChannelsSection(
         } else {
             Text("قائمة القنوات (${filtered.size})", color = AdminGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             LazyColumn(
+                state = channelListState,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(filtered, key = { it.id }) { channel ->
-                    val visible = ChannelVisibilityStore.isVisible(context, channel.title)
+                    val visible = visibilitySnapshot[channel.title] ?: true
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
@@ -956,7 +961,7 @@ internal fun AdminLiveChannelsSection(
                                 checked = visible,
                                 onCheckedChange = { ChannelVisibilityStore.setVisible(context, channel.title, it) },
                                 enabled = !isBusy,
-                                modifier = Modifier.testTag("admin_channel_visibility_${channel.id}")
+                                modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp)).testTag("admin_channel_visibility_${channel.id}")
                             )
                         }
                     }
