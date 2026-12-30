@@ -112,15 +112,15 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val AppBgTop = Color(0xFF151517)
-private val AppBgMid = Color(0xFF0B0B0D)
-private val AppBgDeep = Color(0xFF050506)
-private val AppSurface = Color(0xFF17171B)
-private val AppBorder = Color(0xFF393940)
+private val AppBgTop = Color(0xFF211B32)
+private val AppBgMid = Color(0xFF110F1B)
+private val AppBgDeep = Color(0xFF07070B)
+private val AppSurface = Color(0xFF181522)
+private val AppBorder = Color(0xFF443B58)
 private val AppTextPrimary = Color(0xFFF0F4FF)
 private val AppTextMuted = Color(0xFFA6A6AE)
-private val AppAccentGold = Color(0xFFE50914)
-private val AppAccentOrange = Color(0xFFFF4545)
+private val AppAccentGold = Color(0xFFA78BFA)
+private val AppAccentOrange = Color(0xFFC4B5FD)
 
 @Composable
 fun DashboardScreen(
