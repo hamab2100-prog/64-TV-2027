@@ -38,7 +38,7 @@ import com.example.data.TvSeriesDetails
 import com.example.ui.theme.tvFocus
 
 private val DarkBackgroundColor = Color(0xFF0B0912)
-private val NetflixRed = Color(0xFFA78BFA)
+private val MediaAccent = Color(0xFFA78BFA)
 
 data class MediaServer(
     val id: Int,
@@ -212,7 +212,7 @@ fun MediaDetailsScreen(
                 ) {
                     // Type Badge
                     Surface(
-                        color = if (media.type == "series") Color(0xFFB9A1FF) else NetflixRed,
+                        color = if (media.type == "series") Color(0xFFB9A1FF) else MediaAccent,
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Row(
@@ -319,7 +319,7 @@ fun MediaDetailsScreen(
                         Icon(
                             imageVector = Icons.Default.Dvr,
                             contentDescription = null,
-                            tint = NetflixRed,
+                            tint = MediaAccent,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -351,7 +351,7 @@ fun MediaDetailsScreen(
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = NetflixRed,
+                                    selectedContainerColor = MediaAccent,
                                     containerColor = Color(0xFF2A2140)
                                 ),
                                 shape = RoundedCornerShape(16.dp),
@@ -391,7 +391,7 @@ fun MediaDetailsScreen(
                             if (isLoadingDetails) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
-                                    color = NetflixRed,
+                                    color = MediaAccent,
                                     strokeWidth = 2.dp
                                 )
                             }
@@ -457,7 +457,7 @@ fun MediaDetailsScreen(
                                         selectedEpisode = epNum
                                     },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isSelected) NetflixRed else Color(0xFF2A2140),
+                                        containerColor = if (isSelected) MediaAccent else Color(0xFF2A2140),
                                         contentColor = Color.White
                                     ),
                                     shape = RoundedCornerShape(8.dp),
@@ -501,7 +501,7 @@ fun MediaDetailsScreen(
                             elevationDp = 20.dp
                         ),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = NetflixRed,
+                        containerColor = MediaAccent,
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(12.dp)
