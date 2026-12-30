@@ -603,6 +603,8 @@ fun DashboardScreen(
                     HomeCarouselSection(
                         title = if (isArabic) "مجموعات الأفلام" else "Collections",
                         seeAllLabel = if (isArabic) "عرض الكل" else "See all",
+                        emptyLabel = if (isArabic) "لا توجد أفلام من الإضافات المفعّلة حالياً" else "No movies from enabled plugins yet",
+                        emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
                         items = displayedMovies,
                         isPortrait = isPortrait,
                         onSeeAll = { onNavigateToCategory("MOVIE") },
@@ -630,6 +632,8 @@ fun DashboardScreen(
                     HomeCarouselSection(
                         title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
                         seeAllLabel = if (isArabic) "عرض الكل" else "See all",
+                        emptyLabel = if (isArabic) "لا توجد مسلسلات من الإضافات المفعّلة حالياً" else "No series from enabled plugins yet",
+                        emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
                         items = displayedSeries,
                         isPortrait = isPortrait,
                         onSeeAll = { onNavigateToCategory("SERIES") },
@@ -1051,6 +1055,8 @@ private fun HeroActionButton(
 private fun HomeCarouselSection(
     title: String,
     seeAllLabel: String,
+    emptyLabel: String,
+    emptyHint: String,
     items: List<MediaModel>,
     isPortrait: Boolean,
     onSeeAll: () -> Unit,
@@ -1089,17 +1095,33 @@ private fun HomeCarouselSection(
             }
         }
 
-        val cardWidth = if (isPortrait) 114.dp else 138.dp
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            itemsIndexed(items, key = { idx, item -> "${item.id}_${idx}" }) { _, media ->
-                PosterCardItem(
-                    media = media,
-                    modifier = Modifier.width(cardWidth),
-                    onClick = { onItemClick(media) }
-                )
+        if (items.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppSurface.copy(alpha = 0.92f))
+                    .border(1.dp, AppBorder.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(emptyLabel, color = AppTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(emptyHint, color = AppTextMuted, fontSize = 11.sp)
+            }
+        } else {
+            val cardWidth = if (isPortrait) 114.dp else 138.dp
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(items, key = { idx, item -> "${item.id}_${idx}" }) { _, media ->
+                    PosterCardItem(
+                        media = media,
+                        modifier = Modifier.width(cardWidth),
+                        onClick = { onItemClick(media) }
+                    )
+                }
             }
         }
     }
