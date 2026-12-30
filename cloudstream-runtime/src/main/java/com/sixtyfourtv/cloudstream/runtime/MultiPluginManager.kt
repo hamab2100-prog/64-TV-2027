@@ -489,10 +489,49 @@ class MultiPluginManager(
                         } catch (ce: CancellationException) {
                             throw ce
                         } catch (e: Exception) {
-                            partialErrors++
-                            val detail = "PAGE1 provider=${api.name} category=${entry.name}: ${describeFailure(e)}"
-                            failureDetails.add(detail)
-                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
+                            // Vavoo's Arabia category can fail when its category-specific response
+                            // omits the expected JSON "items" array. Retry once through the provider's
+                            // default page request; VavooRegionPolicy still limits its data to Arabia.
+                            var recoveredByDefaultRequest = false
+                            var fallbackFailure: String? = null
+                            if (api.name.equals("Vavoo", ignoreCase = true) && isMissingItemsJsonError(e)) {
+                                try {
+                                    val fallbackRequest = MainPageRequest(api.name, "", false)
+                                    val fallbackResponse = api.getMainPage(1, fallbackRequest)
+                                    if (fallbackResponse != null) {
+                                        val hasProviderItems = fallbackResponse.items.any { it.list.isNotEmpty() }
+                                        ingestHomePageResponse(record, api, fallbackSection, fallbackResponse, ::addItem)
+                                        if (hasProviderItems) {
+                                            recoveredByDefaultRequest = true
+                                            if (firstResultMs == 0L) {
+                                                firstResultMs = System.currentTimeMillis() - syncStartMs
+                                            }
+                                            val fallbackSections = fallbackResponse.items
+                                                .flatMap { list -> list.list.map { classifyItemSection(it, fallbackSection) } }
+                                                .toSet()
+                                                .ifEmpty { setOf(fallbackSection) }
+                                            fallbackSections.forEach { sec -> sectionPages[sec] = (sectionPages[sec] ?: 0) + 1 }
+                                            if (fallbackResponse.hasNext && maxPagesPerSection > 1) {
+                                                remainingCursors.add(PageCursor(api, fallbackRequest, true, fallbackSection))
+                                            } else {
+                                                stopReasons.add("vavoo_default_fallback_hasNext_false")
+                                            }
+                                            log("$SYNC_TAG plugin=${record.pluginId} Vavoo category request recovered by default page request")
+                                        }
+                                    }
+                                } catch (fallbackError: Exception) {
+                                    fallbackFailure = "Vavoo default-request fallback: ${describeFailure(fallbackError)}"
+                                } catch (fallbackError: LinkageError) {
+                                    fallbackFailure = "Vavoo default-request fallback linkage: ${describeFailure(fallbackError)}"
+                                }
+                            }
+                            if (!recoveredByDefaultRequest) {
+                                partialErrors++
+                                val detail = "PAGE1 provider=${api.name} category=${entry.name}: ${describeFailure(e)}" +
+                                    (fallbackFailure?.let { " | $it" } ?: "")
+                                failureDetails.add(detail)
+                                log("$SYNC_TAG plugin=${record.pluginId} $detail")
+                            }
                         } catch (e: LinkageError) {
                             partialErrors++
                             val detail = "PAGE1_LINKAGE provider=${api.name} category=${entry.name}: ${describeFailure(e)}"
@@ -1217,6 +1256,13 @@ class MultiPluginManager(
                 iconUrl = record.iconUrl
             )
             current + (record.pluginId to transform(prev))
+        }
+    }
+
+    private fun isMissingItemsJsonError(error: Throwable): Boolean {
+        return generateSequence(error) { it.cause }.any { cause ->
+            cause::class.java.simpleName.equals("JSONException", ignoreCase = true) ||
+                cause.message.orEmpty().contains("No value for items", ignoreCase = true)
         }
     }
 
