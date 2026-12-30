@@ -240,7 +240,7 @@ fun LiveTvThreeColumnView(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0C1421))
+            .background(Color(0xFF08080C))
             .padding(
                 horizontal = if (isFullscreenPlayer) 0.dp else 12.dp,
                 vertical = if (isFullscreenPlayer) 0.dp else 8.dp
@@ -290,7 +290,7 @@ fun LiveTvThreeColumnView(
                             .border(
                                 1.5.dp,
                                 androidx.compose.ui.graphics.Brush.sweepGradient(
-                                    listOf(Color(0xFFE50914), Color(0xFFFF8800), Color(0xFFE50914))
+                                    listOf(Color(0xFFA78BFA), Color(0xFFC4B5FD), Color(0xFFE50914))
                                 ),
                                 CircleShape
                             ),
@@ -673,7 +673,7 @@ fun LiveTvThreeColumnView(
                                                     Icon(
                                                         imageVector = Icons.Default.Refresh,
                                                         contentDescription = "إعادة محاولة تحميل الإضافة",
-                                                        tint = Color(0xFF0A1228),
+                                                        tint = Color(0xFF17131F),
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                     Spacer(modifier = Modifier.width(6.dp))
