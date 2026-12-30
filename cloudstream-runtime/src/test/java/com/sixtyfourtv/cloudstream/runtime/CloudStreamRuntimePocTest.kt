@@ -227,7 +227,7 @@ class CloudStreamRuntimePocTest {
     }
 
     @Test
-    fun staticInspectorAndSecurityPolicyBlockUnsignedAndTamperedArchives() {
+    fun staticInspectorAndSecurityPolicyRequireExactShaApprovalForUnverifiedPackages() {
         val fakeDex = byteArrayOf(
             'd'.code.toByte(), 'e'.code.toByte(), 'x'.code.toByte(), '\n'.code.toByte(),
             '0'.code.toByte(), '3'.code.toByte(), '5'.code.toByte(), 0.toByte(),
@@ -249,8 +249,9 @@ class CloudStreamRuntimePocTest {
         assertEquals("com.yacin.YacineTVPlugin", unsignedInspection.manifest?.pluginClassName)
         assertEquals(6, unsignedInspection.manifest?.version)
         assertFalse(unsignedInspection.hasSignature)
+        assertFalse(unsignedInspection.hasSignatureEntries)
 
-        // Default policy MUST reject unsigned archives even when SHA-256 matches
+        // A policy requiring a verified signature must reject an unsigned package.
         val strictPolicy = RuntimeSecurityPolicy(
             listOf(
                 AllowedPluginEntry(
@@ -263,7 +264,7 @@ class CloudStreamRuntimePocTest {
         )
         val unsignedDecision = strictPolicy.evaluate(unsignedInspection)
         assertFalse(unsignedDecision.allowed)
-        assertTrue(unsignedDecision.reasons.any { it.contains("Unsigned plugin rejected") })
+        assertTrue(unsignedDecision.reasons.any { it.contains("cryptographically verified signature") || it.contains("Explicit approval") })
 
         // Tampered hash must be rejected even if signature exists
         val signedCs3 = buildZip(
@@ -274,25 +275,29 @@ class CloudStreamRuntimePocTest {
             )
         )
         val signedInspection = Cs3StaticInspector.inspectBytes(signedCs3)
-        assertTrue(signedInspection.hasSignature)
+        assertFalse(signedInspection.hasSignature)
+        assertTrue(signedInspection.hasSignatureEntries)
         val hashMismatchDecision = strictPolicy.evaluate(signedInspection)
         assertFalse(hashMismatchDecision.allowed)
         assertTrue(hashMismatchDecision.reasons.any { it.contains("SHA-256 mismatch") })
 
-        // Matching allowlist + SHA-256 + signature passes static gate
+        // A matching approved SHA-256 allows an unverified package when signature enforcement is not requested.
         val matchingPolicy = RuntimeSecurityPolicy(
             listOf(
                 AllowedPluginEntry(
                     internalName = "Yacintv",
                     pluginClassName = "com.yacin.YacineTVPlugin",
                     expectedSha256 = signedInspection.sha256,
-                    requireSignature = true
+                    requireSignature = false
                 )
             )
         )
-        val allowedDecision = matchingPolicy.evaluate(signedInspection)
+        val allowedDecision = matchingPolicy.evaluate(
+            signedInspection,
+            userApprovedSha256 = signedInspection.sha256
+        )
         assertTrue(allowedDecision.allowed)
-        assertTrue(allowedDecision.sandboxWarning.contains("NOT a sandbox"))
+        assertTrue(allowedDecision.sandboxWarning.contains("not a sandbox", ignoreCase = true))
 
         // Zip-slip path must be rejected
         val zipSlipBytes = buildZip(mapOf("../evil.dex" to fakeDex))
