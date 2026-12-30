@@ -869,8 +869,19 @@ class MultiPluginManager(
             .filter { it.stage != PluginLoadStage.DISABLED }
             .forEach { state ->
                 val record = activeRecords[state.pluginId]
-                if (record != null && !record.allowsSection(section)) {
-                    return@forEach
+                if (record != null) {
+                    // Provider supportedTypes and fetched section snapshots are authoritative
+                    // in automatic mode; a stale manifest tvTypes list must not hide valid items.
+                    // Manual Admin Room routing is intentionally strict.
+                    val runtimeSections = state.detectedSections + state.sections.keys
+                    val allowedSections = if (record.isManualRouting) {
+                        record.effectiveSections()
+                    } else {
+                        record.effectiveSections() + runtimeSections
+                    }
+                    if ((record.isManualRouting || allowedSections.isNotEmpty()) &&
+                        section !in allowedSections
+                    ) return@forEach
                 }
                 val items = state.sections[section]?.items.orEmpty()
                 items.forEach { item ->
