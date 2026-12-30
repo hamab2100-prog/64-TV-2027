@@ -315,7 +315,7 @@ internal fun AdminSubscribersScreen(
                         }
                     }
                     Text(
-                        "تُنشأ بيانات الدخول في Supabase Auth، ولا تُخزّن كلمة المرور داخل جدول الاشتراكات.",
+                        "تُحفظ كلمة المرور كقيمة مشتقة ومملحة PBKDF2؛ ولا تُخزّن كلمة المرور الأصلية.",
                         color = SubscriberMuted,
                         fontSize = 10.sp
                     )
