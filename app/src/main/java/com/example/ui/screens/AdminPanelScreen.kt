@@ -98,23 +98,13 @@ fun AdminPanelScreen(
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
     val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
     val liveAddonSections by viewModel.liveAddonSections.collectAsState()
-    val managedLiveChannels = remember(supabaseLiveChannels, pluginRuntimeStates, liveAddonSections) {
-        val runtimeChannels = pluginRuntimeStates.values
-            .flatMap { state -> state.sections[PluginSectionKey.LIVE]?.items.orEmpty() }
-            .map { item ->
-                PlaylistItem(
-                    id = item.itemUrl.hashCode(),
-                    title = item.title,
-                    url = item.itemUrl,
-                    logoUrl = item.posterUrl,
-                    category = "LIVE",
-                    groupName = item.categoryName.ifBlank { "قنوات مباشرة" }
-                )
-            }
+    val managedLiveChannels = remember(supabaseLiveChannels, liveAddonSections) {
+        // liveAddonSections is built from the CS3 runtime registry and already contains the
+        // encoded playback references; do not add raw runtime items a second time.
         val loadedAddonChannels = liveAddonSections.flatMap { section ->
             (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
         }
-        (supabaseLiveChannels + runtimeChannels + loadedAddonChannels)
+        (supabaseLiveChannels + loadedAddonChannels)
             .filter { it.url.isNotBlank() }
             .distinctBy { it.url.trim() }
     }
