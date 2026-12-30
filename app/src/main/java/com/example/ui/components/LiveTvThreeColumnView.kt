@@ -93,6 +93,8 @@ fun LiveTvThreeColumnView(
     var topChannelSearchQuery by remember { mutableStateOf("") }
     var isSearchDropdownExpanded by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
+    var selectedSpecialTab by remember { mutableStateOf("NONE") }
+    var selectedAddonId by remember { mutableStateOf<String?>(null) }
 
     val selectedAddonSection = remember(addonSections, selectedAddonId) {
         selectedAddonId?.let { id -> addonSections.firstOrNull { it.addon.id == id } }
@@ -108,10 +110,6 @@ fun LiveTvThreeColumnView(
         categorySourceItems.map { it.groupName.ifBlank { "قنوات أخرى" } }.distinct()
     }
 
-    var topChannelSearchQuery by remember { mutableStateOf("") }
-    var isSearchDropdownExpanded by remember { mutableStateOf(false) }
-    val searchFocusRequester = remember { FocusRequester() }
-
     LaunchedEffect(isSearchDropdownExpanded) {
         if (isSearchDropdownExpanded) {
             delay(100)
@@ -119,8 +117,6 @@ fun LiveTvThreeColumnView(
         }
     }
 
-    var selectedSpecialTab by remember { mutableStateOf("NONE") }
-    var selectedAddonId by remember { mutableStateOf<String?>(null) }
     var selectedChannelForPreview by remember { mutableStateOf<PlaylistItem?>(null) }
     var resolvedPreviewChannel by remember { mutableStateOf<PlaylistItem?>(null) }
     var isResolvingPreview by remember { mutableStateOf(false) }
@@ -556,7 +552,6 @@ fun LiveTvThreeColumnView(
                                     badgeText = "$count",
                                     isSelected = isSelected,
                                     onClick = {
-                                        selectedAddonId = null
                                         selectedSpecialTab = "NONE"
                                         onSelectGroup(groupName)
                                     }
