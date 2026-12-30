@@ -186,9 +186,6 @@ fun CategoryListScreen(
 
     LaunchedEffect(categoryName) {
         viewModel.selectCategory(categoryName)
-        if (categoryName == "LIVE") {
-            viewModel.loadSupabaseLiveCatalog(forceRefresh = false)
-        }
     }
 
     val isPortrait = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
