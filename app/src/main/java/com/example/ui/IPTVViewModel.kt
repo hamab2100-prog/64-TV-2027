@@ -183,11 +183,12 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         pluginHost.buildMediaModels(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val addonJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
+    private val addonJobs = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
     // Central content coordinator: the manager-approved catalogs are loaded once here,
     // never as a side effect of entering a presentation screen.
     private val loadedAddonSections = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private var selectedContentLoadJob: kotlinx.coroutines.Job? = null
+    private var supabaseLiveCatalogLoadJob: kotlinx.coroutines.Job? = null
 
     private val _language = MutableStateFlow(subscriptionManager.getLanguage())
     val language: StateFlow<String> = _language.asStateFlow()
@@ -327,7 +328,6 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
             // Brief initial pause to let Compose draw the first frame cleanly, then sync CS3 plugins & updates
             kotlinx.coroutines.delay(250)
-            refreshLivePlugins(force = false)
             loadSelectedContentOnce(forceRefresh = false)
             launch(Dispatchers.IO) {
                 kotlinx.coroutines.delay(1000)
@@ -661,13 +661,13 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
      * Live TV is powered exclusively by enabled CS3 plugins routed to LIVE (e.g. Oscar TV).
      * Never falls back to legacy Supabase channel lists.
      */
-    fun refreshLivePlugins(force: Boolean = false) {
+    fun refreshLivePlugins(force: Boolean = false): kotlinx.coroutines.Job {
         if (force) {
             playlistSyncJob?.cancel()
-        } else if (playlistSyncJob?.isActive == true) {
-            return
+        } else {
+            playlistSyncJob?.let { if (it.isActive) return it }
         }
-        playlistSyncJob = viewModelScope.launch(Dispatchers.IO) {
+        val job = viewModelScope.launch(Dispatchers.IO) {
             _isLoading.value = true
             try {
                 val allEnabledPlugins = pluginHost.registry.value.plugins.filter { it.enabled }
@@ -695,6 +695,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                 _isLoading.value = false
             }
         }
+        playlistSyncJob = job
+        return job
     }
 
     /**
@@ -715,22 +717,36 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adminAccessToken(): String? = adminAuthRepository.currentAccessToken()
 
-    fun loadSupabaseLiveCatalog(forceRefresh: Boolean = false) {
-        if (_isSupabaseLiveLoading.value && !forceRefresh) return
-        viewModelScope.launch(Dispatchers.IO) {
+    fun loadSupabaseLiveCatalog(forceRefresh: Boolean = false): kotlinx.coroutines.Job {
+        if (!forceRefresh) {
+            supabaseLiveCatalogLoadJob?.let { if (it.isActive) return it }
+        } else {
+            supabaseLiveCatalogLoadJob?.cancel()
+        }
+        val job = viewModelScope.launch(Dispatchers.IO) {
             _isSupabaseLiveLoading.value = true
             _supabaseLiveError.value = null
-            val result = supabaseLiveCatalogRepository.fetchCatalog()
-            result.onSuccess { catalog ->
-                _supabaseLiveChannels.value = catalog.channels
-                _supabaseLiveGroups.value = catalog.groups
-                _syncStatus.value = "تم تحديث كتالوج Supabase: ${catalog.channels.size} قناة"
-            }.onFailure { error ->
+            try {
+                val result = supabaseLiveCatalogRepository.fetchCatalog()
+                result.onSuccess { catalog ->
+                    _supabaseLiveChannels.value = catalog.channels
+                    _supabaseLiveGroups.value = catalog.groups
+                    _syncStatus.value = "تم تحديث كتالوج Supabase: ${catalog.channels.size} قناة"
+                }.onFailure { error ->
+                    _supabaseLiveError.value = error.message ?: "تعذر تحميل كتالوج القنوات"
+                    _syncStatus.value = _supabaseLiveError.value.orEmpty()
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
                 _supabaseLiveError.value = error.message ?: "تعذر تحميل كتالوج القنوات"
                 _syncStatus.value = _supabaseLiveError.value.orEmpty()
+            } finally {
+                _isSupabaseLiveLoading.value = false
             }
-            _isSupabaseLiveLoading.value = false
         }
+        supabaseLiveCatalogLoadJob = job
+        return job
     }
 
     suspend fun resolveSupabaseLiveChannel(channel: PlaylistItem): Result<PlaylistItem> =
@@ -802,40 +818,42 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
      * Single entry point for loading content approved/enabled by Admin Room.
      * Screens consume the resulting StateFlows and must not start network loading.
      */
-    fun loadSelectedContentOnce(forceRefresh: Boolean = false) {
-        if (selectedContentLoadJob?.isActive == true && !forceRefresh) return
-        selectedContentLoadJob?.cancel()
-        selectedContentLoadJob = viewModelScope.launch(Dispatchers.IO) {
-            refreshLivePlugins(force = forceRefresh)
-            playlistSyncJob?.join()
-
-            // Supabase-approved add-on catalogs are fetched centrally for all display sections.
-            listOf("live_tv", "movies", "series").forEach { section ->
+    @Synchronized
+    fun loadSelectedContentOnce(forceRefresh: Boolean = false): kotlinx.coroutines.Job {
+        selectedContentLoadJob?.let { current ->
+            if (current.isActive && !forceRefresh) return current
+            if (forceRefresh) current.cancel()
+        }
+        val job = viewModelScope.launch(Dispatchers.IO) {
+            refreshLivePlugins(force = forceRefresh).join()
+            val sectionJobs = listOf("live_tv", "movies", "series").mapNotNull { section ->
                 loadAddonsForSection(section, forceRefresh = forceRefresh)
             }
-            addonJobs.values.toList().forEach { it.join() }
-
-            // The live catalog is also prepared centrally; Live TV only observes its StateFlows.
-            loadSupabaseLiveCatalog(forceRefresh = forceRefresh)
+            sectionJobs.forEach { it.join() }
+            loadSupabaseLiveCatalog(forceRefresh = forceRefresh).join()
         }
+        selectedContentLoadJob = job
+        return job
     }
 
-    fun loadAddonsForSection(section: String, forceRefresh: Boolean = false) {
+    fun loadAddonsForSection(section: String, forceRefresh: Boolean = false): kotlinx.coroutines.Job? {
         val normalized = when (section.trim().lowercase()) {
             "movies", "movie" -> "movies"
             "series", "tv" -> "series"
             else -> "live_tv"
         }
-        if (forceRefresh) {
-            addonJobs[normalized]?.cancel()
-            loadedAddonSections.remove(normalized)
-        } else {
-            if (normalized in loadedAddonSections) return
-            if (addonJobs[normalized]?.isActive == true) return
+        synchronized(addonJobs) {
+            if (forceRefresh) {
+                addonJobs[normalized]?.cancel()
+                loadedAddonSections.remove(normalized)
+            } else {
+                if (normalized in loadedAddonSections) return null
+                addonJobs[normalized]?.let { if (it.isActive) return it }
+            }
         }
 
         val targetFlow = sectionStateFlow(normalized)
-        addonJobs[normalized] = viewModelScope.launch(Dispatchers.IO) {
+        val job = viewModelScope.launch(Dispatchers.IO) {
             if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) return@launch
 
             // The approved addon catalog always uses the dedicated 64TV-New project.
@@ -885,8 +903,12 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 .distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
-            loadedAddonSections.add(normalized)
+            if (targetFlow.value.none { it.state is com.example.data.AddonChannelLoadState.Error }) {
+                loadedAddonSections.add(normalized)
+            }
         }
+        synchronized(addonJobs) { addonJobs[normalized] = job }
+        return job
     }
 
     fun retryAddonForSection(section: String, addonId: String) {
