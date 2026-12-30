@@ -105,6 +105,10 @@ dependencies {
   // Required by CS3 plugins that reference androidx.preference.PreferenceManager (e.g. OscarTv v3).
   // Keep as app runtime dependency so plugin DexClassLoader can resolve it from the parent classloader.
   implementation(libs.androidx.preference)
+  // Parent-classloader dependencies used by CS3 plugins that reference Fragment, AppCompat and Material UI.
+  implementation(libs.androidx.fragment.ktx)
+  implementation(libs.androidx.appcompat)
+  implementation(libs.google.material)
   // implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
