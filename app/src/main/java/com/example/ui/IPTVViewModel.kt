@@ -574,8 +574,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                 _syncStatus.value = "تم حظر العملية لحماية السيرفر ️"
                 return@launch
             }
-            val url = _supabaseUrl.value
-            val key = _supabaseKey.value
+            val url = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val key = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
             val bucket = _supabaseBucket.value
 
             if (url.isEmpty() || key.isEmpty()) {
@@ -1175,8 +1175,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveAppUpdateToSupabase(versionCode: Long, url: String, adminToken: String? = null, callback: (Boolean, String) -> Unit) {
         viewModelScope.launch {
-            val sUrl = _supabaseUrl.value
-            val sKey = _supabaseKey.value
+            val sUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val sKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
             if (sUrl.isEmpty() || sKey.isEmpty()) {
                 callback(false, "خطأ: إعدادات Supabase غير مهيأة.")
                 return@launch
