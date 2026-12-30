@@ -139,6 +139,8 @@ fun DashboardScreen(
     val liveAddonSections by viewModel.liveAddonSections.collectAsState()
     val pluginSeries by viewModel.pluginSeries.collectAsState()
     val pluginMovies by viewModel.pluginMovies.collectAsState()
+    val movieAddonSections by viewModel.movieAddonSections.collectAsState()
+    val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
     val mostWatchedChannels = remember(allPlaylistItems, liveAddonSections, favoriteItems) {
         val cs3Live = liveAddonSections.flatMap { section ->
             (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
@@ -190,10 +192,55 @@ fun DashboardScreen(
         }
     }
 
-    // Movies and series are populated exclusively by approved, enabled CS3 plugin catalogs.
-    // Never inject demo, TMDB, or legacy built-in media when the plugin catalog is empty.
-    val displayedMovies = pluginMovies
-    val displayedSeries = pluginSeries
+    // Preload the approved/enabled remote add-on catalogs while Home is visible.
+    LaunchedEffect(viewModel) {
+        viewModel.loadAddonsForSection("movies", forceRefresh = false)
+        viewModel.loadAddonsForSection("series", forceRefresh = false)
+    }
+
+    // Merge local CS3 models with extracted Supabase add-on items for the Home hero.
+    val addonMovieModels = remember(movieAddonSections) {
+        movieAddonSections.flatMap { section ->
+            (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
+                MediaModel(
+                    id = "cs3:${item.id}",
+                    title = item.title,
+                    posterUrl = item.logoUrl,
+                    backdropUrl = item.logoUrl,
+                    overview = item.groupName,
+                    streamVideoUrl = item.url,
+                    type = "movie",
+                    rating = 0.0,
+                    releaseDate = "",
+                    tmdbId = 0
+                )
+            }
+        }
+    }
+    val addonSeriesModels = remember(seriesAddonSections) {
+        seriesAddonSections.flatMap { section ->
+            (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
+                MediaModel(
+                    id = "cs3:${item.id}",
+                    title = item.title,
+                    posterUrl = item.logoUrl,
+                    backdropUrl = item.logoUrl,
+                    overview = item.groupName,
+                    streamVideoUrl = item.url,
+                    type = "series",
+                    rating = 0.0,
+                    releaseDate = "",
+                    tmdbId = 0
+                )
+            }
+        }
+    }
+    val displayedMovies = remember(pluginMovies, addonMovieModels) {
+        (pluginMovies + addonMovieModels).distinctBy { it.id }
+    }
+    val displayedSeries = remember(pluginSeries, addonSeriesModels) {
+        (pluginSeries + addonSeriesModels).distinctBy { it.id }
+    }
 
     // The home hero rotates through exactly five series; movies are never included.
     val heroItems = remember(displayedSeries) {
@@ -597,19 +644,45 @@ fun DashboardScreen(
                     }
                 }
 
-                // 2. ROW 1: Collections / Movies (matching screenshot's first carousel)
-                item(key = "row_movies") {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    HomeCarouselSection(
-                        title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
-                        seeAllLabel = if (isArabic) "عرض الكل" else "See all",
-                        emptyLabel = if (isArabic) "لا توجد أفلام من الإضافات المفعّلة حالياً" else "No movies from enabled plugins yet",
-                        emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
-                        items = displayedMovies,
-                        isPortrait = isPortrait,
-                        onSeeAll = { onNavigateToCategory("MOVIE") },
-                        onItemClick = { onOpenMediaDetails(it) }
-                    )
+                // 2. ROW 1: All approved Movies add-on catalogs.
+                if (movieAddonSections.isEmpty()) {
+                    item(key = "row_movies_empty_or_local") {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        HomeCarouselSection(
+                            title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
+                            seeAllLabel = if (isArabic) "عرض الكل" else "See all",
+                            emptyLabel = if (isArabic) "لا توجد أفلام من الإضافات المفعّلة حالياً" else "No movies from enabled plugins yet",
+                            emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
+                            items = displayedMovies,
+                            isPortrait = isPortrait,
+                            onSeeAll = { onNavigateToCategory("MOVIE") },
+                            onItemClick = { onOpenMediaDetails(it) }
+                        )
+                    }
+                } else {
+                    itemsIndexed(movieAddonSections, key = { index, section -> "home_movie_addon_${section.addon.id}_$index" }) { _, section ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        AddonMediaSectionRow(
+                            section = section,
+                            onRetryAddon = { addonId -> viewModel.retryAddonForSection("movies", addonId) },
+                            onPlayAddonItem = { item ->
+                                onOpenMediaDetails(
+                                    MediaModel(
+                                        id = "cs3:${item.id}",
+                                        title = item.title,
+                                        posterUrl = item.logoUrl,
+                                        backdropUrl = item.logoUrl,
+                                        overview = item.groupName,
+                                        streamVideoUrl = item.url,
+                                        type = "movie",
+                                        rating = 0.0,
+                                        releaseDate = "",
+                                        tmdbId = 0
+                                    )
+                                )
+                            }
+                        )
+                    }
                 }
 
                 // 3. ROW 2: Most Watched Live TV Channels (directly under Movies Collection)
@@ -626,19 +699,45 @@ fun DashboardScreen(
                     )
                 }
 
-                // 4. ROW 3: Series Carousel
-                item(key = "row_series") {
-                    Spacer(modifier = Modifier.height(18.dp))
-                    HomeCarouselSection(
-                        title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
-                        seeAllLabel = if (isArabic) "عرض الكل" else "See all",
-                        emptyLabel = if (isArabic) "لا توجد مسلسلات من الإضافات المفعّلة حالياً" else "No series from enabled plugins yet",
-                        emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
-                        items = displayedSeries,
-                        isPortrait = isPortrait,
-                        onSeeAll = { onNavigateToCategory("SERIES") },
-                        onItemClick = { onOpenMediaDetails(it) }
-                    )
+                // 4. ROW 3: All approved Series add-on catalogs.
+                if (seriesAddonSections.isEmpty()) {
+                    item(key = "row_series_empty_or_local") {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        HomeCarouselSection(
+                            title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
+                            seeAllLabel = if (isArabic) "عرض الكل" else "See all",
+                            emptyLabel = if (isArabic) "لا توجد مسلسلات من الإضافات المفعّلة حالياً" else "No series from enabled plugins yet",
+                            emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
+                            items = displayedSeries,
+                            isPortrait = isPortrait,
+                            onSeeAll = { onNavigateToCategory("SERIES") },
+                            onItemClick = { onOpenMediaDetails(it) }
+                        )
+                    }
+                } else {
+                    itemsIndexed(seriesAddonSections, key = { index, section -> "home_series_addon_${section.addon.id}_$index" }) { _, section ->
+                        Spacer(modifier = Modifier.height(18.dp))
+                        AddonMediaSectionRow(
+                            section = section,
+                            onRetryAddon = { addonId -> viewModel.retryAddonForSection("series", addonId) },
+                            onPlayAddonItem = { item ->
+                                onOpenMediaDetails(
+                                    MediaModel(
+                                        id = "cs3:${item.id}",
+                                        title = item.title,
+                                        posterUrl = item.logoUrl,
+                                        backdropUrl = item.logoUrl,
+                                        overview = item.groupName,
+                                        streamVideoUrl = item.url,
+                                        type = "series",
+                                        rating = 0.0,
+                                        releaseDate = "",
+                                        tmdbId = 0
+                                    )
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
