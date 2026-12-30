@@ -1,6 +1,8 @@
 package com.sixtyfourtv.cloudstream.runtime
 
 import android.content.Context
+import android.content.res.AssetManager
+import android.content.res.Resources
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.LoadResponse
@@ -61,6 +63,7 @@ class AndroidCs3ProviderLoader(
 
     private val registrationMutex = Mutex()
     private val loadedPlugins = ConcurrentHashMap<String, BasePlugin>()
+    private val pluginAssetManagers = ConcurrentHashMap<String, AssetManager>()
 
     override suspend fun loadProviders(record: RegisteredPluginRecord): List<MainAPI> =
         withContext(Dispatchers.IO) {
@@ -77,8 +80,12 @@ class AndroidCs3ProviderLoader(
             }
             val manifest = inspection.manifest
                 ?: throw IllegalStateException("Missing or invalid manifest.json")
-            if (manifest.requiresResources) {
-                throw IllegalStateException("Plugin requires Android resources (not supported)")
+            if (manifest.requiresResources &&
+                inspection.entries.none { it.removePrefix("./") == "resources.arsc" }
+            ) {
+                throw IllegalStateException(
+                    "Plugin declares requiresResources=true but resources.arsc is missing from the CS3 archive"
+                )
             }
             if (!inspection.hasSignature &&
                 (!record.userApprovedUnsigned || !record.approvedSha256.equals(inspection.sha256, ignoreCase = true))
@@ -130,6 +137,18 @@ class AndroidCs3ProviderLoader(
                 plugin.filename = record.pluginId
                 loadedPlugins[record.pluginId] = plugin
 
+                if (plugin is Plugin && manifest.requiresResources) {
+                    val assets = createPluginAssetManager(readonlyArchive)
+                    plugin.resources = Resources(
+                        assets,
+                        context.resources.displayMetrics,
+                        context.resources.configuration
+                    )
+                    pluginAssetManagers.put(record.pluginId, assets)?.let { old ->
+                        runCatching { old.close() }
+                    }
+                }
+
                 if (plugin is Plugin) {
                     plugin.load(context.applicationContext)
                 } else {
@@ -151,10 +170,35 @@ class AndroidCs3ProviderLoader(
             }
         }
 
+    /**
+     * Attach the CS3 archive as an Android resource package. The plugin still runs
+     * in the host process; this only supplies its packaged Android resources.
+     */
+    private fun createPluginAssetManager(archive: File): AssetManager {
+        val assets = AssetManager()
+        try {
+            val addAssetPath = AssetManager::class.java
+                .getDeclaredMethod("addAssetPath", String::class.java)
+                .apply { isAccessible = true }
+            val cookie = addAssetPath.invoke(assets, archive.absolutePath) as? Int ?: 0
+            if (cookie == 0) {
+                throw IllegalStateException("Android rejected the plugin resource archive")
+            }
+            return assets
+        } catch (error: Throwable) {
+            runCatching { assets.close() }
+            throw IllegalStateException(
+                "تعذر إرفاق موارد Android الخاصة بالإضافة: ${error.cause?.message ?: error.message}",
+                error
+            )
+        }
+    }
+
     suspend fun unload(pluginId: String) {
         registrationMutex.withLock {
             val removed = loadedPlugins.remove(pluginId)
             runCatching { removed?.beforeUnload() }
+            pluginAssetManagers.remove(pluginId)?.let { assets -> runCatching { assets.close() } }
             APIHolder.unregisterByPlugin(pluginId)
         }
     }
