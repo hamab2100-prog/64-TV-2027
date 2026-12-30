@@ -85,13 +85,33 @@ fun MediaHomeScreen(
     var searchResults by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
 
-    LaunchedEffect(searchQuery, pluginItems) {
+    val completePluginCatalog = remember(pluginItems, addonSections) {
+        val extractedItems = addonSections.flatMap { section ->
+            (section.state as? AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
+                MediaModel(
+                    id = "cs3:${item.id}",
+                    title = item.title,
+                    posterUrl = item.logoUrl,
+                    backdropUrl = item.logoUrl,
+                    overview = item.groupName,
+                    streamVideoUrl = item.url,
+                    type = if (item.category.equals("SERIES", ignoreCase = true)) "series" else "movie",
+                    rating = 0.0,
+                    releaseDate = "",
+                    tmdbId = 0
+                )
+            }
+        }
+        (pluginItems + extractedItems).distinctBy { it.id }
+    }
+
+    LaunchedEffect(searchQuery, completePluginCatalog) {
         if (searchQuery.isBlank()) {
             searchResults = emptyList()
             isSearching = false
         } else {
             isSearching = true
-            searchResults = pluginItems.filter {
+            searchResults = completePluginCatalog.filter {
                 it.title.contains(searchQuery.trim(), ignoreCase = true) ||
                     it.overview.contains(searchQuery.trim(), ignoreCase = true)
             }
@@ -423,7 +443,7 @@ fun MediaHomeScreen(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 searchResults = searchResults,
-                allCatalog = mediaList,
+                allCatalog = completePluginCatalog,
                 isSearching = isSearching,
                 onItemClick = { item ->
                     isSearchActive = false
