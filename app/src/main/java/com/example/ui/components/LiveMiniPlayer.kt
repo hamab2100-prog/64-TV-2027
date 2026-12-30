@@ -51,6 +51,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.data.PlaylistItem
+import com.example.util.AppDiagnostics
 import com.example.ui.theme.tvFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -164,11 +165,13 @@ fun LiveMiniPlayer(
     var autoRetryCount by remember { mutableIntStateOf(0) }
     var retryTrigger by remember { mutableIntStateOf(0) }
     var altUaUrlKey by remember { mutableStateOf("") }
+    var lastReportedPlayerErrorKey by remember { mutableStateOf("") }
 
     LaunchedEffect(item?.url) {
         currentServerIndex = 0
         autoRetryCount = 0
         altUaUrlKey = ""
+        lastReportedPlayerErrorKey = ""
         isError = false
         errorMessage = "تعذر تشغيل هذا البث المباشر"
     }
@@ -373,6 +376,17 @@ fun LiveMiniPlayer(
                         }
 
                         val httpCode = findHttpStatusCode(error)
+                        val diagnosticKey = "${latestRawUrl.hashCode()}:${error.errorCode}:${httpCode ?: 0}"
+                        if (diagnosticKey != lastReportedPlayerErrorKey) {
+                            lastReportedPlayerErrorKey = diagnosticKey
+                            AppDiagnostics.report(
+                                eventType = "network_error",
+                                severity = if (isTerminalStreamError(error)) "error" else "warning",
+                                screen = "LivePlayer",
+                                message = "Playback failure code=${error.errorCode} name=${error.errorCodeName} http=${httpCode ?: 0} format=${streamFormatLabel(latestRawUrl)} candidate=${latestServerIndex + 1}/${latestCandidateUrls.size} headerNames=${latestActiveHeaders.keys.joinToString(",").take(240)} urlLength=${latestRawUrl.length}",
+                                throwable = error
+                            )
+                        }
                         val hasCustomUa = latestActiveHeaders.keys.any { it.equals("User-Agent", ignoreCase = true) }
                         if ((httpCode == 403 || httpCode == 406) && !hasCustomUa && latestRawUrl.isNotBlank() && latestAltUaUrlKey != latestRawUrl) {
                             altUaUrlKey = latestRawUrl
