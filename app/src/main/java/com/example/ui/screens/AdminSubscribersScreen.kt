@@ -493,7 +493,7 @@ private fun SubscriberAccountRow(
         Column(Modifier.weight(1f)) {
             Text(account.username, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text(
-                "${planLabel(account.plan)} • ${if (account.plan == "lifetime") "مدى الحياة" else account.expiresAt?.substringBefore("T") ?: "—"}",
+                if (account.plan == "lifetime") "مدى الحياة" else "${planLabel(account.plan)} • ${account.expiresAt?.substringBefore("T") ?: "—"}",
                 color = SubscriberMuted,
                 fontSize = 10.sp
             )
