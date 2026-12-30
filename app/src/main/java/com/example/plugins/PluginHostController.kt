@@ -188,14 +188,19 @@ class PluginHostController(private val appContext: Context) {
                         val approvalMatchesCurrentFile = nextApproved &&
                             nextApprovedSha.isNotBlank() &&
                             nextApprovedSha.equals(actualSha, ignoreCase = true)
+                        val incompatibleOnThisDevice =
+                            compat.status == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE ||
+                                compat.status == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.NEEDS_DEPENDENCIES ||
+                                compat.missingDependencies.isNotEmpty()
                         val nextEnabled = if (
                             hashChangedAfterApproval ||
+                            incompatibleOnThisDevice ||
                             (!compat.inspection.hasSignature && !approvalMatchesCurrentFile)
                         ) false else next.enabled
-                        val nextError = if (hashChangedAfterApproval) {
-                            "تغيّرت بصمة SHA-256 لملف الإضافة على الجهاز — يلزم إعادة الموافقة قبل التشغيل."
-                        } else {
-                            next.lastError
+                        val nextError = when {
+                            hashChangedAfterApproval -> "تغيّرت بصمة SHA-256 لملف الإضافة على الجهاز — يلزم إعادة الموافقة قبل التشغيل."
+                            incompatibleOnThisDevice -> compat.summaryReason
+                            else -> next.lastError
                         }
                         if (hashChangedAfterApproval || hashChangedStored ||
                             compat.inspection.hasSignatureEntries != next.hasSignatureEntries ||
@@ -731,6 +736,20 @@ class PluginHostController(private val appContext: Context) {
         _registry.value.plugins.forEach { manager.updateRecordRouting(it) }
         val enabled = _registry.value.plugins.filter { record ->
             if (!record.enabled || record.localFilePath.isBlank()) return@filter false
+            if (
+                record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE ||
+                record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.NEEDS_DEPENDENCIES ||
+                record.missingDependencies.isNotEmpty()
+            ) {
+                val blocked = record.copy(
+                    enabled = false,
+                    lastError = record.compatibilityNote.ifBlank { "الإضافة غير متوافقة مع هذا الجهاز." },
+                    updatedAtMs = System.currentTimeMillis()
+                )
+                _registry.value = registryStore.upsertPlugin(blocked)
+                manager.markDisabled(blocked)
+                return@filter false
+            }
             val file = File(record.localFilePath)
             if (!file.exists() || !file.isFile) return@filter false
             val expectedSha = if (record.hasSignature) record.sha256 else record.approvedSha256
@@ -760,6 +779,11 @@ class PluginHostController(private val appContext: Context) {
     fun retryPlugin(pluginId: String) {
         val record = _registry.value.plugins.firstOrNull { it.pluginId == pluginId } ?: return
         if (!record.enabled) return
+        if (
+            record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE ||
+            record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.NEEDS_DEPENDENCIES ||
+            record.missingDependencies.isNotEmpty()
+        ) return
         if (!record.hasSignature && (!record.userApprovedUnsigned || !record.approvedSha256.equals(record.sha256, true))) {
             return
         }
