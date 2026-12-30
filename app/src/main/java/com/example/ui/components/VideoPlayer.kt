@@ -437,7 +437,7 @@ fun VideoPlayer(
     }
 
     // Load / switch stream cleanly without rebuilding ExoPlayer
-    LaunchedEffect(exoPlayer, activeUrl, retryCount, isEmbedUrl) {
+    LaunchedEffect(exoPlayer, activeUrl, activeHeaders, retryCount, isEmbedUrl) {
         bufferingJobRef[0]?.cancel()
         bufferingJobRef[0] = null
         reconnectJobRef[0]?.cancel()
