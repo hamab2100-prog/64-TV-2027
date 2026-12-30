@@ -1157,9 +1157,9 @@ fun SplashScreen(onDismiss: () -> Unit) {
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF030A21),
-                        Color(0xFF0B1B4A),
-                        Color(0xFF020719)
+                        Color(0xFF211B32),
+                        Color(0xFF110F1B),
+                        Color(0xFF07070B)
                     )
                 )
             ),
@@ -1175,7 +1175,7 @@ fun SplashScreen(onDismiss: () -> Unit) {
                 modifier = Modifier
                     .size(160.dp)
                     .clip(CircleShape)
-                    .border(2.5.dp, Brush.sweepGradient(listOf(Color(0xFFFFD700), Color(0xFFFF8800), Color(0xFFFFD700))), CircleShape),
+                    .border(2.5.dp, Brush.sweepGradient(listOf(Color(0xFFA78BFA), Color(0xFFC4B5FD), Color(0xFFA78BFA))), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -1212,7 +1212,7 @@ fun SplashScreen(onDismiss: () -> Unit) {
             
             // Premium loader indicator
             androidx.compose.material3.CircularProgressIndicator(
-                color = Color(0xFFE50914),
+                color = Color(0xFFA78BFA),
                 strokeWidth = 3.dp,
                 modifier = Modifier.size(24.dp)
             )
@@ -1235,9 +1235,9 @@ fun OfflineScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF0D0202),
+                        Color(0xFF211B32),
                         Color(0xFF030718),
-                        Color(0xFF0F0404)
+                        Color(0xFF07070B)
                     )
                 )
             )
@@ -1248,21 +1248,21 @@ fun OfflineScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .widthIn(max = 500.dp)
-                .background(Color(0xFF0C163C).copy(alpha = 0.96f), RoundedCornerShape(20.dp))
-                .border(2.dp, Color(0xFFE50914), RoundedCornerShape(20.dp))
+                .background(Color(0xFF181522).copy(alpha = 0.96f), RoundedCornerShape(20.dp))
+                .border(2.dp, Color(0xFFA78BFA), RoundedCornerShape(20.dp))
                 .padding(28.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFE50914).copy(alpha = 0.15f)),
+                    .background(Color(0xFFA78BFA).copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Warning,
                     contentDescription = null,
-                    tint = Color(0xFFE50914),
+                    tint = Color(0xFFA78BFA),
                     modifier = Modifier.size(42.dp)
                 )
             }
@@ -1293,8 +1293,8 @@ fun OfflineScreen(
                 onClick = onRetry,
                 enabled = !isChecking,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFE50914),
-                    disabledContainerColor = Color(0xFF602020)
+                    containerColor = Color(0xFFA78BFA),
+                    disabledContainerColor = Color(0xFF34234D)
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
