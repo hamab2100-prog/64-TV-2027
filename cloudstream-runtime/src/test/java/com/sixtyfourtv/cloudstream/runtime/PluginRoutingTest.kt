@@ -72,6 +72,7 @@ class PluginRoutingTest {
             tvTypes = listOf("Live", "Movie", "TvSeries"),
             detectedSections = liveDetected,
             assignedSections = liveAssigned,
+            isProfileRouting = true,
             enabled = true
         )
         val recVod = RegisteredPluginRecord(
@@ -81,6 +82,7 @@ class PluginRoutingTest {
             tvTypes = listOf("Movie", "TvSeries"),
             detectedSections = vodDetected,
             assignedSections = vodAssigned,
+            isProfileRouting = true,
             enabled = true
         )
 
