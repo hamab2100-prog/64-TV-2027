@@ -212,6 +212,6 @@ class SubscriberAdminRepository {
     }
 
     private fun toJsonArray(values: Set<String>) = JSONArray().apply {
-        values.forEach(::put)
+        values.forEach { put(it) }
     }
 }
