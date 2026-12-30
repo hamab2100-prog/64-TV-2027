@@ -294,11 +294,10 @@ fun DashboardScreen(
         }
     }
     var heroIndex by remember { mutableIntStateOf(0) }
-    var heroHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(heroItems.size) { heroIndex = 0 }
-    LaunchedEffect(heroItems.size, heroHasFocus) {
+    LaunchedEffect(heroItems.size) {
         if (heroItems.size > 1) {
-            while (!heroHasFocus) {
+            while (true) {
                 delay(4_000)
                 heroIndex = (heroIndex + 1) % heroItems.size
             }
@@ -348,8 +347,6 @@ fun DashboardScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .fillParentMaxHeight()
-                            .focusGroup()
-                            .onFocusChanged { heroHasFocus = it.hasFocus }
                     ) {
                         // Backdrop image with crossfade
                         Crossfade(
