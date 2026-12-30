@@ -212,6 +212,7 @@ class SupabaseLiveCatalogRepository {
             .url("$baseUrl/functions/v1/playback-api")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("apikey", apiKey)
+            .header("Authorization", "Bearer $accessToken")
             .header("Content-Type", "application/json")
             .build()
         client.newCall(request).execute().use { response ->
