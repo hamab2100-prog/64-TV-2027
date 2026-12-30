@@ -299,6 +299,7 @@ class MultiPluginManagerTest {
         assertTrue("Expected page 1 emission before page 2+ completed", observedPage1BeforeComplete.get())
         assertEquals(2, manager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
         assertTrue(telemetry.duplicatesDropped >= 2)
+        assertTrue("Expected page 2+ requests after an overlapping page", telemetry.pagesFetched >= 4)
         assertTrue(telemetry.stopReason.contains("hasNext=false"))
         manager.shutdown()
     }
@@ -426,6 +427,29 @@ class MultiPluginManagerTest {
         assertFalse(clean.contains("sess=abc"))
         assertFalse(clean.contains("eyJhbGciOiJIUzI1NiJ9"))
         assertTrue(clean.contains("[REDACTED"))
+    }
+
+    @Test
+    fun paginationHasHardPageLimitWhenProviderNeverClearsHasNext() = runBlocking {
+        val calls = AtomicInteger(0)
+        val fake = FakeProvider(
+            name = "InfinitePageSource",
+            supportedTypes = setOf(TvType.Live),
+            pageHandler = { _, _ ->
+                calls.incrementAndGet()
+                HomePageResponse(
+                    listOf(HomePageList("Live", listOf(
+                        newLiveSearchResponse("Stable", "https://infinite.example/live/1", TvType.Live, fix = false)
+                    ))),
+                    hasNext = true
+                )
+            }
+        )
+        val manager = MultiPluginManager(providerLoader = { listOf(fake) }, maxPagesPerSection = 3)
+        manager.syncPlugin(record("p_infinite", "Infinite"))
+        assertEquals(3, calls.get())
+        assertTrue(manager.states.value["p_infinite"]!!.telemetry.stopReason.contains("max_pages_reached"))
+        manager.shutdown()
     }
 
     @Test
