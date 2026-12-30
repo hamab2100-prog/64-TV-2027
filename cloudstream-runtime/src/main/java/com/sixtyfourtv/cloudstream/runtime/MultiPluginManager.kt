@@ -915,7 +915,12 @@ class MultiPluginManager(
         val normalizedUrl = canonicalizeDedupeUrl(itemUrl)
         val normalizedTitle = title.trim().lowercase()
         return if (normalizedUrl.isNotBlank()) {
-            "${section.wireValue}|$normalizedUrl|title:$normalizedTitle"
+            when (section) {
+                // Different live channel names may intentionally share one stream endpoint.
+                PluginSectionKey.LIVE -> "${section.wireValue}|$normalizedUrl|title:$normalizedTitle"
+                // For VOD, the same content URL from multiple providers is one catalog item.
+                PluginSectionKey.MOVIE, PluginSectionKey.SERIES -> "${section.wireValue}|$normalizedUrl"
+            }
         } else {
             "${section.wireValue}|title:$normalizedTitle|${categoryName.trim().lowercase()}"
         }
@@ -937,7 +942,7 @@ class MultiPluginManager(
                     // declared/profile hints with sections discovered from real providers and results.
                     val configuredSections = record.effectiveSections()
                     val runtimeSections = state.detectedSections + state.sections.keys
-                    val allowedSections = if (record.isManualRouting) {
+                    val allowedSections = if (record.isManualRouting || record.isProfileRouting) {
                         configuredSections
                     } else {
                         configuredSections + runtimeSections
