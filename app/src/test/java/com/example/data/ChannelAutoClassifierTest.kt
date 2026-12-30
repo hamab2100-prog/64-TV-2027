@@ -46,6 +46,17 @@ class ChannelAutoClassifierTest {
     }
 
     @Test
+    fun categoriesUseStableDisplayPriority() {
+        val sorted = ChannelAutoClassifier.sortGroups(
+            listOf("ترفيه", "رياضة", "تونس", "beIN SPORTS", "ألوان سبورت", "الجزائر")
+        )
+        assertEquals(
+            listOf("beIN SPORTS", "ألوان سبورت", "الجزائر", "تونس", "رياضة", "ترفيه"),
+            sorted
+        )
+    }
+
+    @Test
     fun nonLiveItemsAreNotChanged() {
         val movie = PlaylistItem(id = 1, title = "Cooking Show", url = "opaque", category = "MOVIE", groupName = "Default")
         assertSame(movie, ChannelAutoClassifier.classify(movie))
