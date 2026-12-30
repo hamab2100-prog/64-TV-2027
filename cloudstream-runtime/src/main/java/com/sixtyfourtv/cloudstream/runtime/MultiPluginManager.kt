@@ -603,7 +603,7 @@ class MultiPluginManager(
                     updateState(record) { prev ->
                         prev.copy(
                             stage = PluginLoadStage.CACHED,
-                            errorMessage = "Refresh failed; showing cached content",
+                            errorMessage = buildDiagnosticReport(record, failureDetails, partialErrors, stopReasons),
                             telemetry = prev.telemetry.copy(
                                 loadDurationMs = loadDuration,
                                 fullSyncDurationMs = totalDuration,
@@ -683,11 +683,7 @@ class MultiPluginManager(
                 throw ce
             } catch (e: Throwable) {
                 if (e is VirtualMachineError) throw e
-                val rawErr = if (e is LinkageError) {
-                    "${e::class.java.simpleName}: ${e.message ?: "missing class or method"}"
-                } else {
-                    e.message ?: e::class.java.simpleName
-                }
+                val rawErr = describeFailure(e)
                 val safeMsg = PluginLogSanitizer.redact(rawErr)
                 log("$SYNC_TAG plugin=${record.pluginId} failed: $safeMsg")
                 val stage = when {
