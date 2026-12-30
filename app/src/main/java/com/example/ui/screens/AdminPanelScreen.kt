@@ -639,8 +639,8 @@ fun AdminPanelScreen(
                                                 (com.example.BuildConfig.VERSION_CODE + 1).toLong()
                                             }
                                             val cleanUrl = apkUrlInput.trim()
-                                            if (cleanUrl.isEmpty() || !cleanUrl.startsWith("http")) {
-                                                statusMessage = "خطأ: يرجى كتابة رابط تحميل صحيح يبدأ بـ http أو https."
+                                            if (cleanUrl.isEmpty() || !cleanUrl.startsWith("https://", ignoreCase = true)) {
+                                                statusMessage = "خطأ: يجب أن يبدأ رابط تحديث APK بـ HTTPS.";
                                                 return@Button
                                             }
                                             focusManager.clearFocus()
