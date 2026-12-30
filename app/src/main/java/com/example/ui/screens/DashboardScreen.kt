@@ -204,11 +204,7 @@ fun DashboardScreen(
         }
     }
 
-    // Preload the approved/enabled remote add-on catalogs while Home is visible.
-    LaunchedEffect(viewModel) {
-        viewModel.loadAddonsForSection("movies", forceRefresh = false)
-        viewModel.loadAddonsForSection("series", forceRefresh = false)
-    }
+    // Content is prepared by IPTVViewModel's central selected-content coordinator.
 
     // Merge local CS3 models with extracted Supabase add-on items for the Home hero.
     val addonMovieModels = remember(movieAddonSections) {
