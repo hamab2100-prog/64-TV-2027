@@ -14,13 +14,14 @@ object ChannelVisibilityStore {
     private const val PREFIX = "visible:"
     private val revisionState = mutableIntStateOf(0)
     private val visibilityCache = ConcurrentHashMap<String, Boolean>()
+    private val whitespaceRegex = Regex("\\s+")
     val revision: Int get() = revisionState.intValue
 
     private fun preferences(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun key(title: String): String =
-        PREFIX + title.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        PREFIX + title.trim().lowercase(Locale.ROOT).replace(whitespaceRegex, " ")
 
     fun isVisible(context: Context, title: String): Boolean {
         val itemKey = key(title)
