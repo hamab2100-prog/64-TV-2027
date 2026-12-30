@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.MediaModel
+import com.example.data.FreeMediaRepository
 import com.example.data.PlaylistItem
 import com.example.plugins.PluginHostController
 import com.example.ui.theme.tvFocus
