@@ -1108,7 +1108,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                 _pluginPlaybackError.value = null
                 val token = adminAuthRepository.currentAccessToken()
                     ?: throw IllegalStateException("سجّل دخول المدير لتشغيل المحتوى.")
-                val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item, token)
+                val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item, token, pluginHost)
                 _isResolvingPluginLink.value = false
                 resolved.onSuccess { playable -> setNowPlaying(playable) }
                     .onFailure { error ->
