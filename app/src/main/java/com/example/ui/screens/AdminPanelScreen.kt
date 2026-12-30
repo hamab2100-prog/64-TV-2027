@@ -544,7 +544,7 @@ fun AdminPanelScreen(
                                 OutlinedTextField(
                                     value = adminTokenInput,
                                     onValueChange = { adminTokenInput = it },
-                                    label = { Text("توكن الصلاحية (Authorization / Service Key)") },
+                                    label = { Text("JWT جلسة المدير (Authorization)") },
                                     leadingIcon = { Icon(Icons.Default.VpnKey, contentDescription = null, tint = adminTextMuted) },
                                     modifier = Modifier.fillMaxWidth().testTag("admin_token_input"),
                                     singleLine = true,
@@ -559,6 +559,11 @@ fun AdminPanelScreen(
                                         focusedBorderColor = adminGold,
                                         unfocusedBorderColor = adminBorderDark
                                     )
+                                )
+                                Text(
+                                    "تنبيه أمني: استخدم JWT لجلسة مدير مصادق عليها فقط. لا تضع service_role أو Secret Key داخل التطبيق.",
+                                    color = Color(0xFFFFB36B),
+                                    fontSize = 11.sp
                                 )
 
                                 Row(
