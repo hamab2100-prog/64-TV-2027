@@ -195,9 +195,9 @@ fun CategoryListScreen(
 
     val backgroundBrush = Brush.linearGradient(
         colors = listOf(
-            Color(0xFF030A21),
-            Color(0xFF08163E),
-            Color(0xFF020719)
+            Color(0xFF211B32),
+            Color(0xFF110F1B),
+            Color(0xFF07070B)
         )
     )
 
@@ -313,8 +313,8 @@ fun CategoryListScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(if (isPopularSelected) Color(0xFFE50914) else Color(0xFF0C163C).copy(alpha = 0.8f))
-                                    .border(1.dp, if (isPopularSelected) Color.Transparent else Color(0xFF1C2D5F), RoundedCornerShape(20.dp))
+                                    .background(if (isPopularSelected) Color(0xFFA78BFA) else Color(0xFF181522).copy(alpha = 0.8f))
+                                    .border(1.dp, if (isPopularSelected) Color.Transparent else Color(0xFF443B58), RoundedCornerShape(20.dp))
                                     .tvFocus(shape = RoundedCornerShape(20.dp))
                                     .clickable {
                                         if (categoryName == "MOVIE") movieTab = "POPULAR" else seriesTab = "POPULAR"
@@ -335,8 +335,8 @@ fun CategoryListScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(if (isTopRatedSelected) Color(0xFFE50914) else Color(0xFF0C163C).copy(alpha = 0.8f))
-                                    .border(1.dp, if (isTopRatedSelected) Color.Transparent else Color(0xFF1C2D5F), RoundedCornerShape(20.dp))
+                                    .background(if (isTopRatedSelected) Color(0xFFA78BFA) else Color(0xFF181522).copy(alpha = 0.8f))
+                                    .border(1.dp, if (isTopRatedSelected) Color.Transparent else Color(0xFF443B58), RoundedCornerShape(20.dp))
                                     .tvFocus(shape = RoundedCornerShape(20.dp))
                                     .clickable {
                                         if (categoryName == "MOVIE") movieTab = "TOP_RATED" else seriesTab = "TOP_RATED"
@@ -362,8 +362,8 @@ fun CategoryListScreen(
                                 androidx.compose.material3.Surface(
                                     onClick = { isGenreMenuExpanded = !isGenreMenuExpanded },
                                     shape = RoundedCornerShape(16.dp),
-                                    color = if (selectedGenre != "ALL") Color(0xFFE50914).copy(alpha = 0.2f) else Color(0xFF0C163C),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedGenre != "ALL") Color(0xFFE50914) else Color(0xFF1C2D5F)),
+                                    color = if (selectedGenre != "ALL") Color(0xFFA78BFA).copy(alpha = 0.2f) else Color(0xFF181522),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedGenre != "ALL") Color(0xFFA78BFA) else Color(0xFF443B58)),
                                     modifier = Modifier.tvFocus(shape = RoundedCornerShape(16.dp))
                                 ) {
                                     Row(
@@ -396,7 +396,7 @@ fun CategoryListScreen(
                                     expanded = isGenreMenuExpanded,
                                     onDismissRequest = { isGenreMenuExpanded = false },
                                     modifier = Modifier
-                                        .background(Color(0xFF0E172C))
+                                        .background(Color(0xFF171321))
                                         .heightIn(max = 280.dp)
                                 ) {
                                     genreOptions.forEach { (genreKey, genreName) ->
@@ -418,7 +418,7 @@ fun CategoryListScreen(
                                                     Icon(
                                                         imageVector = Icons.Default.Check,
                                                         contentDescription = null,
-                                                        tint = Color(0xFFE50914),
+                                                        tint = Color(0xFFA78BFA),
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                 }
@@ -436,8 +436,8 @@ fun CategoryListScreen(
                                 androidx.compose.material3.Surface(
                                     onClick = { isYearMenuExpanded = !isYearMenuExpanded },
                                     shape = RoundedCornerShape(16.dp),
-                                    color = if (selectedYear != "ALL") Color(0xFFE50914).copy(alpha = 0.2f) else Color(0xFF0C163C),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedYear != "ALL") Color(0xFFE50914) else Color(0xFF1C2D5F)),
+                                    color = if (selectedYear != "ALL") Color(0xFFA78BFA).copy(alpha = 0.2f) else Color(0xFF181522),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedYear != "ALL") Color(0xFFA78BFA) else Color(0xFF443B58)),
                                     modifier = Modifier.tvFocus(shape = RoundedCornerShape(16.dp))
                                 ) {
                                     Row(
@@ -470,7 +470,7 @@ fun CategoryListScreen(
                                     expanded = isYearMenuExpanded,
                                     onDismissRequest = { isYearMenuExpanded = false },
                                     modifier = Modifier
-                                        .background(Color(0xFF0E172C))
+                                        .background(Color(0xFF171321))
                                         .heightIn(max = 280.dp)
                                 ) {
                                     yearOptions.forEach { yearVal ->
@@ -493,7 +493,7 @@ fun CategoryListScreen(
                                                     Icon(
                                                         imageVector = Icons.Default.Check,
                                                         contentDescription = null,
-                                                        tint = Color(0xFFE50914),
+                                                        tint = Color(0xFFA78BFA),
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                 }
@@ -513,8 +513,8 @@ fun CategoryListScreen(
                                         selectedGenre = "ALL"
                                     },
                                     shape = RoundedCornerShape(16.dp),
-                                    color = Color(0xFFB71C1C).copy(alpha = 0.25f),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB71C1C)),
+                                    color = Color(0xFF6541A5).copy(alpha = 0.25f),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF6541A5)),
                                     modifier = Modifier.tvFocus(shape = RoundedCornerShape(16.dp))
                                 ) {
                                     Row(
@@ -588,8 +588,8 @@ fun CategoryListScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(if (isAllSelected) Color(0xFFE50914) else Color(0xFF0A1332))
-                                .tvFocus(shape = RoundedCornerShape(20.dp), unfocusedBorderColor = if (isAllSelected) Color.Transparent else Color(0xFF1C2D5F), unfocusedBorderWidth = 1.dp)
+                                .background(if (isAllSelected) Color(0xFFA78BFA) else Color(0xFF181522))
+                                .tvFocus(shape = RoundedCornerShape(20.dp), unfocusedBorderColor = if (isAllSelected) Color.Transparent else Color(0xFF443B58), unfocusedBorderWidth = 1.dp)
                                 .clickable { viewModel.selectGroup(null) }
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
@@ -606,8 +606,8 @@ fun CategoryListScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(if (isSelected) Color(0xFFE50914) else Color(0xFF0A1332))
-                                .tvFocus(shape = RoundedCornerShape(20.dp), unfocusedBorderColor = if (isSelected) Color.Transparent else Color(0xFF1C2D5F), unfocusedBorderWidth = 1.dp)
+                                .background(if (isSelected) Color(0xFFA78BFA) else Color(0xFF181522))
+                                .tvFocus(shape = RoundedCornerShape(20.dp), unfocusedBorderColor = if (isSelected) Color.Transparent else Color(0xFF443B58), unfocusedBorderWidth = 1.dp)
                                 .clickable { viewModel.selectGroup(groupName) }
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
@@ -641,14 +641,14 @@ fun CategoryListScreen(
                                     modifier = Modifier
                                         .width(260.dp)
                                         .fillMaxHeight()
-                                        .background(Color(0xFF070D26).copy(alpha = 0.9f), RoundedCornerShape(16.dp))
-                                        .border(1.dp, Color(0xFF1C2D5F), RoundedCornerShape(16.dp))
+                                        .background(Color(0xFF120F1B).copy(alpha = 0.9f), RoundedCornerShape(16.dp))
+                                        .border(1.dp, Color(0xFF443B58), RoundedCornerShape(16.dp))
                                         .padding(12.dp)
                                 ) {
                                     Column(modifier = Modifier.fillMaxSize()) {
                                         Text(
                                             text = "باقات القنوات",
-                                            color = Color(0xFFE50914),
+                                            color = Color(0xFFA78BFA),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(bottom = 12.dp, start = 8.dp, end = 8.dp)
@@ -664,7 +664,7 @@ fun CategoryListScreen(
                                                 val isAllSelected = activeGroup == null
                                                 var isFocused by remember { mutableStateOf(false) }
                                                 val active = isFocused || isAllSelected
-                                                val bg = if (isFocused) Color(0xFFB71C1C) else if (isAllSelected) Color(0xFFB71C1C).copy(alpha = 0.35f) else Color.Transparent
+                                                val bg = if (isFocused) Color(0xFF6541A5) else if (isAllSelected) Color(0xFF6541A5).copy(alpha = 0.35f) else Color.Transparent
 
                                                 Row(
                                                     modifier = Modifier
@@ -673,7 +673,7 @@ fun CategoryListScreen(
                                                         .background(bg)
                                                         .border(
                                                             1.dp,
-                                                            if (isFocused) Color(0xFFD32F2F) else if (isAllSelected) Color(0xFFB71C1C) else Color(0xFF1C2D5F),
+                                                            if (isFocused) Color(0xFF8B5CF6) else if (isAllSelected) Color(0xFF6541A5) else Color(0xFF443B58),
                                                             RoundedCornerShape(12.dp)
                                                         )
                                                         .onFocusChanged { state ->
@@ -706,7 +706,7 @@ fun CategoryListScreen(
                                                 val isSelected = activeGroup == groupName
                                                 var isFocused by remember { mutableStateOf(false) }
                                                 val active = isFocused || isSelected
-                                                val bg = if (isFocused) Color(0xFFB71C1C) else if (isSelected) Color(0xFFB71C1C).copy(alpha = 0.35f) else Color.Transparent
+                                                val bg = if (isFocused) Color(0xFF6541A5) else if (isSelected) Color(0xFF6541A5).copy(alpha = 0.35f) else Color.Transparent
 
                                                 Row(
                                                     modifier = Modifier
@@ -715,7 +715,7 @@ fun CategoryListScreen(
                                                         .background(bg)
                                                         .border(
                                                             1.dp,
-                                                            if (isFocused) Color(0xFFD32F2F) else if (isSelected) Color(0xFFB71C1C) else Color(0xFF1C2D5F),
+                                                            if (isFocused) Color(0xFF8B5CF6) else if (isSelected) Color(0xFF6541A5) else Color(0xFF443B58),
                                                             RoundedCornerShape(12.dp)
                                                         )
                                                         .onFocusChanged { state ->
@@ -760,7 +760,7 @@ fun CategoryListScreen(
                             ) {
                                 if (isLoading) {
                                     CircularProgressIndicator(
-                                        color = Color(0xFFE50914),
+                                        color = Color(0xFFA78BFA),
                                         modifier = Modifier.align(Alignment.Center)
                                     )
                                 } else if (itemsList.isEmpty()) {
@@ -977,7 +977,7 @@ fun ChannelGridCard(
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onPlay),
         colors = CardDefaults.cardColors(
-            containerColor = if (isFocused) Color(0xFFB71C1C) else Color(0xFF0C163C).copy(alpha = 0.8f)
+            containerColor = if (isFocused) Color(0xFF6541A5) else Color(0xFF181522).copy(alpha = 0.8f)
         )
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -986,7 +986,7 @@ fun ChannelGridCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1.0f)
-                    .background(if (isFocused) Color.Transparent else Color(0xFF070E2B))
+                    .background(if (isFocused) Color.Transparent else Color(0xFF171321))
             ) {
                 if (item.logoUrl.isNotEmpty() && item.logoUrl.startsWith("http")) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -1010,7 +1010,7 @@ fun ChannelGridCard(
                                     Brush.verticalGradient(
                                         colors = listOf(
                                             Color(0xFF1E293B),
-                                            Color(0xFF0F172A)
+                                            Color(0xFF211A30)
                                         )
                                     )
                                 }
@@ -1029,7 +1029,7 @@ fun ChannelGridCard(
                                     else -> Icons.Default.Tv
                                 },
                                 contentDescription = null,
-                                tint = if (isFocused) Color.White else Color(0xFFE50914),
+                                tint = if (isFocused) Color.White else Color(0xFFA78BFA),
                                 modifier = Modifier.size(32.dp)
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -1066,7 +1066,7 @@ fun ChannelGridCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(if (isFocused) Color.Transparent else Color(0xFF0A1332))
+                    .background(if (isFocused) Color.Transparent else Color(0xFF181522))
                     .padding(8.dp),
                 verticalArrangement = Arrangement.Center
             ) {
