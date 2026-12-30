@@ -145,10 +145,12 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     val pluginPlaybackError: StateFlow<String?> = _pluginPlaybackError.asStateFlow()
 
     val liveAddonSections: StateFlow<List<com.example.data.LiveAddonSection>> = combine(
+        _supabaseLiveAddonSections,
         pluginHost.catalogVersion,
         pluginHost.registry
-    ) { _, _ ->
-        pluginHost.buildLiveSections()
+    ) { remote, _, _ ->
+        val local = pluginHost.buildLiveSections()
+        (local + remote).distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val movieAddonSections: StateFlow<List<com.example.data.LiveAddonSection>> = combine(
@@ -688,6 +690,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     _syncStatus.value = "لا توجد إضافة بث مباشر (CS3) مفعّلة حالياً. فعّل إضافة مثل Oscar TV من غرفة المدير."
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val safe = com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(e.message ?: "خطأ غير معروف")
                 _syncStatus.value = "تعذر تحديث إضافات البث المباشر: $safe"
