@@ -44,13 +44,17 @@ private val subscriptionPlans = listOf(
 )
 
 @Composable
-internal fun AdminSubscribersScreen(adminAccessToken: String?) {
+internal fun AdminSubscribersScreen(
+    adminAccessToken: String?,
+    onSyncCatalog: suspend () -> Result<String>
+) {
     val repository = remember { SubscriberAdminRepository() }
     val scope = rememberCoroutineScope()
     var accounts by remember { mutableStateOf<List<SubscriberAccount>>(emptyList()) }
     var catalog by remember { mutableStateOf(SubscriberCatalog(emptyList(), emptyList())) }
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+    var isSyncingCatalog by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
     var editingUserId by remember { mutableStateOf<String?>(null) }
@@ -170,14 +174,39 @@ internal fun AdminSubscribersScreen(adminAccessToken: String?) {
                 Text("إنشاء حسابات الدخول وتحديد مدة الاشتراك والمحتوى المسموح", color = SubscriberMuted, fontSize = 11.sp)
             }
             OutlinedButton(
-                onClick = { scope.launch { reloadData() } },
-                enabled = !isLoading,
+                onClick = {
+                    scope.launch {
+                        isSyncingCatalog = true
+                        val result = onSyncCatalog()
+                        result.onSuccess { success ->
+                            message = success
+                            reloadData()
+                        }.onFailure { error ->
+                            message = error.message ?: "تعذرت مزامنة محتوى CS3."
+                        }
+                        isSyncingCatalog = false
+                    }
+                },
+                enabled = !isSyncingCatalog && !isSaving,
                 modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp)),
                 border = BorderStroke(1.dp, SubscriberGold.copy(alpha = 0.55f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = SubscriberGold)
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                if (isSyncingCatalog) {
+                    CircularProgressIndicator(Modifier.size(16.dp), color = SubscriberGold, strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
                 Spacer(Modifier.width(5.dp))
+                Text("مزامنة CS3")
+            }
+            OutlinedButton(
+                onClick = { scope.launch { reloadData() } },
+                enabled = !isLoading && !isSyncingCatalog,
+                modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp)),
+                border = BorderStroke(1.dp, SubscriberMuted.copy(alpha = 0.45f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = SubscriberMuted)
+            ) {
                 Text("تحديث")
             }
         }
