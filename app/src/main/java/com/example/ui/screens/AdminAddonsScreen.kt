@@ -287,12 +287,31 @@ fun AdminAddonsScreen(
                         busyId = "add_repository"; error = null; status = null
                         try {
                             val api = client ?: throw IllegalStateException("جلسة المدير غير متاحة")
-                            api.adminAction("repositories.upsert", JSONObject()
+                            val savedRepository = api.adminAction("repositories.upsert", JSONObject()
                                 .put("name", repositoryName.trim())
-                                .put("repository_url", repositoryUrl.trim())
+                                .put("repository_url", repositoryUrl.trim().removeSuffix("/"))
                                 .put("repository_type", "json_index"))
-                            repositoryName = ""; repositoryUrl = ""
-                            status = "تم حفظ المستودع في Supabase. فعّله ثم ابدأ المزامنة."
+                                .optJSONObject("data")
+                                ?: throw IllegalStateException("حُفظ الطلب دون إرجاع معرّف المستودع.")
+                            val repositoryId = savedRepository.optString("id").trim()
+                            if (repositoryId.isBlank()) {
+                                throw IllegalStateException("لم يُرجع Supabase معرّف المستودع.")
+                            }
+
+                            // A new repository defaults to disabled. Enable it explicitly before
+                            // syncing, so the user does not save it and unknowingly leave it at zero.
+                            api.adminAction("repositories.set_enabled", JSONObject()
+                                .put("id", repositoryId)
+                                .put("is_enabled", true))
+
+                            val syncResponse = api.syncRepository(repositoryId)
+                            val syncResult = syncResponse.optJSONObject("result") ?: JSONObject()
+                            val saved = syncResult.optInt("saved")
+                            val skipped = syncResult.optInt("skipped")
+
+                            repositoryName = ""
+                            repositoryUrl = ""
+                            status = "تم حفظ المستودع وتفعيله ومزامنته: $saved إضافة محفوظة أو محدّثة، $skipped متجاوزة. لن تُنشأ نسخة مكررة عند إعادة مزامنة الرابط نفسه."
                             refreshKey++
                         } catch (e: Exception) { error = e.message }
                         busyId = null
