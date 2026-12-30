@@ -755,6 +755,15 @@ fun DashboardScreen(
                     }
                 )
                 DrawerMenuItem(
+                    icon = Icons.Default.MenuBook,
+                    label = if (isArabic) "القرآن الكريم" else "Quran",
+                    tag = "quran_btn",
+                    onClick = {
+                        showMenuDrawer = false
+                        showMatchesOverlay = true
+                    }
+                )
+                DrawerMenuItem(
                     icon = Icons.Default.People,
                     label = strings.account_info_btn,
                     tag = "profile_btn",
