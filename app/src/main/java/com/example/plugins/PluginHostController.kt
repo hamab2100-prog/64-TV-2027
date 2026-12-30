@@ -97,8 +97,8 @@ class PluginHostController(private val appContext: Context) {
 
         fun isPluginRef(raw: String?): Boolean = raw?.startsWith(CS3_REF_SCHEME) == true
 
-        fun deterministicNegativeId(pluginId: String, section: String, itemUrl: String): Int {
-            val hash = "cs3|$pluginId|$section|$itemUrl".hashCode()
+        fun deterministicNegativeId(pluginId: String, section: String, itemUrl: String, title: String = ""): Int {
+            val hash = "cs3|$pluginId|$section|$itemUrl|${title.trim().lowercase()}".hashCode()
             val pos = if (hash == Int.MIN_VALUE) 1 else abs(hash)
             return -(pos.coerceAtLeast(1))
         }
@@ -830,12 +830,12 @@ class PluginHostController(private val appContext: Context) {
                 // Explicit Admin Room routing remains authoritative.
                 val configuredSections = record.effectiveSections()
                 val runtimeSections = state?.let { it.detectedSections + it.sections.keys }.orEmpty()
-                // Keep saved/profile routing authoritative; only infer from runtime when no section
-                // was declared or assigned, so mixed providers do not leak VOD into Live TV.
-                val allowedSections = when {
-                    record.isManualRouting -> configuredSections
-                    configuredSections.isNotEmpty() -> configuredSections
-                    else -> runtimeSections
+                // Explicit Admin Room routing is strict. Automatic routing unions manifest hints
+                // with actual provider types and fetched sections; manifests are often partial.
+                val allowedSections = if (record.isManualRouting) {
+                    configuredSections
+                } else {
+                    configuredSections + runtimeSections
                 }
                 if ((record.isManualRouting || allowedSections.isNotEmpty()) &&
                     PluginSectionKey.LIVE !in allowedSections
@@ -943,7 +943,7 @@ class PluginHostController(private val appContext: Context) {
             PluginSectionKey.SERIES -> "SERIES"
         }
         return PlaylistItem(
-            id = deterministicNegativeId(pluginId, cat, itemUrl),
+            id = deterministicNegativeId(pluginId, cat, itemUrl, title),
             title = title,
             url = encodeRef(pluginId, itemUrl, isEpisode = false),
             logoUrl = posterUrl,
