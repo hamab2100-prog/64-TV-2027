@@ -133,14 +133,14 @@ fun LiveTvThreeColumnView(
     val allLoadedAddonItems = remember(addonSections) {
         ChannelAutoClassifier.classifyAll(
             addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
-                .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+                .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
         )
     }
 
     val context = LocalContext.current
     val unifiedLiveItems = remember(liveItems, allLoadedAddonItems, com.example.data.ChannelVisibilityStore.revision) {
         (liveItems + allLoadedAddonItems)
-            .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+            .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
             .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
     }
 
@@ -249,8 +249,8 @@ fun LiveTvThreeColumnView(
         // TOP NAVIGATION BAR (Animated visibility - hides in fullscreen)
         AnimatedVisibility(
             visible = !isFullscreenPlayer,
-            enter = fadeIn(tween(2200)) + slideInVertically(tween(2200)),
-            exit = fadeOut(tween(2200)) + slideOutVertically(tween(2200))
+            enter = fadeIn(tween(260)) + slideInVertically(tween(260)),
+            exit = fadeOut(tween(260)) + slideOutVertically(tween(260))
         ) {
             Box(
                 modifier = Modifier
@@ -514,8 +514,8 @@ fun LiveTvThreeColumnView(
             // =====================================
             AnimatedVisibility(
                 visible = !isFullscreenPlayer,
-                enter = fadeIn(tween(2200)) + expandHorizontally(tween(2200)),
-                exit = fadeOut(tween(2200)) + shrinkHorizontally(tween(2200))
+                enter = fadeIn(tween(260)) + expandHorizontally(tween(260)),
+                exit = fadeOut(tween(260)) + shrinkHorizontally(tween(260))
             ) {
                 Card(
                     modifier = Modifier
@@ -735,8 +735,8 @@ fun LiveTvThreeColumnView(
             // =====================================
             AnimatedVisibility(
                 visible = !isFullscreenPlayer,
-                enter = fadeIn(tween(2200)) + expandHorizontally(tween(2200)),
-                exit = fadeOut(tween(2200)) + shrinkHorizontally(tween(2200))
+                enter = fadeIn(tween(260)) + expandHorizontally(tween(260)),
+                exit = fadeOut(tween(260)) + shrinkHorizontally(tween(260))
             ) {
                 Card(
                     modifier = Modifier

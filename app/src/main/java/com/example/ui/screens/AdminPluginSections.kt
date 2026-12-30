@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,7 @@ import com.sixtyfourtv.cloudstream.runtime.PluginSectionKey
 import com.sixtyfourtv.cloudstream.runtime.PluginSourceType
 import com.sixtyfourtv.cloudstream.runtime.RegisteredPluginRecord
 import com.sixtyfourtv.cloudstream.runtime.SecurityDecision
+import java.util.Locale
 
 internal val AdminBgBlack = Color(0xFF07080B)
 internal val AdminSurfaceDark = Color(0xFF111319)
@@ -846,6 +848,9 @@ private fun EmptyPluginsCard(title: String, subtitle: String) {
     }
 }
 
+private fun channelVisibilityKey(title: String): String =
+    title.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+
 private fun sectionLabelAr(section: PluginSectionKey): String = when (section) {
     PluginSectionKey.LIVE -> "بث مباشر"
     PluginSectionKey.MOVIE -> "أفلام"
@@ -860,13 +865,42 @@ internal fun AdminLiveChannelsSection(
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
-    val visibilityRevision = ChannelVisibilityStore.revision
-    val visibleCount = channels.count { ChannelVisibilityStore.isVisible(context, it.title) }
-    val filtered = remember(channels, search, visibilityRevision) {
-        channels.filter {
-            search.isBlank() || it.title.contains(search, ignoreCase = true) ||
-                it.groupName.contains(search, ignoreCase = true)
+    var selectedGroup by remember { mutableStateOf("الكل") }
+    val visibilityByTitle = remember(channels) {
+        mutableStateMapOf<String, Boolean>().apply {
+            putAll(ChannelVisibilityStore.visibilitySnapshot(context, channels.map { it.title }).mapKeys { channelVisibilityKey(it.key) })
         }
+    }
+    val channelCountByTitle = remember(channels) { channels.groupingBy { channelVisibilityKey(it.title) }.eachCount() }
+    var visibleCount by remember(channels) {
+        mutableIntStateOf(channels.count { visibilityByTitle[channelVisibilityKey(it.title)] ?: true })
+    }
+    val availableGroups = remember(channels) {
+        listOf("الكل") + channels.map { it.groupName.ifBlank { "غير مصنف" } }.distinct().sorted()
+    }
+    val filtered = remember(channels, search, selectedGroup) {
+        channels.filter { channel ->
+            val group = channel.groupName.ifBlank { "غير مصنف" }
+            (selectedGroup == "الكل" || group == selectedGroup) &&
+                (search.isBlank() || channel.title.contains(search, ignoreCase = true) ||
+                    group.contains(search, ignoreCase = true))
+        }
+    }
+    val channelListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val filteredTitleCounts = remember(filtered) {
+        filtered.groupingBy { channelVisibilityKey(it.title) }.eachCount()
+    }
+    fun applyFilteredVisibility(visible: Boolean) {
+        var delta = 0
+        filteredTitleCounts.forEach { (key, count) ->
+            val wasVisible = visibilityByTitle[key] ?: true
+            if (wasVisible != visible) {
+                delta += if (visible) count else -count
+                visibilityByTitle[key] = visible
+            }
+        }
+        ChannelVisibilityStore.setAllVisible(context, filtered.map { it.title }, visible)
+        visibleCount = (visibleCount + delta).coerceIn(0, channels.size)
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
@@ -902,19 +936,34 @@ internal fun AdminLiveChannelsSection(
                         cursorColor = AdminGold
                     )
                 )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    items(availableGroups) { group ->
+                        FilterChip(
+                            selected = selectedGroup == group,
+                            onClick = { selectedGroup = group },
+                            label = { Text(group, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AdminGold,
+                                selectedLabelColor = Color.Black,
+                                labelColor = AdminTextMuted
+                            ),
+                            modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp))
+                        )
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        onClick = { channels.forEach { ChannelVisibilityStore.setVisible(context, it.title, true) } },
-                        enabled = !isBusy && channels.isNotEmpty(),
+                        onClick = { applyFilteredVisibility(true) },
+                        enabled = !isBusy && filtered.isNotEmpty(),
                         modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.7f))
-                    ) { Text("إظهار الكل", color = AdminGold, fontWeight = FontWeight.Bold) }
+                    ) { Text("إظهار المعروض", color = AdminGold, fontWeight = FontWeight.Bold) }
                     OutlinedButton(
-                        onClick = { channels.forEach { ChannelVisibilityStore.setVisible(context, it.title, false) } },
-                        enabled = !isBusy && channels.isNotEmpty(),
+                        onClick = { applyFilteredVisibility(false) },
+                        enabled = !isBusy && filtered.isNotEmpty(),
                         modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminDangerRed.copy(alpha = 0.7f))
-                    ) { Text("إخفاء الكل", color = AdminDangerRed, fontWeight = FontWeight.Bold) }
+                    ) { Text("إخفاء المعروض", color = AdminDangerRed, fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -926,11 +975,13 @@ internal fun AdminLiveChannelsSection(
         } else {
             Text("قائمة القنوات (${filtered.size})", color = AdminGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             LazyColumn(
+                state = channelListState,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                items(filtered, key = { it.id }) { channel ->
-                    val visible = ChannelVisibilityStore.isVisible(context, channel.title)
+                items(filtered, key = { "${it.id}|${it.url.trim()}|${channelVisibilityKey(it.title)}" }) { channel ->
+                    val visibilityKey = channelVisibilityKey(channel.title)
+                    val visible = visibilityByTitle[visibilityKey] ?: true
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
@@ -954,9 +1005,17 @@ internal fun AdminLiveChannelsSection(
                                 color = if (visible) AdminSuccessGreen else AdminTextMuted, fontSize = 10.sp)
                             Switch(
                                 checked = visible,
-                                onCheckedChange = { ChannelVisibilityStore.setVisible(context, channel.title, it) },
+                                onCheckedChange = {
+                                    val wasVisible = visibilityByTitle[visibilityKey] ?: true
+                                    if (wasVisible != it) {
+                                        val affectedCount = channelCountByTitle[visibilityKey] ?: 1
+                                        visibleCount += if (it) affectedCount else -affectedCount
+                                    }
+                                    ChannelVisibilityStore.setVisible(context, channel.title, it)
+                                    visibilityByTitle[visibilityKey] = it
+                                },
                                 enabled = !isBusy,
-                                modifier = Modifier.testTag("admin_channel_visibility_${channel.id}")
+                                modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp)).testTag("admin_channel_visibility_${channel.id}")
                             )
                         }
                     }

@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -9,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,6 +86,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -296,6 +300,50 @@ fun DashboardScreen(
             .testTag("dashboard_root")
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
+            val navigationRailWidth by animateDpAsState(
+                targetValue = if (isNavigationExpanded) 184.dp else 64.dp,
+                animationSpec = tween(durationMillis = 220),
+                label = "home_navigation_rail_width"
+            )
+            Column(
+                modifier = Modifier
+                    .width(navigationRailWidth)
+                    .fillMaxHeight()
+                    .padding(start = 8.dp, top = 86.dp, bottom = 22.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xD907080B))
+                    .border(1.dp, AppBorder.copy(alpha = if (isNavigationExpanded) 0.72f else 0.30f), RoundedCornerShape(20.dp))
+                    .onFocusChanged { isNavigationExpanded = it.hasFocus }
+                    .focusGroup()
+                    .padding(horizontal = 7.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                HomeNavAction(
+                    Icons.Default.LiveTv, if (isArabic) "البث المباشر" else "Live TV",
+                    isNavigationExpanded, currentCategory.equals("LIVE", true),
+                    onExpand = { isNavigationExpanded = true },
+                    onClick = { onNavigateToCategory("LIVE") }
+                )
+                HomeNavAction(
+                    Icons.Default.Movie, if (isArabic) "الأفلام" else "Movies",
+                    isNavigationExpanded, currentCategory.equals("MOVIE", true),
+                    onExpand = { isNavigationExpanded = true },
+                    onClick = { onNavigateToCategory("MOVIE") }
+                )
+                HomeNavAction(
+                    Icons.Default.Theaters, if (isArabic) "المسلسلات" else "Series",
+                    isNavigationExpanded, currentCategory.equals("SERIES", true),
+                    onExpand = { isNavigationExpanded = true },
+                    onClick = { onNavigateToCategory("SERIES") }
+                )
+                HomeNavAction(
+                    Icons.Default.MenuBook, if (isArabic) "القرآن الكريم" else "Quran",
+                    isNavigationExpanded, currentCategory.equals("QURAN", true),
+                    onExpand = { isNavigationExpanded = true },
+                    onClick = { showMatchesOverlay = true }
+                )
+            }
             Column(modifier = Modifier.fillMaxSize().weight(1f)) {
             // Scrollable Hero + Horizontal Poster Carousels
             LazyColumn(
@@ -454,6 +502,19 @@ fun DashboardScreen(
                                     )
                                 }
                                 IconButton(
+                                    onClick = onNavigateToSettings,
+                                    modifier = Modifier
+                                        .tvFocus(shape = CircleShape, scaleOnFocus = true)
+                                        .testTag("home_settings_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = strings.settings_btn,
+                                        tint = AppTextPrimary,
+                                        modifier = Modifier.size(25.dp)
+                                    )
+                                }
+                                IconButton(
                                     onClick = { showMenuDrawer = true },
                                     modifier = Modifier
                                         .tvFocus(shape = CircleShape, scaleOnFocus = true)
@@ -469,49 +530,7 @@ fun DashboardScreen(
                             }
                         }
 
-                        // Floating navigation: collapsed icons sit directly on the artwork; expanded mode uses a glass-style strip.
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 66.dp)
-                                .clip(RoundedCornerShape(28.dp))
-                                .background(if (isNavigationExpanded) Color.Black.copy(alpha = 0.42f) else Color.Transparent)
-                                .border(
-                                    width = if (isNavigationExpanded) 1.dp else 0.dp,
-                                    color = AppBorder.copy(alpha = 0.55f),
-                                    shape = RoundedCornerShape(28.dp)
-                                )
-                                .padding(horizontal = if (isNavigationExpanded) 10.dp else 2.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            IconButton(
-                                onClick = { isNavigationExpanded = !isNavigationExpanded },
-                                modifier = Modifier.tvFocus(shape = CircleShape, scaleOnFocus = true)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Menu,
-                                    contentDescription = if (isNavigationExpanded) "إغلاق شريط الأقسام" else "فتح شريط الأقسام",
-                                    tint = AppAccentGold,
-                                    modifier = Modifier.size(23.dp)
-                                )
-                            }
-                            HomeNavAction(Icons.Default.Home, if (isArabic) "الرئيسية" else "Home", isNavigationExpanded) {
-                                scope.launch { homeListState.animateScrollToItem(0) }
-                            }
-                            HomeNavAction(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live TV", isNavigationExpanded) {
-                                onNavigateToCategory("LIVE")
-                            }
-                            HomeNavAction(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", isNavigationExpanded) {
-                                onNavigateToCategory("MOVIE")
-                            }
-                            HomeNavAction(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "Series", isNavigationExpanded) {
-                                onNavigateToCategory("SERIES")
-                            }
-                            HomeNavAction(Icons.Default.MenuBook, if (isArabic) "القرآن" else "Quran", isNavigationExpanded) {
-                                showMatchesOverlay = true
-                            }
-                        }
+
 
                         // CINEMATIC HERO DETAILS: left aligned like the approved OTT mockup.
                         Column(
@@ -1331,30 +1350,48 @@ private fun HomeNavAction(
     icon: ImageVector,
     label: String,
     expanded: Boolean,
+    selected: Boolean,
+    onExpand: () -> Unit,
     onClick: () -> Unit
 ) {
+    val shape = RoundedCornerShape(13.dp)
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
-            .tvFocus(shape = RoundedCornerShape(22.dp), scaleFactor = 1.08f)
-            .padding(horizontal = if (expanded) 12.dp else 8.dp, vertical = 9.dp),
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .clip(shape)
+            .background(if (selected) AppAccentGold.copy(alpha = 0.16f) else Color.Transparent)
+            .onFocusChanged { if (it.isFocused) onExpand() }
+            .clickable {
+                // A touch or remote OK must navigate immediately; focus already expands labels.
+                onExpand()
+                onClick()
+            }
+            .tvFocus(shape = shape, scaleFactor = 1.035f, focusedBorderColor = AppAccentGold)
+            .animateContentSize(animationSpec = tween(durationMillis = 150))
+            .padding(horizontal = if (expanded) 12.dp else 0.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = AppAccentGold,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(23.dp)
         )
-        if (expanded) {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(90))
+        ) {
             Text(
                 text = label,
                 color = AppTextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp)
             )
         }
     }
