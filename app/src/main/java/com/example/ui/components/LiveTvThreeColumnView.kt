@@ -110,7 +110,8 @@ fun LiveTvThreeColumnView(
             previewResolveError = null
             return@LaunchedEffect
         }
-        if (!com.example.plugins.PluginHostController.isPluginRef(current.url)) {
+        val isSupabaseChannel = current.url.startsWith("64tv://channel/")
+        if (!com.example.plugins.PluginHostController.isPluginRef(current.url) && !isSupabaseChannel) {
             resolvedPreviewChannel = current
             isResolvingPreview = false
             previewResolveError = null
@@ -120,7 +121,7 @@ fun LiveTvThreeColumnView(
         if (resolver == null) {
             resolvedPreviewChannel = null
             isResolvingPreview = false
-            previewResolveError = "محرك الإضافات غير متصل"
+            previewResolveError = "خدمة تشغيل القنوات غير متصلة"
             return@LaunchedEffect
         }
         isResolvingPreview = true
