@@ -143,15 +143,15 @@ class AddonsRepository {
                 Result.success(deduped)
             }
         } catch (e: Exception) {
-            Log.e("AddonsRepository", "Failed fetching public.addons ($section): ${e.message}", e)
-            Result.failure(Exception("تعذر الاتصال بجدول الإضافات: ${e.message ?: "خطأ غير معروف"}"))
+            Log.e("AddonsRepository", "Failed fetching approved addon metadata ($section): ${e.message}", e)
+            Result.failure(Exception("تعذر جلب بيانات الإضافات المعتمدة: ${e.message ?: "خطأ غير معروف"}"))
         }
     }
 
     /**
      * Calls POST `/functions/v1/addon-extractor` with `{"section": "<section>"}`,
-     * merges returned entries with `activeAddons` from `public.addons`, and produces
-     * independent [LiveAddonSection] objects with Loading/Loaded/PendingSource/Error states.
+     * matches the returned entries against the approved metadata list and produces
+     * independent [LiveAddonSection] objects with Loaded/PendingSource/Error states.
      */
     suspend fun fetchExtractedSections(
         supabaseUrl: String,
