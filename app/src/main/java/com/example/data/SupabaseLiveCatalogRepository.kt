@@ -147,7 +147,8 @@ class SupabaseLiveCatalogRepository {
 
     suspend fun resolveChannel(
         channel: PlaylistItem,
-        pluginHost: PluginHostController
+        pluginHost: PluginHostController,
+        accessToken: String
     ): Result<PlaylistItem> = withContext(Dispatchers.IO) {
         try {
             val channelId = channel.url.removePrefix("64tv://channel/").substringBefore('?')
