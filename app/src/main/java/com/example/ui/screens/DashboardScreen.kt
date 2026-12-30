@@ -274,7 +274,20 @@ fun DashboardScreen(
             .background(backgroundBrush)
             .testTag("dashboard_root")
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (!isPortrait) {
+                HomeSideNavigationRail(
+                    isArabic = isArabic,
+                    currentCategory = currentCategory,
+                    onSearchClick = { viewModel.setSearchActive(true) },
+                    onHomeClick = { scope.launch { homeListState.animateScrollToItem(0) } },
+                    onLiveClick = { onNavigateToCategory("LIVE") },
+                    onMoviesClick = { onNavigateToCategory("MOVIE") },
+                    onSeriesClick = { onNavigateToCategory("SERIES") },
+                    onFavoritesClick = { onNavigateToCategory("FAVORITES") }
+                )
+            }
+            Column(modifier = Modifier.fillMaxSize().weight(1f)) {
             // Scrollable Hero + Horizontal Poster Carousels
             LazyColumn(
                 state = homeListState,
@@ -629,17 +642,20 @@ fun DashboardScreen(
                 }
             }
 
-            // 5. BOTTOM NAVIGATION BAR (Exact 5-icon arrangement matching screenshot)
-            HomeBottomNavigationBar(
-                isArabic = isArabic,
-                onHomeClick = {
-                    scope.launch { homeListState.animateScrollToItem(0) }
-                },
-                onSeriesClick = { onNavigateToCategory("SERIES") },
-                onMoviesClick = { onNavigateToCategory("MOVIE") },
-                onChannelsClick = { onNavigateToCategory("LIVE") },
-                onQuranClick = { showMatchesOverlay = true }
-            )
+            // Portrait devices retain a compact bottom bar; TV/landscape uses the persistent text rail.
+            if (isPortrait) {
+                HomeBottomNavigationBar(
+                    isArabic = isArabic,
+                    onHomeClick = {
+                        scope.launch { homeListState.animateScrollToItem(0) }
+                    },
+                    onSeriesClick = { onNavigateToCategory("SERIES") },
+                    onMoviesClick = { onNavigateToCategory("MOVIE") },
+                    onChannelsClick = { onNavigateToCategory("LIVE") },
+                    onQuranClick = { showMatchesOverlay = true }
+                )
+            }
+            }
         }
 
         // SLIDE-OVER MENU SHEET (Preserves Refresh, Favorites, Account, Settings, Subscription Validity)
@@ -1304,6 +1320,75 @@ private fun LiveChannelPreviewCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun HomeSideNavigationRail(
+    isArabic: Boolean,
+    currentCategory: String,
+    onSearchClick: () -> Unit,
+    onHomeClick: () -> Unit,
+    onLiveClick: () -> Unit,
+    onMoviesClick: () -> Unit,
+    onSeriesClick: () -> Unit,
+    onFavoritesClick: () -> Unit
+) {
+    val selected = currentCategory.uppercase(Locale.ROOT)
+    Column(
+        modifier = Modifier
+            .width(154.dp)
+            .fillMaxHeight()
+            .background(Color(0xFF08080A))
+            .padding(horizontal = 10.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        SideNavigationItem(Icons.Default.Search, if (isArabic) "بحث" else "Search", false, "side_search", onSearchClick)
+        Spacer(modifier = Modifier.height(8.dp))
+        SideNavigationItem(Icons.Default.Home, if (isArabic) "الرئيسية" else "Home", selected !in setOf("LIVE", "MOVIE", "SERIES", "FAVORITES"), "side_home", onHomeClick)
+        SideNavigationItem(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", selected == "LIVE", "side_live", onLiveClick)
+        SideNavigationItem(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", selected == "MOVIE", "side_movies", onMoviesClick)
+        SideNavigationItem(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "TV Shows", selected == "SERIES", "side_series", onSeriesClick)
+        SideNavigationItem(Icons.Default.Favorite, if (isArabic) "المفضلة" else "Favorites", selected == "FAVORITES", "side_favorites", onFavoritesClick)
+    }
+}
+
+@Composable
+private fun SideNavigationItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 54.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFF242427) else Color.Transparent)
+            .tvFocus(shape = shape, scaleFactor = 1.025f, focusedBorderColor = Color(0xFF77777F))
+            .clickable(onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) Color.White else Color(0xFF929299),
+            modifier = Modifier.size(23.dp)
+        )
+        Text(
+            text = label,
+            color = if (selected) Color.White else Color(0xFF929299),
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
