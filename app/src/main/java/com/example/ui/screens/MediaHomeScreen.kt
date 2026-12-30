@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.example.data.AddonChannelLoadState
-import com.example.data.FreeMediaRepository
 import com.example.data.LiveAddonSection
 import com.example.data.MediaModel
 import com.example.data.PlaylistItem
@@ -62,7 +61,6 @@ private val NetflixRed = Color(0xFFA78BFA)
 @Composable
 fun MediaHomeScreen(
     initialCategory: String = "ALL",
-    repository: FreeMediaRepository = remember { FreeMediaRepository() },
     onMediaClick: (MediaModel) -> Unit = {},
     onPlayMedia: (MediaModel) -> Unit = {},
     onSearchClick: () -> Unit = {},
@@ -81,7 +79,7 @@ fun MediaHomeScreen(
     var mediaList by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var myListIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    // Live TMDB Realtime Search States
+    // Live plugin-catalog search states
     var isSearchActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
@@ -287,7 +285,7 @@ fun MediaHomeScreen(
                         }
                     }
 
-                    // 3. Complete Infinite Grid of All TMDB Items
+                    // 3. Complete grid of all approved plugin catalog items
                     item(key = "grid_header_title") {
                         Text(
                             text = if (isMovieCategory) "🎬 جميع الأفلام" else if (isSeriesCategory) "📺 جميع المسلسلات" else "🎥 جميع الأعمال السينمائية",
@@ -382,7 +380,7 @@ fun MediaHomeScreen(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "جاري جلب المزيد من TMDB...",
+                                text = "جاري تحميل المزيد من الإضافات...",
                                 color = Color.LightGray,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
@@ -413,14 +411,14 @@ fun MediaHomeScreen(
             onBackClick = onBackClick
         )
 
-        // Live Realtime TMDB Search Overlay
+        // Live plugin-catalog search overlay
         if (isSearchActive) {
             val categoryFilter = when {
                 isMovieCategory -> "MOVIE"
                 isSeriesCategory -> "SERIES"
                 else -> "ALL"
             }
-            TmdbSearchOverlay(
+            PluginCatalogSearchOverlay(
                 categoryFilter = categoryFilter,
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
