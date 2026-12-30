@@ -150,7 +150,7 @@ object AppDiagnostics {
             mainHandler.post { lastHeartbeat.set(SystemClock.elapsedRealtime()) }
             val stalledFor = now - lastHeartbeat.get()
             val lastReported = lastStallReport.get()
-            if (stalledFor >= 12_000L && now - lastReported >= 60_000L) {
+            if (stalledFor >= 4_000L && now - lastReported >= 30_000L) {
                 if (lastStallReport.compareAndSet(lastReported, now)) {
                     report(
                         eventType = "main_thread_stall",
@@ -160,7 +160,7 @@ object AppDiagnostics {
                     )
                 }
             }
-        }, 3, 3, TimeUnit.SECONDS)
+        }, 1, 1, TimeUnit.SECONDS)
     }
 
     private fun flushPending() {
