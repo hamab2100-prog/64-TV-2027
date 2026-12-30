@@ -180,7 +180,10 @@ class AndroidCs3ProviderLoader(
      * in the host process; this only supplies its packaged Android resources.
      */
     private fun createPluginAssetManager(archive: File): AssetManager {
-        val assets = AssetManager()
+        val assets = AssetManager::class.java
+            .getDeclaredConstructor()
+            .apply { isAccessible = true }
+            .newInstance()
         try {
             val addAssetPath = AssetManager::class.java
                 .getDeclaredMethod("addAssetPath", String::class.java)
