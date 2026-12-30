@@ -381,6 +381,8 @@ class MultiPluginManager(
                 var partialErrors = 0
                 var firstResultMs = 0L
                 val stopReasons = mutableListOf<String>()
+                // Capture actionable per-request failures for the Admin UI diagnostic report.
+                val failureDetails = mutableListOf<String>()
 
                 fun addItem(item: PluginCatalogItem): Boolean {
                     val urlKey = item.itemUrl.trim()
@@ -443,11 +445,14 @@ class MultiPluginManager(
                             throw ce
                         } catch (e: Exception) {
                             partialErrors++
-                            log("$SYNC_TAG page1 error plugin=${record.pluginId}: ${e.message}")
+                            val detail = "PAGE1 provider=${api.name} request=${defaultReq.name}: ${describeFailure(e)}"
+                            failureDetails.add(detail)
+                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
                         } catch (e: LinkageError) {
                             partialErrors++
-                            val safeLinkErr = PluginLogSanitizer.redact("${e::class.java.simpleName}: ${e.message.orEmpty()}")
-                            log("$SYNC_TAG page1 linkage error plugin=${record.pluginId}: $safeLinkErr")
+                            val detail = "PAGE1_LINKAGE provider=${api.name}: ${describeFailure(e)}"
+                            failureDetails.add(detail)
+                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
                         }
                         continue
                     }
@@ -482,11 +487,14 @@ class MultiPluginManager(
                             throw ce
                         } catch (e: Exception) {
                             partialErrors++
-                            log("$SYNC_TAG page1 error plugin=${record.pluginId} cat=${entry.name}: ${e.message}")
+                            val detail = "PAGE1 provider=${api.name} category=${entry.name}: ${describeFailure(e)}"
+                            failureDetails.add(detail)
+                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
                         } catch (e: LinkageError) {
                             partialErrors++
-                            val safeLinkErr = PluginLogSanitizer.redact("${e::class.java.simpleName}: ${e.message.orEmpty()}")
-                            log("$SYNC_TAG page1 linkage error plugin=${record.pluginId} cat=${entry.name}: $safeLinkErr")
+                            val detail = "PAGE1_LINKAGE provider=${api.name} category=${entry.name}: ${describeFailure(e)}"
+                            failureDetails.add(detail)
+                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
                         }
                     }
                 }
@@ -570,13 +578,16 @@ class MultiPluginManager(
                             partialErrors++
                             stopReasons.add("page_error")
                             stopped = true
-                            log("$SYNC_TAG page=$page error plugin=${record.pluginId} cat=${cursor.request.name}: ${e.message}")
+                            val detail = "PAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
+                            failureDetails.add(detail)
+                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
                         } catch (e: LinkageError) {
                             partialErrors++
                             stopReasons.add("linkage_error")
                             stopped = true
-                            val safeLinkErr = PluginLogSanitizer.redact("${e::class.java.simpleName}: ${e.message.orEmpty()}")
-                            log("$SYNC_TAG page=$page linkage error plugin=${record.pluginId} cat=${cursor.request.name}: $safeLinkErr")
+                            val detail = "PAGE_LINKAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
+                            failureDetails.add(detail)
+                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
                         }
                     }
                     if (!stopped && page > maxPagesPerSection) {
@@ -593,7 +604,7 @@ class MultiPluginManager(
                     updateState(record) { prev ->
                         prev.copy(
                             stage = PluginLoadStage.CACHED,
-                            errorMessage = "Refresh failed; showing cached content",
+                            errorMessage = buildDiagnosticReport(record, failureDetails, partialErrors, stopReasons),
                             telemetry = prev.telemetry.copy(
                                 loadDurationMs = loadDuration,
                                 fullSyncDurationMs = totalDuration,
@@ -648,8 +659,8 @@ class MultiPluginManager(
                         stage = if (finalCount == 0 && partialErrors > 0) PluginLoadStage.ERROR else PluginLoadStage.READY,
                         sections = merged,
                         detectedSections = runtimeDetectedSections.toSet(),
-                        errorMessage = if (finalCount == 0 && partialErrors > 0) {
-                            "Failed to load content from plugin"
+                        errorMessage = if (partialErrors > 0) {
+                            buildDiagnosticReport(record, failureDetails, partialErrors, stopReasons)
                         } else null,
                         telemetry = PluginTelemetryMetrics(
                             pluginId = record.pluginId,
@@ -673,11 +684,7 @@ class MultiPluginManager(
                 throw ce
             } catch (e: Throwable) {
                 if (e is VirtualMachineError) throw e
-                val rawErr = if (e is LinkageError) {
-                    "${e::class.java.simpleName}: ${e.message ?: "missing class or method"}"
-                } else {
-                    e.message ?: e::class.java.simpleName
-                }
+                val rawErr = describeFailure(e)
                 val safeMsg = PluginLogSanitizer.redact(rawErr)
                 log("$SYNC_TAG plugin=${record.pluginId} failed: $safeMsg")
                 val stage = when {
@@ -1208,6 +1215,39 @@ class MultiPluginManager(
             )
             current + (record.pluginId to transform(prev))
         }
+    }
+
+    private fun describeFailure(error: Throwable): String {
+        val chain = generateSequence(error) { it.cause }
+            .take(6)
+            .map { cause ->
+                val type = cause::class.java.simpleName.ifBlank { cause::class.java.name }
+                val message = cause.message?.trim().orEmpty().ifBlank { "<no message>" }
+                "$type: $message"
+            }
+            .joinToString(" <- ")
+        return PluginLogSanitizer.redact(chain).take(1200)
+    }
+
+    private fun buildDiagnosticReport(
+        record: RegisteredPluginRecord,
+        failures: List<String>,
+        partialErrors: Int,
+        stopReasons: List<String>
+    ): String {
+        val details = failures.distinct().take(8).joinToString("\n")
+            .ifBlank { "No exception detail was captured. Check network access and plugin logs." }
+        val report = buildString {
+            appendLine("PLUGIN_CONTENT_SYNC_FAILED")
+            appendLine("pluginId=${record.pluginId}")
+            appendLine("pluginName=${record.displayName}")
+            appendLine("pluginVersion=${record.versionName.ifBlank { record.version.toString() }}")
+            appendLine("partialErrors=$partialErrors")
+            appendLine("stopReasons=${stopReasons.distinct().joinToString(",").ifBlank { "none" }}")
+            appendLine("details:")
+            append(details)
+        }
+        return PluginLogSanitizer.redact(report).take(5000)
     }
 
     private fun log(message: String) {
