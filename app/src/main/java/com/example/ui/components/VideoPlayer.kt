@@ -83,6 +83,11 @@ fun VideoPlayer(
     }
     val activeUrl = activeCandidate?.url.orEmpty()
     val activeHeaders = activeCandidate?.headers ?: emptyMap()
+    val activeRequestKey = remember(activeUrl, activeHeaders) {
+        activeUrl + "|" + activeHeaders.entries
+            .sortedBy { it.key.lowercase(Locale.ROOT) }
+            .joinToString("&") { "${it.key}=${it.value}" }
+    }
 
     val sectionChannels = remember(sidebarPlaylist, item.groupName, item.category) {
         val sameCategory = sidebarPlaylist.filter { it.category.equals(item.category, ignoreCase = true) }
@@ -437,7 +442,7 @@ fun VideoPlayer(
     }
 
     // Load / switch stream cleanly without rebuilding ExoPlayer
-    LaunchedEffect(exoPlayer, activeUrl, retryCount, isEmbedUrl) {
+    LaunchedEffect(exoPlayer, activeUrl, activeHeaders, retryCount, isEmbedUrl) {
         bufferingJobRef[0]?.cancel()
         bufferingJobRef[0] = null
         reconnectJobRef[0]?.cancel()
@@ -452,8 +457,8 @@ fun VideoPlayer(
             return@LaunchedEffect
         }
 
-        val isNewUrl = lastLoadedUrl != activeUrl
-        lastLoadedUrl = activeUrl
+        val isNewUrl = lastLoadedUrl != activeRequestKey
+        lastLoadedUrl = activeRequestKey
         if (isNewUrl) {
             hasRenderedFirstFrame = false
             liveReconnectCount = 0
