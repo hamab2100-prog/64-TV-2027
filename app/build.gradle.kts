@@ -20,8 +20,8 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     ndk {
-      // The distributable is intentionally ARM64-only for modern Android phones and TV boxes.
-      abiFilters.add("arm64-v8a")
+      // Include x86/x86_64 alongside ARM ABIs so the APK installs on Android emulators as well as phones/TV boxes.
+      abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
     }
 
   }
