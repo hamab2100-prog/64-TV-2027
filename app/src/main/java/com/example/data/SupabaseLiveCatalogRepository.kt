@@ -147,7 +147,8 @@ class SupabaseLiveCatalogRepository {
 
     suspend fun resolveChannel(
         channel: PlaylistItem,
-        pluginHost: PluginHostController
+        pluginHost: PluginHostController,
+        accessToken: String
     ): Result<PlaylistItem> = withContext(Dispatchers.IO) {
         try {
             val channelId = channel.url.removePrefix("64tv://channel/").substringBefore('?')
@@ -155,9 +156,10 @@ class SupabaseLiveCatalogRepository {
                 !channelId.matches(Regex("[0-9a-fA-F-]{36}"))
             ) throw IOException("مرجع القناة غير صالح.")
 
+            require(accessToken.isNotBlank()) { "جلسة الحساب غير متاحة." }
             val response = postPlayback(JSONObject()
                 .put("action", "resolve_all")
-                .put("channel_id", channelId))
+                .put("channel_id", channelId), accessToken)
             val servers = response.optJSONArray("servers") ?: org.json.JSONArray()
             if (servers.length() == 0) throw IOException("لا توجد سيرفرات معتمدة لهذه القناة.")
 
@@ -205,11 +207,12 @@ class SupabaseLiveCatalogRepository {
         }
     }
 
-    private fun postPlayback(payload: JSONObject): JSONObject {
+    private fun postPlayback(payload: JSONObject, accessToken: String): JSONObject {
         val request = Request.Builder()
             .url("$baseUrl/functions/v1/playback-api")
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("apikey", apiKey)
+            .header("Authorization", "Bearer $accessToken")
             .header("Content-Type", "application/json")
             .build()
         client.newCall(request).execute().use { response ->

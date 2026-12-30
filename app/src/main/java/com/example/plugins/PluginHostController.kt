@@ -7,6 +7,7 @@ import android.util.Log
 import com.example.data.AddonChannelLoadState
 import com.example.data.LiveAddonSection
 import com.example.data.MediaModel
+import com.example.data.RuntimeMediaCatalogItem
 import com.example.data.PlaylistItem
 import com.example.data.SupabaseAddon
 import com.sixtyfourtv.cloudstream.runtime.AndroidCs3ProviderLoader
@@ -925,6 +926,47 @@ class PluginHostController(private val appContext: Context) {
 
     fun buildMediaModels(section: PluginSectionKey): List<MediaModel> {
         return manager.getMergedSectionItems(section).map { it.toMediaModel() }
+    }
+
+    /**
+     * Exports only already-loaded, enabled, approved CS3 metadata to the protected
+     * Supabase catalog. No resolved stream URLs, cookies, headers, or playback tokens
+     * are uploaded; the server stores a stable cs3:// reference for on-device resolution.
+     */
+    fun buildMediaCatalogSyncItems(section: PluginSectionKey): List<RuntimeMediaCatalogItem> {
+        val approvedRecords = _registry.value.plugins
+            .filter { record ->
+                record.enabled &&
+                    record.sourceUrl.startsWith("https://", ignoreCase = true) &&
+                    (record.hasSignature ||
+                        (record.userApprovedUnsigned && record.approvedSha256.equals(record.sha256, ignoreCase = true))) &&
+                    record.compatibilityStatus != PluginCompatibilityStatus.INCOMPATIBLE
+            }
+            .associateBy { it.pluginId }
+
+        return manager.getMergedSectionItems(section)
+            .mapNotNull { item ->
+                val record = approvedRecords[item.pluginId] ?: return@mapNotNull null
+                val itemUrl = item.itemUrl.trim()
+                if (!itemUrl.startsWith("https://", ignoreCase = true) || item.title.isBlank()) {
+                    return@mapNotNull null
+                }
+                RuntimeMediaCatalogItem(
+                    pluginId = item.pluginId,
+                    addonSourceUrl = record.sourceUrl,
+                    itemUrl = itemUrl,
+                    pluginRef = encodeRef(item.pluginId, itemUrl, isEpisode = false),
+                    title = item.title.trim(),
+                    contentType = if (section == PluginSectionKey.MOVIE) "movie" else "series",
+                    categoryName = item.categoryName,
+                    posterUrl = item.posterUrl,
+                    year = item.year,
+                    tvType = item.tvTypeName,
+                    isAnime = item.isAnime,
+                    episodeCount = item.episodeCount
+                )
+            }
+            .distinctBy { it.pluginId + "|" + it.itemUrl }
     }
 
     fun buildMediaSections(section: PluginSectionKey): List<LiveAddonSection> {
