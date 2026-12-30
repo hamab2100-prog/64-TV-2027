@@ -186,7 +186,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     private val addonJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
     // Central content coordinator: the manager-approved catalogs are loaded once here,
     // never as a side effect of entering a presentation screen.
-    private val loadedAddonSections = mutableSetOf<String>()
+    private val loadedAddonSections = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private var selectedContentLoadJob: kotlinx.coroutines.Job? = null
 
     private val _language = MutableStateFlow(subscriptionManager.getLanguage())
