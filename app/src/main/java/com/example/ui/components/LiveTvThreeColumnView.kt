@@ -77,16 +77,6 @@ fun LiveTvThreeColumnView(
         )
     }
 
-    val effectiveGroups = remember(liveItems) {
-        ChannelAutoClassifier.sortGroups(
-            liveItems.map { it.groupName.ifBlank { "قنوات أخرى" } }
-        )
-    }
-
-    val effectiveActiveGroup = remember(activeGroup) {
-        activeGroup?.let { ChannelAutoClassifier.classifyGroup("", it) }
-    }
-
     var topChannelSearchQuery by remember { mutableStateOf("") }
     var isSearchDropdownExpanded by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
@@ -150,6 +140,16 @@ fun LiveTvThreeColumnView(
     val unifiedLiveItems = remember(liveItems, allLoadedAddonItems) {
         (liveItems + allLoadedAddonItems)
             .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+    }
+
+    val effectiveGroups = remember(unifiedLiveItems) {
+        ChannelAutoClassifier.sortGroups(
+            unifiedLiveItems.map { it.groupName.ifBlank { "قنوات أخرى" } }
+        )
+    }
+
+    val effectiveActiveGroup = remember(activeGroup) {
+        activeGroup?.let { ChannelAutoClassifier.classifyGroup("", it) }
     }
 
     // Automatically select the first CS3 addon section when Room liveItems is empty so enabled Live TV plugins appear immediately.
