@@ -920,17 +920,14 @@ class MultiPluginManager(
             .forEach { state ->
                 val record = activeRecords[state.pluginId]
                 if (record != null) {
-                    // Provider supportedTypes and fetched section snapshots are authoritative
-                    // in automatic mode; a stale manifest tvTypes list must not hide valid items.
-                    // Manual Admin Room routing is intentionally strict.
+                    // Explicit Admin Room routing remains strict. In automatic mode, union
+                    // declared/profile hints with sections discovered from real providers and results.
                     val configuredSections = record.effectiveSections()
                     val runtimeSections = state.detectedSections + state.sections.keys
-                    // Profile/registry routing is authoritative. Runtime discovery is only a fallback
-                    // for providers whose metadata did not declare any section.
-                    val allowedSections = when {
-                        record.isManualRouting -> configuredSections
-                        configuredSections.isNotEmpty() -> configuredSections
-                        else -> runtimeSections
+                    val allowedSections = if (record.isManualRouting) {
+                        configuredSections
+                    } else {
+                        configuredSections + runtimeSections
                     }
                     if ((record.isManualRouting || allowedSections.isNotEmpty()) &&
                         section !in allowedSections
