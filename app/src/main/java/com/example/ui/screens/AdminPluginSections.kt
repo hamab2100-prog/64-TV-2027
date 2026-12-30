@@ -731,7 +731,7 @@ private fun PluginManagementCard(
                 ) {
                     Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("أثق بهذه الإضافة غير الموقّعة وقم بتفعيلها", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("أوافق على الإضافة وأعتمد بصمة SHA-256 لتفعيلها", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
 
