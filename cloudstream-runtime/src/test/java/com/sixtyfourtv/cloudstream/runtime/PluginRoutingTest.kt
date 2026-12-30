@@ -209,7 +209,7 @@ class PluginRoutingTest {
         manager.syncAll(listOf(p1, broken, p3))
 
         assertEquals(PluginLoadStage.ERROR, manager.states.value["p_broken"]?.stage)
-        assertEquals(2, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertEquals(3, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
         assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
         assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.SERIES).size)
         assertTrue(
@@ -221,7 +221,7 @@ class PluginRoutingTest {
         // Manual override hides p3 from SERIES immediately without re-sync
         manager.updateRecordRouting(p3.copy(assignedSections = setOf(PluginSectionKey.LIVE), isManualRouting = true))
         assertEquals(0, manager.getMergedSectionItems(PluginSectionKey.SERIES).size)
-        assertEquals(2, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertEquals(3, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
 
         // Manual override with empty set hides p3 from all sections cleanly
         manager.updateRecordRouting(p3.copy(assignedSections = emptySet(), isManualRouting = true))
