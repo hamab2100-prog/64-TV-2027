@@ -285,12 +285,6 @@ class PluginHostController(private val appContext: Context) {
                         IllegalArgumentException("manifest.json لا يحتوي على pluginClassName صالح")
                     )
                 }
-                if (report.requiresResources) {
-                    return@withContext Result.failure(
-                        IllegalArgumentException("هذه الإضافة تتطلب موارد Android داخلية غير مدعومة حالياً")
-                    )
-                }
-
                 val pluginId = "local_${report.sha256.take(16)}"
                 val storedFile = File(pluginsDir, "$pluginId.cs3")
                 storedFile.writeBytes(bytes)
@@ -1006,12 +1000,6 @@ class PluginHostController(private val appContext: Context) {
                     )
                 )
             }
-            if (report.requiresResources) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("هذه الإضافة تتطلب موارد Android داخلية غير مدعومة حالياً")
-                )
-            }
-
             val pluginId = fixedPluginId ?: "remote_${report.sha256.take(16)}"
             val storedFile = File(pluginsDir, "$pluginId.cs3")
             storedFile.writeBytes(bytes)
