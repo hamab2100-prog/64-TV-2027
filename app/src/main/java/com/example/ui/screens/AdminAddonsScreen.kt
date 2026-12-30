@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,7 +49,7 @@ private data class ManagedLiveCategory(val id: String, val name: String)
 private data class ManagedLiveChannel(
     val id: String, val title: String, val categoryId: String,
     val categoryName: String, val servers: Int, val confidence: Double,
-    val isManual: Boolean
+    val isManual: Boolean, val visible: Boolean = true
 )
 
 private class SupabaseAdminCatalogClient(
@@ -102,6 +103,7 @@ fun AdminAddonsScreen(
 ) {
     BackHandler { onBack() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val gold = Color(0xFFB66DFF)
     val client = remember(adminAccessToken, supabaseAnonKey) {
         adminAccessToken?.takeIf { it.isNotBlank() }?.let { SupabaseAdminCatalogClient(supabaseAnonKey, it) }
@@ -151,7 +153,8 @@ fun AdminAddonsScreen(
                     categoryName = x.optString("category_name"),
                     servers = x.optInt("available_servers"),
                     confidence = x.optDouble("classification_confidence"),
-                    isManual = x.optBoolean("is_manual_category")
+                    isManual = x.optBoolean("is_manual_category"),
+                    visible = com.example.data.ChannelVisibilityStore.isVisible(context, x.optString("title"))
                 ))
             }
         }
@@ -363,6 +366,16 @@ fun AdminAddonsScreen(
                                 Text(channel.title, color = Color.White, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f))
                                 Text("${channel.servers} سيرفر", color = gold, fontSize = 11.sp)
+                                Switch(
+                                    checked = channel.visible,
+                                    onCheckedChange = { visible ->
+                                        com.example.data.ChannelVisibilityStore.setVisible(context, channel.title, visible)
+                                        liveChannels = liveChannels.map { if (it.id == channel.id) it.copy(visible = visible) else it }
+                                        status = if (visible) "تم إظهار ${channel.title} في قائمة القنوات على هذا الجهاز." else "تم إخفاء ${channel.title} من قائمة القنوات على هذا الجهاز."
+                                    },
+                                    modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp)),
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = gold)
+                                )
                             }
                             Text(
                                 "${channel.categoryName.ifBlank { "غير مصنف" }} · ${if (channel.isManual) "يدوي" else "تلقائي"} · ثقة ${(channel.confidence * 100).toInt()}%",
