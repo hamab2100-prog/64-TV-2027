@@ -191,7 +191,8 @@ fun AdminPanelScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
                     border = BorderStroke(1.dp, adminGold.copy(alpha = 0.35f)),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(22.dp),
@@ -309,7 +310,7 @@ fun AdminPanelScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 760.dp)
+                .widthIn(max = 1200.dp)
                 .align(Alignment.TopCenter)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
@@ -419,7 +420,8 @@ fun AdminPanelScreen(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
                             border = BorderStroke(1.dp, adminBorderDark),
-                            shape = RoundedCornerShape(16.dp)
+                            shape = RoundedCornerShape(18.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(18.dp),
