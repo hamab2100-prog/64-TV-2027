@@ -130,9 +130,11 @@ fun MediaHomeScreen(
             isSearching = false
         } else {
             isSearching = true
-            searchResults = completePluginCatalog.filter {
-                it.title.contains(searchQuery.trim(), ignoreCase = true) ||
-                    it.overview.contains(searchQuery.trim(), ignoreCase = true)
+            searchResults = withContext(Dispatchers.Default) {
+                completePluginCatalog.filter {
+                    it.title.contains(searchQuery.trim(), ignoreCase = true) ||
+                        it.overview.contains(searchQuery.trim(), ignoreCase = true)
+                }
             }
             isSearching = false
         }
@@ -188,16 +190,29 @@ fun MediaHomeScreen(
         }
     }
 
-    val topRatedList = remember(mediaList) {
-        mediaList.sortedByDescending { it.rating }.take(18)
+    val topRatedList by produceState(
+        initialValue = emptyList<MediaModel>(),
+        key1 = mediaList
+    ) {
+        value = withContext(Dispatchers.Default) {
+            mediaList.sortedByDescending { it.rating }.take(18)
+        }
     }
 
-    val recentList = remember(mediaList) {
-        mediaList.sortedByDescending { it.releaseDate }.take(18)
+    val recentList by produceState(
+        initialValue = emptyList<MediaModel>(),
+        key1 = mediaList
+    ) {
+        value = withContext(Dispatchers.Default) {
+            mediaList.sortedByDescending { it.releaseDate }.take(18)
+        }
     }
 
-    val gridRows = remember(mediaList) {
-        mediaList.chunked(6)
+    val gridRows by produceState(
+        initialValue = emptyList<List<MediaModel>>(),
+        key1 = mediaList
+    ) {
+        value = withContext(Dispatchers.Default) { mediaList.chunked(6) }
     }
 
     BackHandler(enabled = isSearchActive || onBackClick != null) {
