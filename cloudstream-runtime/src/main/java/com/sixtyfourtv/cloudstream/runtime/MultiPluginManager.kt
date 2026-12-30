@@ -533,7 +533,11 @@ class MultiPluginManager(
                                 stopped = true
                                 continue
                             }
-                            val added = ingestHomePageResponse(
+                            // A page containing only overlapping/duplicate entries is not proof
+                            // that the provider has reached its end. Some CS3 providers overlap
+                            // adjacent pages; later pages can still contain new channels.
+                            // The hard maxPagesPerSection bound below is the loop safety guard.
+                            ingestHomePageResponse(
                                 record = record,
                                 api = cursor.api,
                                 fallbackSection = cursor.defaultSection,
@@ -553,10 +557,6 @@ class MultiPluginManager(
                             when {
                                 !resp.hasNext -> {
                                     stopReasons.add("hasNext=false")
-                                    stopped = true
-                                }
-                                added == 0 -> {
-                                    stopReasons.add("no_new_unique_items")
                                     stopped = true
                                 }
                                 else -> page++
