@@ -59,6 +59,48 @@ object ChannelAutoClassifier {
 
     fun classifyAll(items: List<PlaylistItem>): List<PlaylistItem> = items.map(::classify)
 
+    fun sortGroups(groups: List<String>): List<String> {
+        val orderedPrefixes = listOf(
+            "beIN SPORTS",
+            "ألوان سبورت",
+            "الجزائر",
+            "تونس",
+            "مصر",
+            "المغرب",
+            "السعودية",
+            "قطر",
+            "الإمارات",
+            "الكويت",
+            "البحرين",
+            "عُمان",
+            "الأردن",
+            "لبنان",
+            "سوريا",
+            "العراق",
+            "فلسطين",
+            "ليبيا",
+            "السودان",
+            "اليمن",
+            "تركيا",
+            "فرنسا",
+            "بريطانيا",
+            "أمريكا",
+            "رياضة",
+            "طبخ",
+            "أخبار",
+            "أطفال",
+            "وثائقيات",
+            "ديني",
+            "موسيقى",
+            "ترفيه",
+            "قنوات أخرى"
+        )
+        fun rank(group: String): Int = orderedPrefixes.indexOfFirst { prefix ->
+            group == prefix || group.startsWith("$prefix •")
+        }.let { if (it < 0) orderedPrefixes.size else it }
+        return groups.distinct().sortedWith(compareBy<String> { rank(it) }.thenBy { it })
+    }
+
     fun classifyGroup(title: String, sourceGroup: String): String {
         val titleText = normalize(title)
         val groupText = normalize(sourceGroup)
