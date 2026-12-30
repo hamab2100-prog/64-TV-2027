@@ -154,17 +154,36 @@ class PluginHostController(private val appContext: Context) {
         var changed = raw.defaultRoutingProfiles.isEmpty()
         val migratedPlugins = raw.plugins.map { plugin ->
             var next = plugin
-            if (!next.isManualRouting && next.assignedSections.isEmpty()) {
+            if (!next.isManualRouting) {
+                val internalName = next.pluginClassName.substringAfterLast('.')
+                    .removeSuffix("Plugin").removeSuffix("Provider")
                 val (detected, assigned) = PluginRoutingResolver.resolveInitialRouting(
                     displayName = next.displayName,
-                    internalName = next.pluginClassName.substringAfterLast('.').removeSuffix("Plugin").removeSuffix("Provider"),
+                    internalName = internalName,
                     tvTypes = next.tvTypes,
                     profiles = profiles
                 )
+                val profileRouting = PluginRoutingResolver.hasMatchingProfile(
+                    displayName = next.displayName,
+                    internalName = internalName,
+                    profiles = profiles
+                )
                 val mergedDetected = next.detectedSections + detected
-                if (mergedDetected != next.detectedSections || assigned != next.assignedSections) {
+                val resolvedAssigned = if (profileRouting || next.assignedSections.isEmpty()) {
+                    assigned
+                } else {
+                    next.assignedSections
+                }
+                if (mergedDetected != next.detectedSections ||
+                    resolvedAssigned != next.assignedSections ||
+                    profileRouting != next.isProfileRouting
+                ) {
                     changed = true
-                    next = next.copy(detectedSections = mergedDetected, assignedSections = assigned)
+                    next = next.copy(
+                        detectedSections = mergedDetected,
+                        assignedSections = resolvedAssigned,
+                        isProfileRouting = profileRouting
+                    )
                 }
             }
             if (next.localFilePath.isNotBlank()) {
@@ -323,6 +342,11 @@ class PluginHostController(private val appContext: Context) {
                     detectedSections = (existing?.detectedSections.orEmpty()) + detectedSecs,
                     assignedSections = if (keepManual) existing!!.assignedSections else assignedSecs,
                     isManualRouting = keepManual,
+                    isProfileRouting = !keepManual && PluginRoutingResolver.hasMatchingProfile(
+                        displayName = displayName,
+                        internalName = report.pluginClassName.substringAfterLast('.').removeSuffix("Plugin").removeSuffix("Provider"),
+                        profiles = _registry.value.defaultRoutingProfiles
+                    ),
                     compatibilityStatus = compat.status,
                     missingDependencies = compat.missingDependencies,
                     optionalMissingDependencies = compat.optionalMissingDependencies,
@@ -537,6 +561,11 @@ class PluginHostController(private val appContext: Context) {
                 detectedSections = (existing?.detectedSections.orEmpty()) + detectedSecs,
                 assignedSections = if (keepManual) existing!!.assignedSections else assignedSecs,
                 isManualRouting = keepManual,
+                isProfileRouting = !keepManual && PluginRoutingResolver.hasMatchingProfile(
+                    displayName = discovered.displayName,
+                    internalName = discovered.internalName,
+                    profiles = currentSnapshot.defaultRoutingProfiles
+                ),
                 compatibilityStatus = existing?.compatibilityStatus ?: PluginCompatibilityStatus.UNKNOWN,
                 missingDependencies = existing?.missingDependencies.orEmpty(),
                 optionalMissingDependencies = existing?.optionalMissingDependencies.orEmpty(),
@@ -691,6 +720,7 @@ class PluginHostController(private val appContext: Context) {
                 detectedSections = combinedDetected,
                 assignedSections = sections,
                 isManualRouting = true,
+                isProfileRouting = false,
                 updatedAtMs = System.currentTimeMillis()
             )
         } else {
@@ -706,6 +736,11 @@ class PluginHostController(private val appContext: Context) {
                 detectedSections = allDetected,
                 assignedSections = resolvedAuto,
                 isManualRouting = false,
+                isProfileRouting = PluginRoutingResolver.hasMatchingProfile(
+                    displayName = current.displayName,
+                    internalName = current.pluginClassName.substringAfterLast('.').removeSuffix("Plugin").removeSuffix("Provider"),
+                    profiles = _registry.value.defaultRoutingProfiles
+                ),
                 updatedAtMs = System.currentTimeMillis()
             )
         }
@@ -1044,6 +1079,11 @@ class PluginHostController(private val appContext: Context) {
                 detectedSections = (existing?.detectedSections.orEmpty()) + detectedSecs,
                 assignedSections = if (keepManual) existing!!.assignedSections else assignedSecs,
                 isManualRouting = keepManual,
+                isProfileRouting = !keepManual && PluginRoutingResolver.hasMatchingProfile(
+                    displayName = displayName,
+                    internalName = report.pluginClassName.substringAfterLast('.').removeSuffix("Plugin").removeSuffix("Provider"),
+                    profiles = _registry.value.defaultRoutingProfiles
+                ),
                 compatibilityStatus = compat.status,
                 missingDependencies = compat.missingDependencies,
                 optionalMissingDependencies = compat.optionalMissingDependencies,
