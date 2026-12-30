@@ -42,11 +42,11 @@ data class LiveAddonSection(
 )
 
 /**
- * Loads active global addons from `public.addons` for any section (`live_tv`, `movies`, `series`)
- * and calls the Supabase Edge Function `addon-extractor` via POST with `{"section": "<section>"}`.
- * Handles `response.addons` as either a slug-keyed JSONObject (live contract) or a JSONArray.
+ * Loads only approved/enabled addon metadata through the safe public RPC.
+ * The addon-extractor Edge Function resolves private source URLs server-side and returns
+ * catalog items without exposing repository or provider source URLs to the Android client.
  */
-class AddonsRepository(private val playlistRepository: PlaylistRepository) {
+class AddonsRepository {
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
