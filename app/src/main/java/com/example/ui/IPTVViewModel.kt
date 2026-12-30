@@ -750,7 +750,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                 val accessToken = adminAuthRepository.currentAccessToken()
                     ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
 
-                val entries = pluginHost.buildLiveSections().flatMap { section ->
+                val entries = pluginHost.buildLiveSections(includeDuplicateChannels = true).flatMap { section ->
                     val loaded = section.state as? com.example.data.AddonChannelLoadState.Loaded
                         ?: return@flatMap emptyList()
                     loaded.items.mapNotNull { channel ->
