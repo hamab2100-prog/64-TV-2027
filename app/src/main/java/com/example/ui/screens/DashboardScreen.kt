@@ -298,7 +298,7 @@ fun DashboardScreen(
             ) {
                 // 1. FULL-BLEED HERO BANNER WITH OVERLAY TOP BAR
                 item(key = "hero_section") {
-                    val heroHeight = if (isPortrait) 440.dp else 330.dp
+                    val heroHeight = if (isPortrait) 440.dp else 500.dp
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -460,13 +460,14 @@ fun DashboardScreen(
                             }
                         }
 
-                        // CENTERED HERO TITLE, YEAR, ACTION BUTTONS & PAGINATION DOTS
+                        // CINEMATIC HERO DETAILS: left aligned like the approved OTT mockup.
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .align(Alignment.BottomCenter)
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .widthIn(max = 560.dp)
+                                .align(Alignment.CenterStart)
+                                .padding(start = 28.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+                            horizontalAlignment = Alignment.Start
                         ) {
                             Text(
                                 text = activeHero?.title ?: "64 TV",
@@ -567,7 +568,36 @@ fun DashboardScreen(
                             }
 
                             if (heroItems.size > 1) {
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    heroItems.take(5).forEachIndexed { idx, item ->
+                                        val poster = item.posterUrl.ifBlank { item.backdropUrl }
+                                        if (poster.isNotBlank()) {
+                                            AsyncImage(
+                                                model = ImageRequest.Builder(context)
+                                                    .data(poster)
+                                                    .crossfade(true)
+                                                    .build(),
+                                                contentDescription = item.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .width(58.dp)
+                                                    .height(76.dp)
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .border(
+                                                        width = if (idx == heroIndex) 1.5.dp else 0.5.dp,
+                                                        color = if (idx == heroIndex) Color.White else Color.White.copy(alpha = 0.18f),
+                                                        shape = RoundedCornerShape(5.dp)
+                                                    )
+                                                    .clickable { heroIndex = idx }
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
