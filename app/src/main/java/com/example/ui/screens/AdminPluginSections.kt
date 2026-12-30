@@ -469,7 +469,12 @@ private fun PluginManagementCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${plugin.versionName.ifBlank { "v${plugin.version}" }} • ${if (plugin.hasSignature) "موقّعة" else if (plugin.localFilePath.isBlank()) "غير محمّلة بعد" else "غير موقّعة"}",
+                        text = "${plugin.versionName.ifBlank { "v${plugin.version}" }} • ${when {
+                            plugin.hasSignature -> "توقيع موثّق"
+                            plugin.hasSignatureEntries -> "توقيع غير متحقق"
+                            plugin.localFilePath.isBlank() -> "غير محمّلة بعد"
+                            else -> "غير موقّعة"
+                        }}",
                         color = AdminTextMuted,
                         fontSize = 11.sp
                     )
