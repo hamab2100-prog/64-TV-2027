@@ -508,9 +508,8 @@ class MultiPluginManagerTest {
         assertEquals(1, autoManager.getMergedSectionItems(PluginSectionKey.LIVE).size)
         autoManager.shutdown()
 
-        // A preset profile is only an initial hint. Runtime provider types and actual
-        // fetched catalog sections must still reach the main section unless the user
-        // explicitly chose manual routing in Admin Room.
+        // A selected routing profile isolates the plugin to its assigned sections.
+        // Runtime expansion applies only to automatic routing with no profile/manual override.
         val profileRecord = autoRecord.copy(
             pluginId = "p_profile",
             isProfileRouting = true,
@@ -518,7 +517,8 @@ class MultiPluginManagerTest {
         )
         val profileManager = MultiPluginManager(providerLoader = { listOf(fake) })
         profileManager.syncPlugin(profileRecord)
-        assertEquals(1, profileManager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertTrue(profileManager.getMergedSectionItems(PluginSectionKey.LIVE).isEmpty())
+        assertEquals(1, profileManager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
         profileManager.shutdown()
 
         val manualRecord = autoRecord.copy(
