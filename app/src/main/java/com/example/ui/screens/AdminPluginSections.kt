@@ -36,6 +36,7 @@ import com.sixtyfourtv.cloudstream.runtime.PluginSectionKey
 import com.sixtyfourtv.cloudstream.runtime.PluginSourceType
 import com.sixtyfourtv.cloudstream.runtime.RegisteredPluginRecord
 import com.sixtyfourtv.cloudstream.runtime.SecurityDecision
+import java.util.Locale
 
 internal val AdminBgBlack = Color(0xFF07080B)
 internal val AdminSurfaceDark = Color(0xFF111319)
@@ -847,6 +848,9 @@ private fun EmptyPluginsCard(title: String, subtitle: String) {
     }
 }
 
+private fun channelVisibilityKey(title: String): String =
+    title.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+
 private fun sectionLabelAr(section: PluginSectionKey): String = when (section) {
     PluginSectionKey.LIVE -> "بث مباشر"
     PluginSectionKey.MOVIE -> "أفلام"
@@ -864,12 +868,12 @@ internal fun AdminLiveChannelsSection(
     var selectedGroup by remember { mutableStateOf("الكل") }
     val visibilityByTitle = remember(channels) {
         mutableStateMapOf<String, Boolean>().apply {
-            putAll(ChannelVisibilityStore.visibilitySnapshot(context, channels.map { it.title }))
+            putAll(ChannelVisibilityStore.visibilitySnapshot(context, channels.map { it.title }).mapKeys { channelVisibilityKey(it.key) })
         }
     }
-    val channelCountByTitle = remember(channels) { channels.groupingBy { it.title }.eachCount() }
+    val channelCountByTitle = remember(channels) { channels.groupingBy { channelVisibilityKey(it.title) }.eachCount() }
     var visibleCount by remember(channels) {
-        mutableIntStateOf(channels.count { visibilityByTitle[it.title] ?: true })
+        mutableIntStateOf(channels.count { visibilityByTitle[channelVisibilityKey(it.title)] ?: true })
     }
     val availableGroups = remember(channels) {
         listOf("الكل") + channels.map { it.groupName.ifBlank { "غير مصنف" } }.distinct().sorted()
@@ -969,7 +973,8 @@ internal fun AdminLiveChannelsSection(
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(filtered, key = { it.id }) { channel ->
-                    val visible = visibilityByTitle[channel.title] ?: true
+                    val visibilityKey = channelVisibilityKey(channel.title)
+                    val visible = visibilityByTitle[visibilityKey] ?: true
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
@@ -994,13 +999,13 @@ internal fun AdminLiveChannelsSection(
                             Switch(
                                 checked = visible,
                                 onCheckedChange = {
-                                    val wasVisible = visibilityByTitle[channel.title] ?: true
+                                    val wasVisible = visibilityByTitle[visibilityKey] ?: true
                                     if (wasVisible != it) {
-                                        val affectedCount = channelCountByTitle[channel.title] ?: 1
+                                        val affectedCount = channelCountByTitle[visibilityKey] ?: 1
                                         visibleCount += if (it) affectedCount else -affectedCount
                                     }
                                     ChannelVisibilityStore.setVisible(context, channel.title, it)
-                                    visibilityByTitle[channel.title] = it
+                                    visibilityByTitle[visibilityKey] = it
                                 },
                                 enabled = !isBusy,
                                 modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp)).testTag("admin_channel_visibility_${channel.id}")
