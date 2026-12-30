@@ -205,7 +205,7 @@ data class RegisteredPluginRecord(
      */
     fun allowsSection(section: PluginSectionKey): Boolean {
         val effective = effectiveSections()
-        return if (isManualRouting || effective.isNotEmpty()) {
+        return if (isManualRouting || isProfileRouting || effective.isNotEmpty()) {
             section in effective
         } else {
             true
