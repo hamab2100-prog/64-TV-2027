@@ -877,38 +877,6 @@ private fun TransparentAppBar(
                     letterSpacing = 1.sp
                 )
 
-                // Dedicated, prominent Back Button placed directly below the section title
-,
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF9A7A36),
-                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.8f)),
-                    modifier = Modifier
-                        .tvFocus(
-                            shape = RoundedCornerShape(8.dp),
-                            scaleFactor = 1.10f,
-                            focusedBorderColor = Color(0xFFD6B25E),
-                            focusedBorderWidth = 3.dp
-                        )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "رجوع",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "الرجوع للقائمة الرئيسية ⬅",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
             }
 
             Row(
