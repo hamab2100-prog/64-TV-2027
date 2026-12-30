@@ -173,7 +173,7 @@ class PluginHostController(private val appContext: Context) {
                     val fileBytes = runCatching { file.readBytes() }.getOrNull()
                     val compat = fileBytes?.let {
                         runCatching {
-                            Cs3CompatibilityAnalyzer.analyzeBytes(it, classLoader = appContext.classLoader)
+                            Cs3CompatibilityAnalyzer.analyzeBytes(it, classLoader = appContext.classLoader, deviceApiLevel = android.os.Build.VERSION.SDK_INT)
                         }.getOrNull()
                     }
                     if (compat != null) {
@@ -185,13 +185,20 @@ class PluginHostController(private val appContext: Context) {
                         val hashChangedStored = next.sha256.isNotBlank() && !next.sha256.equals(actualSha, ignoreCase = true)
                         val nextApproved = if (hashChangedAfterApproval) false else next.userApprovedUnsigned
                         val nextApprovedSha = if (hashChangedAfterApproval) "" else next.approvedSha256
-                        val nextEnabled = if (hashChangedAfterApproval) false else next.enabled
+                        val approvalMatchesCurrentFile = nextApproved &&
+                            nextApprovedSha.isNotBlank() &&
+                            nextApprovedSha.equals(actualSha, ignoreCase = true)
+                        val nextEnabled = if (
+                            hashChangedAfterApproval ||
+                            (!compat.inspection.hasSignature && !approvalMatchesCurrentFile)
+                        ) false else next.enabled
                         val nextError = if (hashChangedAfterApproval) {
                             "تغيّرت بصمة SHA-256 لملف الإضافة على الجهاز — يلزم إعادة الموافقة قبل التشغيل."
                         } else {
                             next.lastError
                         }
                         if (hashChangedAfterApproval || hashChangedStored ||
+                            compat.inspection.hasSignatureEntries != next.hasSignatureEntries ||
                             compat.status != next.compatibilityStatus ||
                             compat.missingDependencies != next.missingDependencies ||
                             compat.optionalMissingDependencies != next.optionalMissingDependencies ||
@@ -202,6 +209,7 @@ class PluginHostController(private val appContext: Context) {
                             next = next.copy(
                                 sha256 = actualSha,
                                 hasSignature = compat.inspection.hasSignature,
+                                hasSignatureEntries = compat.inspection.hasSignatureEntries,
                                 userApprovedUnsigned = nextApproved,
                                 approvedSha256 = nextApprovedSha,
                                 enabled = nextEnabled,
@@ -296,7 +304,11 @@ class PluginHostController(private val appContext: Context) {
                 val record = RegisteredPluginRecord(
                     pluginId = pluginId,
                     displayName = displayName,
-                    description = if (report.hasSignature) "إضافة موقّعة رقمياً" else "إضافة محلية غير موقّعة — يلزم تأكيدك قبل التشغيل",
+                    description = when {
+                        report.hasSignature -> "توقيع الإضافة تم التحقق منه تشفيرياً"
+                        report.hasSignatureEntries -> "توجد ملفات توقيع غير متحقق منها تشفيرياً — يلزم اعتماد SHA-256 وموافقتك"
+                        else -> "إضافة غير موقّعة — يلزم اعتماد SHA-256 وموافقتك قبل التشغيل"
+                    },
                     version = report.manifestVersion,
                     versionName = "v${report.manifestVersion}",
                     sourceType = PluginSourceType.LOCAL_CS3,
@@ -304,6 +316,7 @@ class PluginHostController(private val appContext: Context) {
                     sha256 = report.sha256,
                     pluginClassName = report.pluginClassName,
                     hasSignature = report.hasSignature,
+                    hasSignatureEntries = report.hasSignatureEntries,
                     hasValidDex = report.hasValidDex,
                     dexMagic = report.dexMagic,
                     sizeBytes = report.sizeBytes,
@@ -316,9 +329,13 @@ class PluginHostController(private val appContext: Context) {
                     optionalMissingDependencies = compat.optionalMissingDependencies,
                     usesWebViewChallenge = compat.usesWebViewChallenge,
                     compatibilityNote = compat.summaryReason,
-                    enabled = if (hasMissingCore) false else (existing?.enabled ?: report.hasSignature),
-                    userApprovedUnsigned = existing?.userApprovedUnsigned == true && existing.approvedSha256 == report.sha256,
-                    approvedSha256 = existing?.approvedSha256.orEmpty(),
+                    enabled = if (hasMissingCore) false else (
+                        existing?.enabled == true &&
+                            existing.userApprovedUnsigned &&
+                            existing.approvedSha256.equals(report.sha256, ignoreCase = true)
+                    ),
+                    userApprovedUnsigned = existing?.userApprovedUnsigned == true && existing.approvedSha256.equals(report.sha256, ignoreCase = true),
+                    approvedSha256 = existing?.approvedSha256?.takeIf { it.equals(report.sha256, ignoreCase = true) }.orEmpty(),
                     addedAtMs = existing?.addedAtMs ?: now,
                     updatedAtMs = now
                 )
@@ -963,7 +980,11 @@ class PluginHostController(private val appContext: Context) {
                 pluginId = pluginId,
                 displayName = displayName,
                 description = description.ifBlank {
-                    if (report.hasSignature) "إضافة موقّعة رقمياً" else SecurityDecision.SANDBOX_WARNING
+                    when {
+                        report.hasSignature -> "توقيع الإضافة تم التحقق منه تشفيرياً"
+                        report.hasSignatureEntries -> "توجد ملفات توقيع غير متحقق منها تشفيرياً — يلزم اعتماد SHA-256 وموافقة المدير"
+                        else -> SecurityDecision.SANDBOX_WARNING
+                    }
                 },
                 version = report.manifestVersion,
                 versionName = "v${report.manifestVersion}",
@@ -975,6 +996,7 @@ class PluginHostController(private val appContext: Context) {
                 sha256 = report.sha256,
                 pluginClassName = report.pluginClassName,
                 hasSignature = report.hasSignature,
+                hasSignatureEntries = report.hasSignatureEntries,
                 hasValidDex = report.hasValidDex,
                 dexMagic = report.dexMagic,
                 sizeBytes = report.sizeBytes,
@@ -987,7 +1009,10 @@ class PluginHostController(private val appContext: Context) {
                 optionalMissingDependencies = compat.optionalMissingDependencies,
                 usesWebViewChallenge = compat.usesWebViewChallenge,
                 compatibilityNote = compat.summaryReason,
-                enabled = if (hasMissingCore) false else (keepEnabled ?: existing?.enabled ?: report.hasSignature),
+                enabled = if (hasMissingCore) false else (
+                    (report.hasSignature || approvedSameHash) &&
+                        (keepEnabled ?: existing?.enabled ?: report.hasSignature)
+                ),
                 userApprovedUnsigned = approvedSameHash,
                 approvedSha256 = if (approvedSameHash) report.sha256 else "",
                 addedAtMs = existing?.addedAtMs ?: now,
@@ -1018,6 +1043,7 @@ class PluginHostController(private val appContext: Context) {
             dexMagic = result.dexMagic.orEmpty(),
             hasSignature = result.hasSignature,
             signatureEntries = result.signatureEntries,
+            hasSignatureEntries = result.hasSignatureEntries,
             pluginClassName = result.manifest?.pluginClassName.orEmpty().trim(),
             manifestName = result.manifest?.name.orEmpty().trim(),
             manifestVersion = result.manifest?.version ?: 1,
