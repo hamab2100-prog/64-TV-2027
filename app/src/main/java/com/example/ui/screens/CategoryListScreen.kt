@@ -187,7 +187,7 @@ fun CategoryListScreen(
     LaunchedEffect(categoryName) {
         viewModel.selectCategory(categoryName)
         if (categoryName == "LIVE") {
-            viewModel.refreshLivePlugins(force = false)
+            viewModel.loadSupabaseLiveCatalog(forceRefresh = false)
         }
     }
 
@@ -215,15 +215,15 @@ fun CategoryListScreen(
             .testTag("category_list_root")
     ) {
         if (categoryName == "LIVE" && !isSearchActive) {
-            val allPlaylistItems by viewModel.allPlaylistItems.collectAsState()
+            val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
+            val supabaseLiveGroups by viewModel.supabaseLiveGroups.collectAsState()
             val favoritesList by viewModel.favoriteItems.collectAsState()
             val syncStatus by viewModel.syncStatus.collectAsState()
-            val liveAddonSections by viewModel.liveAddonSections.collectAsState()
-            val sortedGroupsList = getSortedGroups(groupsList)
+            val catalogLoading by viewModel.isSupabaseLiveLoading.collectAsState()
 
             LiveTvThreeColumnView(
-                allItems = allPlaylistItems,
-                groupsList = sortedGroupsList,
+                allItems = supabaseLiveChannels,
+                groupsList = supabaseLiveGroups,
                 activeGroup = activeGroup,
                 favorites = favoritesList,
                 onSelectGroup = { group -> viewModel.selectGroup(group) },
@@ -233,19 +233,18 @@ fun CategoryListScreen(
                 onBack = onBack,
                 isPortrait = isPortrait,
                 isFullPlayerActive = (nowPlaying != null),
-                isLoading = isLoading,
+                isLoading = catalogLoading,
                 syncStatus = syncStatus,
                 onRetry = {
-                    viewModel.refreshLivePlugins(force = true)
+                    viewModel.loadSupabaseLiveCatalog(forceRefresh = true)
                 },
-                addonSections = liveAddonSections,
-                onRetryAddon = { addonId -> viewModel.retryLiveAddon(addonId) },
                 onResolvePluginStream = { channel ->
-                    val ref = com.example.plugins.PluginHostController.decodeRef(channel.url)
-                    if (ref == null) {
-                        Result.success(channel)
+                    if (channel.url.startsWith("64tv://channel/")) {
+                        viewModel.resolveSupabaseLiveChannel(channel)
                     } else {
-                        viewModel.pluginHost.resolvePlayableLinks(
+                        val ref = com.example.plugins.PluginHostController.decodeRef(channel.url)
+                        if (ref == null) Result.success(channel)
+                        else viewModel.pluginHost.resolvePlayableLinks(
                             pluginId = ref.pluginId,
                             targetUrl = ref.targetUrl,
                             isEpisodeData = ref.isEpisodeData
