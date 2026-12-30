@@ -105,6 +105,15 @@ fun MediaHomeScreen(
         (pluginItems + extractedItems).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
 
+    // Loaded server-approved addon items are part of the complete Movies/Series catalog.
+    // Keep only loading/error/pending cards separate so content is not duplicated.
+    val pendingAddonSections = remember(addonSections) {
+        addonSections.filter { section ->
+            val loaded = section.state as? AddonChannelLoadState.Loaded
+            loaded == null || loaded.items.isEmpty()
+        }
+    }
+
     LaunchedEffect(searchQuery, completePluginCatalog) {
         if (searchQuery.isBlank()) {
             searchResults = emptyList()
@@ -129,9 +138,10 @@ fun MediaHomeScreen(
 
     val listState = rememberLazyListState()
 
-    // Drive Movies & Series strictly from enabled CS3 plugins (zero static/demo/mock seeds).
-    LaunchedEffect(initialCategory, pluginItems) {
-        mediaList = pluginItems
+    // Drive Movies & Series from the full approved catalog returned by enabled plugins.
+    // This includes server-extracted addon items as well as locally loaded CS3 items.
+    LaunchedEffect(initialCategory, completePluginCatalog) {
+        mediaList = completePluginCatalog
         isLoading = false
         currentPage = 1
         canLoadMore = false
@@ -219,10 +229,10 @@ fun MediaHomeScreen(
                     }
                 }
 
-                // 1b. Independent Extracted Addon Sections (from Supabase addon-extractor)
-                if (addonSections.isNotEmpty()) {
+                // 1b. Keep loading/error/pending addon cards visible; loaded content is in the unified catalog below.
+                if (pendingAddonSections.isNotEmpty()) {
                     items(
-                        items = addonSections,
+                        items = pendingAddonSections,
                         key = { "addon_sec_${it.addon.id}" }
                     ) { section ->
                         AddonMediaSectionRow(
@@ -346,7 +356,7 @@ fun MediaHomeScreen(
                         }
                     }
 
-                } else if (addonSections.isEmpty()) {
+                } else if (pendingAddonSections.isEmpty()) {
                     item(key = "empty_media_notice") {
                         Box(
                             modifier = Modifier
