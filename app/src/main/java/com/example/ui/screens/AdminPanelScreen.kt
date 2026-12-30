@@ -47,10 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.IPTVViewModel
-import com.example.data.PlaylistItem
 import com.example.ui.theme.tvFocus
 import com.sixtyfourtv.cloudstream.runtime.PluginSourceType
-import com.sixtyfourtv.cloudstream.runtime.PluginSectionKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
