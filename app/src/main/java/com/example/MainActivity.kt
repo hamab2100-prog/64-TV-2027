@@ -357,6 +357,7 @@ class MainActivity : ComponentActivity() {
                 var isAdLoading by remember { mutableStateOf(false) }
                 var pendingCategoryToNavigate by remember { mutableStateOf<String?>(null) }
                 val isUserLoggedIn by viewModel.isLoggedIn.collectAsState()
+                val isAdminAuthenticated by viewModel.isAdminAuthenticated.collectAsState()
 
                 // In-memory navigation backstack manager using atomic state transitions
                 val activeUsername by viewModel.username.collectAsState()
@@ -364,7 +365,7 @@ class MainActivity : ComponentActivity() {
                 var navigationStack by remember {
                     mutableStateOf<List<AppScreen>>(
                         if (isUserLoggedIn) {
-                            if (activeUsername.trim().equals("hama", ignoreCase = true) || activeUsername.trim().equals("admin", ignoreCase = true)) {
+                            if (isAdminAuthenticated) {
                                 listOf(AppScreen.Dashboard, AppScreen.AdminPanel)
                             } else {
                                 listOf(AppScreen.Dashboard)
@@ -376,10 +377,9 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Automatically synchronize navigation flow with login status securely
-                androidx.compose.runtime.LaunchedEffect(isUserLoggedIn, activeUsername) {
+                androidx.compose.runtime.LaunchedEffect(isUserLoggedIn, isAdminAuthenticated, activeUsername) {
                     if (isUserLoggedIn) {
-                        val cleanName = activeUsername.trim()
-                        if (cleanName.equals("hama", ignoreCase = true) || cleanName.equals("admin", ignoreCase = true)) {
+                        if (isAdminAuthenticated) {
                             if (!navigationStack.contains(AppScreen.AdminPanel)) {
                                 navigationStack = listOf(AppScreen.Dashboard, AppScreen.AdminPanel)
                             }
