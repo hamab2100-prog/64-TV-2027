@@ -84,9 +84,9 @@ fun LoginScreen(
 
     val backgroundBrush = Brush.linearGradient(
         colors = listOf(
-            Color(0xFF030A21),
-            Color(0xFF0B1B4A),
-            Color(0xFF020719)
+            Color(0xFF211B32),
+            Color(0xFF110F1B),
+            Color(0xFF07070B)
         )
     )
 
@@ -136,7 +136,7 @@ fun LoginScreen(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .border(1.8.dp, Brush.sweepGradient(listOf(Color(0xFFFFD700), Color(0xFFFF8800), Color(0xFFFFD700))), CircleShape),
+                        .border(1.8.dp, Brush.sweepGradient(listOf(Color(0xFFA78BFA), Color(0xFFC4B5FD), Color(0xFFA78BFA))), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -185,8 +185,8 @@ fun LoginScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF0C163D).copy(alpha = 0.9f))
-                            .border(1.dp, Color(0xFF1E2E69), RoundedCornerShape(16.dp))
+                            .background(Color(0xFF181522).copy(alpha = 0.9f))
+                            .border(1.dp, Color(0xFF443B58), RoundedCornerShape(16.dp))
                             .padding(paddingValue),
                         contentAlignment = Alignment.Center
                     ) {
@@ -212,7 +212,7 @@ fun LoginScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF070D28).copy(alpha = 0.8f))
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF120F1B).copy(alpha = 0.8f))
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         ProfileInfoRow(label = "اسم المستخدم", value = username)
@@ -228,7 +228,7 @@ fun LoginScreen(
                                         viewModel.logout()
                                         loginMessage = "تم تسجيل الخروج بنجاح."
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA78BFA)),
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -268,8 +268,8 @@ fun LoginScreen(
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = Color.White,
                                         unfocusedTextColor = Color.White,
-                                        focusedBorderColor = Color(0xFF1E2E69),
-                                        unfocusedBorderColor = Color(0xFF1E293B)
+                                        focusedBorderColor = Color(0xFF443B58),
+                                        unfocusedBorderColor = Color(0xFF44365E)
                                     )
                                 )
 
@@ -292,8 +292,8 @@ fun LoginScreen(
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = Color.White,
                                         unfocusedTextColor = Color.White,
-                                        focusedBorderColor = Color(0xFF1E2E69),
-                                        unfocusedBorderColor = Color(0xFF1E293B)
+                                        focusedBorderColor = Color(0xFF443B58),
+                                        unfocusedBorderColor = Color(0xFF44365E)
                                     )
                                 )
 
@@ -338,7 +338,7 @@ fun LoginScreen(
                                             }
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2E69)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF443B58)),
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -353,7 +353,7 @@ fun LoginScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = loginMessage,
-                                        color = if (loginMessage.contains("خطأ") || loginMessage.contains("الرجاء")) Color(0xFFD32F2F) else Color.White,
+                                        color = if (loginMessage.contains("خطأ") || loginMessage.contains("الرجاء")) Color(0xFFA78BFA) else Color.White,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center,
@@ -366,10 +366,10 @@ fun LoginScreen(
 
                     // Telegram Promo Card
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0C163D).copy(alpha = 0.9f)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF181522).copy(alpha = 0.9f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, Color(0xFF1E2E69), RoundedCornerShape(16.dp))
+                            .border(1.dp, Color(0xFF443B58), RoundedCornerShape(16.dp))
                     ) {
                         Column(
                             modifier = Modifier.padding(paddingValue),
@@ -379,7 +379,7 @@ fun LoginScreen(
                             Icon(
                                 imageVector = Icons.Default.Send,
                                 contentDescription = "Telegram",
-                                tint = Color(0xFF29B6F6),
+                                tint = Color(0xFFC4B5FD),
                                 modifier = Modifier.size(48.dp)
                             )
                             Spacer(modifier = Modifier.height(12.dp))
@@ -405,7 +405,7 @@ fun LoginScreen(
                                 onClick = {
                                     uriHandler.openUri("https://t.me/KCHELLALA64TV")
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2E69)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF443B58)),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -432,8 +432,8 @@ fun LoginScreen(
                             .weight(1.2f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF0C163D).copy(alpha = 0.9f))
-                            .border(1.dp, Color(0xFF1E2E69), RoundedCornerShape(16.dp))
+                            .background(Color(0xFF181522).copy(alpha = 0.9f))
+                            .border(1.dp, Color(0xFF443B58), RoundedCornerShape(16.dp))
                             .padding(cardPaddingValue),
                         contentAlignment = Alignment.Center
                     ) {
@@ -466,7 +466,7 @@ fun LoginScreen(
                                     Spacer(modifier = Modifier.height(fieldSpacing))
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF070D28).copy(alpha = 0.8f))
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF120F1B).copy(alpha = 0.8f))
                                     ) {
                                         Column(modifier = Modifier.padding(12.dp)) {
                                             ProfileInfoRow(label = "اسم المستخدم", value = username)
@@ -482,7 +482,7 @@ fun LoginScreen(
                                             viewModel.logout()
                                             loginMessage = "تم تسجيل الخروج بنجاح."
                                         },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA78BFA)),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -523,8 +523,8 @@ fun LoginScreen(
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedTextColor = Color.White,
                                             unfocusedTextColor = Color.White,
-                                            focusedBorderColor = Color(0xFF1E2E69),
-                                            unfocusedBorderColor = Color(0xFF1E293B)
+                                            focusedBorderColor = Color(0xFF443B58),
+                                            unfocusedBorderColor = Color(0xFF44365E)
                                         )
                                     )
 
@@ -547,8 +547,8 @@ fun LoginScreen(
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedTextColor = Color.White,
                                             unfocusedTextColor = Color.White,
-                                            focusedBorderColor = Color(0xFF1E2E69),
-                                            unfocusedBorderColor = Color(0xFF1E293B)
+                                            focusedBorderColor = Color(0xFF443B58),
+                                            unfocusedBorderColor = Color(0xFF44365E)
                                         )
                                     )
 
@@ -591,7 +591,7 @@ fun LoginScreen(
                                             }
                                         },
 
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2E69)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF443B58)),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -624,8 +624,8 @@ fun LoginScreen(
                             .weight(0.8f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF0C163D).copy(alpha = 0.9f))
-                            .border(1.dp, Color(0xFF1E2E69), RoundedCornerShape(16.dp))
+                            .background(Color(0xFF181522).copy(alpha = 0.9f))
+                            .border(1.dp, Color(0xFF443B58), RoundedCornerShape(16.dp))
                             .padding(cardPaddingValue),
                         contentAlignment = Alignment.Center
                     ) {
@@ -639,7 +639,7 @@ fun LoginScreen(
                             Icon(
                                 imageVector = Icons.Default.Send,
                                 contentDescription = "Telegram",
-                                tint = Color(0xFF29B6F6),
+                                tint = Color(0xFFC4B5FD),
                                 modifier = Modifier.size(if (screenHeight < 480.dp) 40.dp else 56.dp)
                             )
                             Spacer(modifier = Modifier.height(fieldSpacing))
@@ -665,7 +665,7 @@ fun LoginScreen(
                                 onClick = {
                                     uriHandler.openUri("https://t.me/KCHELLALA64TV")
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2E69)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF443B58)),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
