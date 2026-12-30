@@ -98,13 +98,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.example.data.FreeMediaRepository
 import com.example.data.MediaModel
 import com.example.data.PlaylistItem
 import com.example.ui.AppStrings
 import com.example.ui.IPTVViewModel
 import com.example.ui.theme.tvFocus
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -190,50 +188,10 @@ fun DashboardScreen(
         }
     }
 
-    // Real catalog data from FreeMediaRepository for Hero Banner & Horizontal Carousels
-    val mediaRepository = remember { FreeMediaRepository() }
-    var moviesList by remember { mutableStateOf(FreeMediaRepository.getInitialMovies().take(18)) }
-    var seriesList by remember { mutableStateOf(FreeMediaRepository.getInitialSeries().take(18)) }
-    var trendingList by remember {
-        mutableStateOf(
-            (FreeMediaRepository.getInitialMovies().take(10) + FreeMediaRepository.getInitialSeries().take(10))
-                .shuffled()
-        )
-    }
-
-    LaunchedEffect(Unit) {
-        try {
-            val fetchedMovies = mediaRepository.fetchMovies(page = 1)
-            if (fetchedMovies.isNotEmpty()) {
-                moviesList = fetchedMovies.take(20)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
-        try {
-            val fetchedSeries = mediaRepository.fetchSeries(page = 1)
-            if (fetchedSeries.isNotEmpty()) {
-                seriesList = fetchedSeries.take(20)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
-        try {
-            val fetchedTrending = mediaRepository.fetchTrendingMedia(page = 1)
-            if (fetchedTrending.isNotEmpty()) {
-                trendingList = fetchedTrending.take(20)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
-    }
-
-    // Prefer approved/enabled CS3 catalogs; use the public media feed only when a section is empty.
-    val displayedMovies = if (pluginMovies.isNotEmpty()) pluginMovies else moviesList
-    val displayedSeries = if (pluginSeries.isNotEmpty()) pluginSeries else seriesList
+    // Movies and series are populated exclusively by approved, enabled CS3 plugin catalogs.
+    // Never inject demo, TMDB, or legacy built-in media when the plugin catalog is empty.
+    val displayedMovies = pluginMovies
+    val displayedSeries = pluginSeries
 
     // The home hero rotates through exactly five series; movies are never included.
     val heroItems = remember(displayedSeries) {
