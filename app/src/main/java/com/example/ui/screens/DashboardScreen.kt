@@ -137,6 +137,7 @@ fun DashboardScreen(
     val allPlaylistItems by viewModel.allPlaylistItems.collectAsState()
     val favoriteItems by viewModel.favoriteItems.collectAsState()
     val liveAddonSections by viewModel.liveAddonSections.collectAsState()
+    val pluginSeries by viewModel.pluginSeries.collectAsState()
     val mostWatchedChannels = remember(allPlaylistItems, liveAddonSections, favoriteItems) {
         val cs3Live = liveAddonSections.flatMap { section ->
             (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
@@ -229,13 +230,15 @@ fun DashboardScreen(
         }
     }
 
-    // The home hero is a rotating showcase of five series from the actual series catalog.
-    // It is not a static background and must never mix movies into this featured rotation.
-    val heroItems = remember(seriesList) {
-        seriesList
+    // Prefer the approved/enabled CS3 series catalog; use the public media feed only as a fallback.
+    val displayedSeries = if (pluginSeries.isNotEmpty()) pluginSeries else seriesList
+
+    // The home hero rotates through exactly five series; movies are never included.
+    val heroItems = remember(displayedSeries) {
+        displayedSeries
             .filter { it.backdropUrl.isNotBlank() || it.posterUrl.isNotBlank() }
             .take(5)
-            .ifEmpty { seriesList.take(5) }
+            .ifEmpty { displayedSeries.take(5) }
     }
     var heroIndex by remember { mutableIntStateOf(0) }
 
@@ -664,7 +667,7 @@ fun DashboardScreen(
                     HomeCarouselSection(
                         title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
                         seeAllLabel = if (isArabic) "عرض الكل" else "See all",
-                        items = seriesList,
+                        items = displayedSeries,
                         isPortrait = isPortrait,
                         onSeeAll = { onNavigateToCategory("SERIES") },
                         onItemClick = { onOpenMediaDetails(it) }
