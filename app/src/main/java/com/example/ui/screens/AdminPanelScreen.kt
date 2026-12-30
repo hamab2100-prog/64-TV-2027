@@ -767,3 +767,4 @@ fun AdminPanelScreen(
         }
     }
 }
+}
