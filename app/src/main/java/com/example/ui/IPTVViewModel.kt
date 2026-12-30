@@ -1012,6 +1012,19 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
      * Non-plugin URLs pass straight to [setNowPlaying].
      */
     fun playPluginItem(item: PlaylistItem) {
+        if (item.url.startsWith("64tv://content/")) {
+            viewModelScope.launch(Dispatchers.IO) {
+                _isResolvingPluginLink.value = true
+                _pluginPlaybackError.value = null
+                val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item)
+                _isResolvingPluginLink.value = false
+                resolved.onSuccess { playable -> setNowPlaying(playable) }
+                    .onFailure { error ->
+                        _pluginPlaybackError.value = "تعذر تشغيل هذا العمل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+                    }
+            }
+            return
+        }
         val decoded = com.example.plugins.PluginHostController.decodeRef(item.url)
         if (decoded == null) {
             setNowPlaying(item)
