@@ -47,8 +47,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.IPTVViewModel
+import com.example.data.PlaylistItem
 import com.example.ui.theme.tvFocus
 import com.sixtyfourtv.cloudstream.runtime.PluginSourceType
+import com.sixtyfourtv.cloudstream.runtime.PluginSectionKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -99,6 +101,21 @@ fun AdminPanelScreen(
     val pluginBusy by viewModel.pluginBusy.collectAsState()
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
     val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
+    val managedLiveChannels = remember(supabaseLiveChannels, pluginRuntimeStates) {
+        val runtimeChannels = pluginRuntimeStates.values
+            .flatMap { state -> state.sections[PluginSectionKey.LIVE]?.items.orEmpty() }
+            .map { item ->
+                PlaylistItem(
+                    id = item.itemUrl.hashCode(),
+                    title = item.title,
+                    url = item.itemUrl,
+                    logoUrl = item.posterUrl,
+                    category = "LIVE",
+                    groupName = item.categoryName.ifBlank { "قنوات مباشرة" }
+                )
+            }
+        (supabaseLiveChannels + runtimeChannels).distinctBy { it.url }
+    }
 
     val cs3PickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -705,7 +722,7 @@ fun AdminPanelScreen(
 
                     AdminSectionTab.LIVE_CHANNELS -> {
                         AdminLiveChannelsSection(
-                            channels = supabaseLiveChannels,
+                            channels = managedLiveChannels,
                             isBusy = pluginBusy || isSyncingLiveCatalog
                         )
                     }
