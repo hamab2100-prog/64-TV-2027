@@ -257,7 +257,7 @@ fun DashboardScreen(
 
     // Four curated home spotlights: newest movie, newest series, a featured live channel,
     // and a currently-live match. The spotlight changes every four seconds.
-    val heroItems = remember(displayedMovies, displayedSeries, mostWatchedChannels, todayMatches, allPlaylistItems) {
+    val heroItems = remember(displayedMovies, displayedSeries, mostWatchedChannels, todayMatches, allPlaylistItems, isArabic) {
         buildList {
             displayedMovies.maxByOrNull { it.releaseDate }?.let { media ->
                 add(DashboardHeroSlide(
