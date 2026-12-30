@@ -122,6 +122,7 @@ fun AdminAddonsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var diagnosticsEnabled by remember { mutableStateOf(com.example.util.AppDiagnostics.isEnabled()) }
     // Keep per-channel visibility changes separate from the large catalog list.
     var channelVisibilityOverrides by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
 
@@ -233,6 +234,41 @@ fun AdminAddonsScreen(
             }
             IconButton(onClick = { refreshKey++ }, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                 Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = gold)
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111319)),
+            border = BorderStroke(1.dp, gold.copy(alpha = 0.28f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("تشخيص التطبيق", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("إرسال الأعطال وتوقف الواجهة إلى Supabase دون كلمات مرور أو رموز دخول", color = Color.LightGray, fontSize = 9.sp)
+                }
+                TextButton(onClick = {
+                    com.example.util.AppDiagnostics.report(
+                        eventType = "manual_test",
+                        severity = "warning",
+                        screen = "AdminAddons",
+                        message = "Manual diagnostics connectivity test."
+                    )
+                    status = "تم وضع تقرير اختبار التشخيص في قائمة الإرسال."
+                }, enabled = diagnosticsEnabled) {
+                    Text("اختبار", color = gold)
+                }
+                Switch(
+                    checked = diagnosticsEnabled,
+                    onCheckedChange = {
+                        diagnosticsEnabled = it
+                        com.example.util.AppDiagnostics.setEnabled(it)
+                    }
+                )
             }
         }
 
