@@ -70,7 +70,7 @@ class SupabaseMediaCatalogRepository {
             .header("apikey", SupabaseAdminAuthRepository.PUBLISHABLE_KEY)
             .header("Content-Type", "application/json")
             .build()
-        client.newCall(request).execute().use { response ->
+        return client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IOException("تعذر تجهيز تشغيل المحتوى (HTTP ${response.code}).")
             JSONObject(body).also {
