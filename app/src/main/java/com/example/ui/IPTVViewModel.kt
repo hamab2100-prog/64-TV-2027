@@ -149,7 +149,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         pluginHost.catalogVersion,
         pluginHost.registry
     ) { remote, _, _ ->
-        val local = pluginHost.buildLiveSections()
+        val local = withContext(Dispatchers.Default) { pluginHost.buildLiveSections() }
         (local + remote).distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -158,8 +158,10 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         pluginHost.catalogVersion,
         pluginHost.registry
     ) { remote, _, _ ->
-        val local = pluginHost.buildMediaSections(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
-        (local + remote).distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
+        withContext(Dispatchers.Default) {
+            val local = pluginHost.buildMediaSections(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
+            (local + remote).distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val seriesAddonSections: StateFlow<List<com.example.data.LiveAddonSection>> = combine(
@@ -167,22 +169,24 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         pluginHost.catalogVersion,
         pluginHost.registry
     ) { remote, _, _ ->
-        val local = pluginHost.buildMediaSections(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
-        (local + remote).distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
+        withContext(Dispatchers.Default) {
+            val local = pluginHost.buildMediaSections(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
+            (local + remote).distinctBy { it.addon.slug.trim().lowercase().ifBlank { it.addon.id } }
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val pluginMovies: StateFlow<List<com.example.data.MediaModel>> = combine(
         pluginHost.catalogVersion,
         pluginHost.registry
     ) { _, _ ->
-        pluginHost.buildMediaModels(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
+        withContext(Dispatchers.Default) { pluginHost.buildMediaModels(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val pluginSeries: StateFlow<List<com.example.data.MediaModel>> = combine(
         pluginHost.catalogVersion,
         pluginHost.registry
     ) { _, _ ->
-        pluginHost.buildMediaModels(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
+        withContext(Dispatchers.Default) { pluginHost.buildMediaModels(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val addonJobs = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()

@@ -8,6 +8,7 @@ import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.Qualities
 import java.net.URLEncoder
+import java.net.URLDecoder
 
 /**
  * Adapts CloudStream v4.9.1 responses and [ExtractorLink] items into 64 TV's
@@ -36,15 +37,53 @@ object CloudStreamCompatibilityAdapter {
 
     fun formatHeadersFor64TvPlayer(url: String, headers: Map<String, String>): String {
         val cleanUrl = url.trim()
-        if (cleanUrl.isEmpty() || headers.isEmpty() || cleanUrl.contains("|")) return cleanUrl
+        if (cleanUrl.isEmpty()) return cleanUrl
 
-        val pairs = headers.entries.mapNotNull { (k, v) ->
-            val ck = k.trim()
-            val cv = v.trim()
-            if (ck.isEmpty() || cv.isEmpty()) null
-            else "${encodeHeaderPart(ck)}=${encodeHeaderPart(cv)}"
+        // Some providers put inline Kodi-style headers in ExtractorLink.url while
+        // also returning response/link headers separately. Previously the presence
+        // of "|" caused us to return early and silently discard the separate headers.
+        val parts = cleanUrl.split("|")
+        val streamUrl = parts.first().trim()
+        if (streamUrl.isEmpty()) return cleanUrl
+
+        val merged = linkedMapOf<String, String>()
+        parts.drop(1).forEach { segment ->
+            segment.split("&").forEach { pair ->
+                val separator = pair.indexOf('=')
+                if (separator <= 0 || separator >= pair.lastIndex) return@forEach
+                val key = decodeHeaderPart(pair.substring(0, separator).trim())
+                val value = decodeHeaderPart(pair.substring(separator + 1).trim())
+                if (key.isNotBlank() && value.isNotBlank() &&
+                    merged.keys.none { it.equals(key, ignoreCase = true) }
+                ) {
+                    merged[key] = value
+                }
+            }
         }
-        return if (pairs.isNotEmpty()) "$cleanUrl|${pairs.joinToString("&")}" else cleanUrl
+
+        // Explicit CloudStream headers take precedence over inline URL values,
+        // while header names remain case-insensitively unique.
+        headers.forEach { (rawKey, rawValue) ->
+            val key = rawKey.trim()
+            val value = rawValue.trim()
+            if (key.isNotEmpty() && value.isNotEmpty()) {
+                val existingKey = merged.keys.firstOrNull { it.equals(key, ignoreCase = true) }
+                if (existingKey == null) merged[key] = value else merged[existingKey] = value
+            }
+        }
+
+        val pairs = merged.entries.map { (key, value) ->
+            "${encodeHeaderPart(key)}=${encodeHeaderPart(value)}"
+        }
+        return if (pairs.isNotEmpty()) "$streamUrl|${pairs.joinToString("&")}" else streamUrl
+    }
+
+    private fun decodeHeaderPart(raw: String): String {
+        return try {
+            URLDecoder.decode(raw, "UTF-8")
+        } catch (_: IllegalArgumentException) {
+            raw
+        }
     }
 
     /**

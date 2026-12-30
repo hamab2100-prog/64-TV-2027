@@ -215,6 +215,19 @@ class CloudStreamRuntimePocTest {
         assertEquals("https://player.example.invalid", liveCandidates[0].headers["Origin"])
         assertEquals("https://player.example.invalid/", liveCandidates[0].headers["Referer"])
 
+        // Inline URL headers and separate CloudStream headers must survive the adapter together.
+        val mergedHeaderUrl = CloudStreamCompatibilityAdapter.formatHeadersFor64TvPlayer(
+            "https://cdn.example.invalid/master.m3u8|Referer=https%3A%2F%2Fold.example.invalid%2F&User-Agent=InlineAgent",
+            mapOf(
+                "Referer" to "https://player.example.invalid/",
+                "Origin" to "https://player.example.invalid"
+            )
+        )
+        val mergedCandidate = parseCandidatesMirror(mergedHeaderUrl).single()
+        assertEquals("https://player.example.invalid/", mergedCandidate.headers["Referer"])
+        assertEquals("InlineAgent", mergedCandidate.headers["User-Agent"])
+        assertEquals("https://player.example.invalid", mergedCandidate.headers["Origin"])
+
         // Test MovieLoadResponse path (mirrors Yacintv.cs3 metadata finding)
         val movieLoad = api.load(channels[1].url)!!
         assertTrue(movieLoad is MovieLoadResponse)
