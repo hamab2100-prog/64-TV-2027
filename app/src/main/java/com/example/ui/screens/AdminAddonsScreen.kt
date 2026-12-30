@@ -173,7 +173,7 @@ fun AdminAddonsScreen(
 
     Column(Modifier.fillMaxSize().background(Color(0xFF07030F)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().tvFocus(shape = RoundedCornerShape(10.dp))) {
             IconButton(onClick = onBack, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = gold)
             }
@@ -199,10 +199,10 @@ fun AdminAddonsScreen(
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("إضافة مستودع JSON", color = gold, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = repositoryName, onValueChange = { repositoryName = it },
-                    label = { Text("اسم المستودع") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text("اسم المستودع") }, singleLine = true, modifier = Modifier.fillMaxWidth().tvFocus(shape = RoundedCornerShape(10.dp)))
                 OutlinedTextField(value = repositoryUrl, onValueChange = { repositoryUrl = it },
                     label = { Text("رابط فهرس JSON على raw.githubusercontent.com") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                    singleLine = true, modifier = Modifier.fillMaxWidth().tvFocus(shape = RoundedCornerShape(10.dp)))
                 Button(onClick = {
                     scope.launch {
                         busyId = "add_repository"; error = null; status = null
@@ -367,7 +367,7 @@ fun AdminAddonsScreen(
                                     } catch (e: Exception) { error = e.message }
                                     busyId = null
                                 }
-                            })
+                            }, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp)))
                         }
                         Text(repository.url, color = Color.Gray, fontSize = 10.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
