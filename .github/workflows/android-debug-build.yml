@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [main, build/64tv-unified, feature/supabase-managed-live-catalog]
+    branches: [main, build/64tv-unified, feature/supabase-managed-live-catalog, feature/cinema-reference-no-purple]
     paths:
       - '.github/workflows/android-debug-build.yml'
       - 'gradle/libs.versions.toml'
