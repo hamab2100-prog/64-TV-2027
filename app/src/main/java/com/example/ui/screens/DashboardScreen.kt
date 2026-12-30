@@ -1367,7 +1367,7 @@ private fun SideNavigationItem(
     tag: String,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
