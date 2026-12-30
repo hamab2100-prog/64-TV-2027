@@ -905,7 +905,8 @@ class MultiPluginManager(
     }
 
     /**
-     * Builds a canonical cross-plugin deduplication key for a catalog item in [section].
+     * Builds a canonical cross-plugin deduplication key using normalized URL and title.
+     * Keeping the title prevents distinct channel aliases that share one endpoint from collapsing.
      */
     fun canonicalDedupeKey(section: PluginSectionKey, itemUrl: String, title: String = "", categoryName: String = ""): String {
         val normalizedUrl = canonicalizeDedupeUrl(itemUrl)
@@ -919,7 +920,7 @@ class MultiPluginManager(
 
     /**
      * Merges items across all enabled plugins routed to [section],
-     * deduplicating by canonical URL while keeping the winning plugin's identity intact.
+     * deduplicating equivalent URL+title entries while keeping distinct channel names intact.
      */
     fun getMergedSectionItems(section: PluginSectionKey): List<PluginCatalogItem> {
         val seen = linkedSetOf<String>()
