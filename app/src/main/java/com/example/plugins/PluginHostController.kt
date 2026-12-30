@@ -607,6 +607,14 @@ class PluginHostController(private val appContext: Context) {
             target = downloaded.getOrThrow()
         }
 
+        if (enabled && target.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE) {
+            val reason = target.compatibilityNote.ifBlank { "ملف الإضافة غير متوافق مع إصدار Android الحالي." }
+            val blocked = target.copy(enabled = false, lastError = reason, updatedAtMs = System.currentTimeMillis())
+            _registry.value = registryStore.upsertPlugin(blocked)
+            manager.markDisabled(blocked)
+            return@withContext Result.failure(IllegalStateException(reason))
+        }
+
         if (enabled && target.missingDependencies.isNotEmpty()) {
             val depMsg = "تعذر تفعيل الإضافة بسبب اعتماديات أساسية ناقصة: ${target.missingDependencies.joinToString(" • ")}"
             val blocked = target.copy(enabled = false, lastError = depMsg, updatedAtMs = System.currentTimeMillis())
@@ -618,7 +626,7 @@ class PluginHostController(private val appContext: Context) {
         if (enabled && !target.hasSignature &&
             (!target.userApprovedUnsigned || !target.approvedSha256.equals(target.sha256, ignoreCase = true))
         ) {
-            val secMsg = "هذه الإضافة غير موقّعة رقمياً. يرجى تأكيد الموافقة على بصمة SHA-256 أولاً."
+            val secMsg = "لم يتم التحقق تشفيرياً من توقيع هذه الإضافة. يرجى اعتماد بصمة SHA-256 وموافقتك أولاً."
             val blocked = target.copy(enabled = false, lastError = secMsg, updatedAtMs = System.currentTimeMillis())
             _registry.value = registryStore.upsertPlugin(blocked)
             manager.markDisabled(blocked)
@@ -640,10 +648,17 @@ class PluginHostController(private val appContext: Context) {
     suspend fun approveUnsignedPlugin(pluginId: String, approved: Boolean): Result<String> = withContext(Dispatchers.IO) {
         val current = _registry.value.plugins.firstOrNull { it.pluginId == pluginId }
             ?: return@withContext Result.failure(IllegalArgumentException("الإضافة غير موجودة"))
+        if (approved && current.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE) {
+            return@withContext Result.failure(
+                IllegalStateException(current.compatibilityNote.ifBlank { "الإضافة غير متوافقة مع هذا الجهاز." })
+            )
+        }
         val hasMissingDeps = current.missingDependencies.isNotEmpty()
-        val shouldEnable = approved && !hasMissingDeps
-        val depMsg = if (approved && hasMissingDeps) {
-            "تم حفظ الموافقة، لكن تعذر التشغيل بسبب اعتماديات أساسية ناقصة: ${current.missingDependencies.joinToString(" • ")}"
+        val shouldEnable = approved && !hasMissingDeps &&
+            current.compatibilityStatus != com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.NEEDS_DEPENDENCIES
+        val depMsg = if (approved && !shouldEnable) {
+            "تم حفظ الموافقة، لكن تعذر التشغيل بسبب اعتماديات أو توافق غير مكتمل: " +
+                current.missingDependencies.joinToString(" • ").ifBlank { current.compatibilityNote }
         } else {
             ""
         }
