@@ -300,12 +300,12 @@ fun AdminPanelScreen(
     if (showAddonsScreen) {
         AnimatedVisibility(
             visible = !isAddonsLeaving,
-            enter = fadeIn(animationSpec = tween(durationMillis = 2200)) +
-                slideInVertically(animationSpec = tween(durationMillis = 2200)) { height -> height / 8 } +
-                scaleIn(initialScale = 0.97f, animationSpec = tween(durationMillis = 2200)),
-            exit = fadeOut(animationSpec = tween(durationMillis = 2200)) +
-                slideOutVertically(animationSpec = tween(durationMillis = 2200)) { height -> height / 8 } +
-                scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 2200)),
+            enter = fadeIn(animationSpec = tween(durationMillis = 260)) +
+                slideInVertically(animationSpec = tween(durationMillis = 260)) { height -> height / 8 } +
+                scaleIn(initialScale = 0.97f, animationSpec = tween(durationMillis = 260)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 260)) +
+                slideOutVertically(animationSpec = tween(durationMillis = 260)) { height -> height / 8 } +
+                scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 260)),
             modifier = Modifier.fillMaxSize()
         ) {
             AdminAddonsScreen(
@@ -507,11 +507,11 @@ fun AdminPanelScreen(
                 AnimatedContent(
                     targetState = activeTab,
                     transitionSpec = {
-                        (fadeIn(animationSpec = tween(durationMillis = 2200)) +
-                            slideInVertically(animationSpec = tween(durationMillis = 2200)) { height -> height / 10 })
+                        (fadeIn(animationSpec = tween(durationMillis = 260)) +
+                            slideInVertically(animationSpec = tween(durationMillis = 260)) { height -> height / 10 })
                             .togetherWith(
-                                fadeOut(animationSpec = tween(durationMillis = 2200)) +
-                                    slideOutVertically(animationSpec = tween(durationMillis = 2200)) { height -> -height / 10 }
+                                fadeOut(animationSpec = tween(durationMillis = 260)) +
+                                    slideOutVertically(animationSpec = tween(durationMillis = 260)) { height -> -height / 10 }
                             )
                     },
                     label = "admin_section_cinematic_transition"
