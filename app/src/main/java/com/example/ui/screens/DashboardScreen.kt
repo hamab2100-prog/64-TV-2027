@@ -502,6 +502,19 @@ fun DashboardScreen(
                                     )
                                 }
                                 IconButton(
+                                    onClick = onNavigateToSettings,
+                                    modifier = Modifier
+                                        .tvFocus(shape = CircleShape, scaleOnFocus = true)
+                                        .testTag("settings_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = strings.settings_btn,
+                                        tint = AppTextPrimary,
+                                        modifier = Modifier.size(25.dp)
+                                    )
+                                }
+                                IconButton(
                                     onClick = { showMenuDrawer = true },
                                     modifier = Modifier
                                         .tvFocus(shape = CircleShape, scaleOnFocus = true)
