@@ -829,9 +829,20 @@ class PluginHostController(private val appContext: Context) {
         val statesMap = runtimeStates.value
         val seenLiveKeys = linkedSetOf<String>()
         return _registry.value.plugins
-            .filter { it.enabled && it.allowsSection(PluginSectionKey.LIVE) }
             .mapNotNull { record ->
                 val state = statesMap[record.pluginId]
+                if (!record.enabled) return@mapNotNull null
+                // Auto-routing must include provider types discovered only after DEX loading.
+                // Explicit Admin Room routing remains authoritative.
+                val runtimeSections = state?.let { it.detectedSections + it.sections.keys }.orEmpty()
+                val allowedSections = if (record.isManualRouting) {
+                    record.effectiveSections()
+                } else {
+                    record.effectiveSections() + runtimeSections
+                }
+                if ((record.isManualRouting || allowedSections.isNotEmpty()) &&
+                    PluginSectionKey.LIVE !in allowedSections
+                ) return@mapNotNull null
                 val liveSnap = state?.sections?.get(PluginSectionKey.LIVE)
                 val rawItems = liveSnap?.items.orEmpty()
                 val items = rawItems.filter { item ->
