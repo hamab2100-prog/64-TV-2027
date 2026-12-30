@@ -601,7 +601,7 @@ fun DashboardScreen(
                 item(key = "row_movies") {
                     Spacer(modifier = Modifier.height(6.dp))
                     HomeCarouselSection(
-                        title = if (isArabic) "مجموعات الأفلام" else "Collections",
+                        title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
                         seeAllLabel = if (isArabic) "عرض الكل" else "See all",
                         emptyLabel = if (isArabic) "لا توجد أفلام من الإضافات المفعّلة حالياً" else "No movies from enabled plugins yet",
                         emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
