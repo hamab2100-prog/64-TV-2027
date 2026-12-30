@@ -36,7 +36,7 @@ class SupabaseMediaCatalogRepository {
             val issued = postPlayback(JSONObject().put("action", "issue_content").put("content_id", contentId), accessToken)
             val token = issued.optString("token").trim()
             if (token.isBlank()) throw IOException("تعذر إصدار تصريح تشغيل المحتوى.")
-            val resolved = postPlayback(JSONObject().put("action", "resolve_content").put("token", token))
+            val resolved = postPlayback(JSONObject().put("action", "resolve_content").put("token", token), accessToken)
             val servers = resolved.optJSONArray("servers") ?: org.json.JSONArray()
             val candidates = mutableListOf<String>()
             for (i in 0 until minOf(servers.length(), 8)) {
