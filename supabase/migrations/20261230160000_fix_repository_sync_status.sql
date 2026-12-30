@@ -9,15 +9,16 @@ BEGIN
     'public.sync_repository_addons(uuid,uuid,jsonb)'::regprocedure
   ) INTO v_definition;
 
-  v_fixed := replace(
+  v_fixed := regexp_replace(
     v_definition,
-    'p_repository_id,''completed''',
-    'p_repository_id,''succeeded'''
+    'p_repository_id[[:space:]]*,[[:space:]]*''completed''',
+    'p_repository_id, ''succeeded''',
+    'g'
   );
 
   IF v_fixed = v_definition THEN
-    -- Safe no-op if the function was already repaired in the hosted project.
-    IF position('p_repository_id,''succeeded''' in v_definition) > 0 THEN
+    -- Safe no-op if the hosted function has already been repaired.
+    IF v_definition ~ 'p_repository_id[[:space:]]*,[[:space:]]*''succeeded''' THEN
       RETURN;
     END IF;
     RAISE EXCEPTION 'Expected repository sync status literal was not found';
