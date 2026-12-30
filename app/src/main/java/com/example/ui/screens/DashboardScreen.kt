@@ -117,7 +117,7 @@ private val AppBgMid = Color(0xFF020303)
 private val AppBgDeep = Color(0xFF020303)
 private val AppSurface = Color(0xFF17110D)
 private val AppBorder = Color(0xFF58544B)
-private val AppTextPrimary = Color(0xFFF0F4FF)
+private val AppTextPrimary = Color(0xFFE8E8E8)
 private val AppTextMuted = Color(0xFFA6A3A4)
 private val AppAccentGold = Color(0xFFA66131)
 private val AppAccentOrange = Color(0xFFB30201)
@@ -991,8 +991,8 @@ fun DashboardScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF070B14))
-                                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
+                                .background(Color(0xFF020303))
+                                .border(1.dp, Color(0xFF58544B), RoundedCornerShape(12.dp))
                                 .padding(8.dp)
                         ) {
                             if (searchTempQuery.isEmpty()) {
@@ -1035,7 +1035,7 @@ fun DashboardScreen(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(Color.White.copy(alpha = 0.05f))
-                                                .border(0.5.dp, Color(0xFF1E293B), RoundedCornerShape(8.dp))
+                                                .border(0.5.dp, Color(0xFF58544B), RoundedCornerShape(8.dp))
                                                 .clickable {
                                                     viewModel.setNowPlaying(channel)
                                                     viewModel.setSearchActive(false)
@@ -1063,7 +1063,7 @@ fun DashboardScreen(
                                                     modifier = Modifier
                                                         .size(36.dp)
                                                         .clip(RoundedCornerShape(4.dp))
-                                                        .background(Color(0xFF0F172A)),
+                                                        .background(Color(0xFF17110D)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
@@ -1470,7 +1470,7 @@ private fun HomeSideNavigationRail(
         modifier = Modifier
             .width(154.dp)
             .fillMaxHeight()
-            .background(Color(0xFF08080A))
+            .background(Color(0xFF020303))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1501,7 +1501,7 @@ private fun SideNavigationItem(
             .heightIn(min = 54.dp)
             .clip(shape)
             .background(if (selected) Color(0xFF242427) else Color.Transparent)
-            .tvFocus(shape = shape, scaleFactor = 1.025f, focusedBorderColor = Color(0xFF77777F))
+            .tvFocus(shape = shape, scaleFactor = 1.025f, focusedBorderColor = Color(0xFFA6A3A4))
             .clickable(onClick = onClick)
             .testTag(tag)
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1511,12 +1511,12 @@ private fun SideNavigationItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) Color.White else Color(0xFF929299),
+            tint = if (selected) Color.White else Color(0xFFA6A3A4),
             modifier = Modifier.size(23.dp)
         )
         Text(
             text = label,
-            color = if (selected) Color.White else Color(0xFF929299),
+            color = if (selected) Color.White else Color(0xFFA6A3A4),
             fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
