@@ -105,6 +105,13 @@ import com.example.data.PlaylistItem
 import com.example.ui.AppStrings
 import com.example.ui.IPTVViewModel
 import com.example.ui.theme.tvFocus
+import com.example.ui.theme.CinemaAccent
+import com.example.ui.theme.CinemaAccentWarm
+import com.example.ui.theme.CinemaBackground
+import com.example.ui.theme.CinemaBorder
+import com.example.ui.theme.CinemaSurface
+import com.example.ui.theme.CinemaText
+import com.example.ui.theme.CinemaTextMuted
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -112,15 +119,15 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val AppBgTop = Color(0xFF512D1B)
-private val AppBgMid = Color(0xFF020303)
-private val AppBgDeep = Color(0xFF020303)
-private val AppSurface = Color(0xFF17110D)
-private val AppBorder = Color(0xFF58544B)
-private val AppTextPrimary = Color(0xFFE8E8E8)
-private val AppTextMuted = Color(0xFFA6A3A4)
-private val AppAccentGold = Color(0xFFA66131)
-private val AppAccentOrange = Color(0xFFB30201)
+private val AppBgTop = CinemaSurface
+private val AppBgMid = CinemaBackground
+private val AppBgDeep = CinemaBackground
+private val AppSurface = CinemaSurface
+private val AppBorder = CinemaBorder
+private val AppTextPrimary = CinemaText
+private val AppTextMuted = CinemaTextMuted
+private val AppAccentGold = CinemaAccentWarm
+private val AppAccentOrange = CinemaAccent
 
 @Composable
 fun DashboardScreen(
@@ -888,7 +895,7 @@ fun DashboardScreen(
 
                 Text(
                     text = if (isArabic) "صلاحية الباقة : لا منتهي" else "Subscription Validity: Unlimited",
-                    color = Color(0xFFB0C4DE),
+                    color = Color(0xFFA6A3A4),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -916,7 +923,7 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF030304).copy(alpha = 0.98f))
+                    .background(Color(0xFF020303).copy(alpha = 0.98f))
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -1434,7 +1441,7 @@ private fun LiveChannelPreviewCard(
                     .padding(4.dp)
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFDC2626))
+                    .background(Color(0xFFB30201))
             )
         }
 
@@ -1500,7 +1507,7 @@ private fun SideNavigationItem(
             .fillMaxWidth()
             .heightIn(min = 54.dp)
             .clip(shape)
-            .background(if (selected) Color(0xFF242427) else Color.Transparent)
+            .background(if (selected) Color(0xFF17110D) else Color.Transparent)
             .tvFocus(shape = shape, scaleFactor = 1.025f, focusedBorderColor = Color(0xFFA6A3A4))
             .clickable(onClick = onClick)
             .testTag(tag)
@@ -1720,8 +1727,8 @@ fun IconButtonLayout(
     label: String,
     tag: String = "",
     containerColor: Color = Color.White,
-    borderColor: Color = Color(0xFFDCDFEA),
-    tint: Color = Color(0xFF1E2330),
+    borderColor: Color = Color(0xFF58544B),
+    tint: Color = Color(0xFFE8E8E8),
     onClick: () -> Unit
 ) {
     Box(
