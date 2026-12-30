@@ -203,7 +203,7 @@ fun DashboardScreen(
         movieAddonSections.flatMap { section ->
             (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
                 MediaModel(
-                    id = "cs3:${item.id}",
+                    id = "cs3:${section.addon.id}:${item.id}",
                     title = item.title,
                     posterUrl = item.logoUrl,
                     backdropUrl = item.logoUrl,
@@ -221,7 +221,7 @@ fun DashboardScreen(
         seriesAddonSections.flatMap { section ->
             (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
                 MediaModel(
-                    id = "cs3:${item.id}",
+                    id = "cs3:${section.addon.id}:${item.id}",
                     title = item.title,
                     posterUrl = item.logoUrl,
                     backdropUrl = item.logoUrl,
@@ -668,7 +668,7 @@ fun DashboardScreen(
                             onPlayAddonItem = { item ->
                                 onOpenMediaDetails(
                                     MediaModel(
-                                        id = "cs3:${item.id}",
+                                        id = "cs3:${section.addon.id}:${item.id}",
                                         title = item.title,
                                         posterUrl = item.logoUrl,
                                         backdropUrl = item.logoUrl,
@@ -723,7 +723,7 @@ fun DashboardScreen(
                             onPlayAddonItem = { item ->
                                 onOpenMediaDetails(
                                     MediaModel(
-                                        id = "cs3:${item.id}",
+                                        id = "cs3:${section.addon.id}:${item.id}",
                                         title = item.title,
                                         posterUrl = item.logoUrl,
                                         backdropUrl = item.logoUrl,
