@@ -651,7 +651,7 @@ fun LiveTvThreeColumnView(
                                             )
                                             Text(
                                                 text = "جاري تحميل قنوات ${selectedAddonSection.displayTitle}...",
-                                                color = Color(0xFFD5D5DA),
+                                                color = Color(0xFFE8E8E8),
                                                 fontSize = 13.sp
                                             )
                                         }
@@ -672,7 +672,7 @@ fun LiveTvThreeColumnView(
                                             if (addonState.message.isNotBlank()) {
                                                 Text(
                                                     text = addonState.message,
-                                                    color = Color(0xFFAAAAB2),
+                                                    color = Color(0xFFA6A3A4),
                                                     fontSize = 11.sp,
                                                     maxLines = 4,
                                                     overflow = TextOverflow.Ellipsis
@@ -717,7 +717,7 @@ fun LiveTvThreeColumnView(
                                             )
                                             Text(
                                                 text = addonState.message,
-                                                color = Color(0xFFAAAAB2),
+                                                color = Color(0xFFA6A3A4),
                                                 fontSize = 11.sp,
                                                 maxLines = 5,
                                                 overflow = TextOverflow.Ellipsis
@@ -754,7 +754,7 @@ fun LiveTvThreeColumnView(
                                             )
                                             Text(
                                                 text = "جاري تحميل القنوات...",
-                                                color = Color(0xFFD5D5DA),
+                                                color = Color(0xFFE8E8E8),
                                                 fontSize = 13.sp
                                             )
                                         }
@@ -762,14 +762,14 @@ fun LiveTvThreeColumnView(
                                         else -> {
                                             Text(
                                                 text = "لا توجد قنوات متاحة",
-                                                color = Color(0xFFD5D5DA),
+                                                color = Color(0xFFE8E8E8),
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             if (syncStatus.isNotBlank()) {
                                                 Text(
                                                     text = syncStatus,
-                                                    color = Color(0xFFAAAAB2),
+                                                    color = Color(0xFFA6A3A4),
                                                     fontSize = 11.sp,
                                                     maxLines = 4,
                                                     overflow = TextOverflow.Ellipsis
@@ -855,7 +855,7 @@ fun LiveTvThreeColumnView(
                     ) {
                         Text(
                             text = "حدد قناة للبدء بالمعاينة المباشرة",
-                            color = Color(0xFF777780),
+                            color = Color(0xFFA6A3A4),
                             fontSize = 14.sp
                         )
                     }
@@ -1011,8 +1011,8 @@ private fun CategoryRowItem(
         Color.Transparent
     }
 
-    val textColor = if (isSelected) Color(0xFFB30201) else if (isFocused) Color.White else Color(0xFFD5D5DA)
-    val badgeColor = if (active) Color(0xFFAAAAB2) else Color(0xFF777780)
+    val textColor = if (isSelected) Color(0xFFB30201) else if (isFocused) Color.White else Color(0xFFE8E8E8)
+    val badgeColor = if (active) Color(0xFFA6A3A4) else Color(0xFFA6A3A4)
 
     Row(
         modifier = Modifier
@@ -1115,7 +1115,7 @@ private fun ChannelRowCard(
                 modifier = Modifier
                     .size(width = 48.dp, height = 36.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF09090B))
+                    .background(Color(0xFF020303))
                     .padding(2.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1133,7 +1133,7 @@ private fun ChannelRowCard(
                     Icon(
                         imageVector = Icons.Default.Tv,
                         contentDescription = null,
-                        tint = if (isPlayingInPreview) Color(0xFFB30201) else Color(0xFF777780),
+                        tint = if (isPlayingInPreview) Color(0xFFB30201) else Color(0xFFA6A3A4),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1182,7 +1182,7 @@ private fun ChannelRowCard(
 
                 Text(
                     text = epgSnippet,
-                    color = if (isPlayingInPreview) Color(0xFFFF9A9F) else Color(0xFFAAAAB2),
+                    color = if (isPlayingInPreview) Color(0xFFFF9A9F) else Color(0xFFA6A3A4),
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
