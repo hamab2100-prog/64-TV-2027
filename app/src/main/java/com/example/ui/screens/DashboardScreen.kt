@@ -658,10 +658,10 @@ fun DashboardScreen(
 
         AnimatedVisibility(
             visible = showMenuDrawer,
-            enter = slideInHorizontally(initialOffsetX = { it }),
-            exit = slideOutHorizontally(targetOffsetX = { it }),
+            enter = slideInHorizontally(initialOffsetX = { -it }),
+            exit = slideOutHorizontally(targetOffsetX = { -it }),
             modifier = Modifier
-                .align(Alignment.CenterEnd)
+                .align(Alignment.CenterStart)
                 .fillMaxHeight()
                 .widthIn(min = 260.dp, max = 310.dp)
         ) {
@@ -787,7 +787,7 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF030718).copy(alpha = 0.98f))
+                    .background(Color(0xFF030304).copy(alpha = 0.98f))
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
