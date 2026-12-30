@@ -781,7 +781,7 @@ fun LiveTvThreeColumnView(
                         if (currentChannelsList.isEmpty()) {
                             val addonState = selectedAddonSection?.state
                             Box(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(
@@ -950,7 +950,7 @@ fun LiveTvThreeColumnView(
                             }
                         } else {
                             LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 itemsIndexed(currentChannelsList, key = { _, item -> item.id }) { index, channel ->
