@@ -101,7 +101,8 @@ fun AdminPanelScreen(
     val pluginBusy by viewModel.pluginBusy.collectAsState()
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
     val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
-    val managedLiveChannels = remember(supabaseLiveChannels, pluginRuntimeStates) {
+    val liveAddonSections by viewModel.liveAddonSections.collectAsState()
+    val managedLiveChannels = remember(supabaseLiveChannels, pluginRuntimeStates, liveAddonSections) {
         val runtimeChannels = pluginRuntimeStates.values
             .flatMap { state -> state.sections[PluginSectionKey.LIVE]?.items.orEmpty() }
             .map { item ->
@@ -114,7 +115,12 @@ fun AdminPanelScreen(
                     groupName = item.categoryName.ifBlank { "قنوات مباشرة" }
                 )
             }
-        (supabaseLiveChannels + runtimeChannels).distinctBy { it.url }
+        val loadedAddonChannels = liveAddonSections.flatMap { section ->
+            (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
+        }
+        (supabaseLiveChannels + runtimeChannels + loadedAddonChannels)
+            .filter { it.url.isNotBlank() }
+            .distinctBy { it.url.trim() }
     }
 
     val cs3PickerLauncher = rememberLauncherForActivityResult(
@@ -329,7 +335,7 @@ fun AdminPanelScreen(
                     if (!isAddonsLeaving) {
                         isAddonsLeaving = true
                         coroutineScope.launch {
-                            delay(2200)
+                            delay(260)
                             showAddonsScreen = false
                             isAddonsLeaving = false
                         }
@@ -412,7 +418,7 @@ fun AdminPanelScreen(
                 val metrics = listOf(
                     Triple("مستودعات الجهاز", pluginRegistry.repositories.size.toString(), Icons.Default.Storage),
                     Triple("إضافات الجهاز", (localPlugins.size + remotePlugins.size).toString(), Icons.Default.Extension),
-                    Triple("القنوات", supabaseLiveChannels.size.toString(), Icons.Default.LiveTv),
+                    Triple("القنوات", managedLiveChannels.size.toString(), Icons.Default.LiveTv),
                     Triple("المزامنة", if (isSyncingLiveCatalog) "جارية" else "جاهز", Icons.Default.CloudSync)
                 )
                 metrics.forEach { (label, value, icon) ->
