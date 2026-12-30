@@ -42,7 +42,7 @@ begin
       returning id into v_content_id;
       if v_content_id is null then select id into v_content_id from public.content_items where canonical_key=v_key; end if;
       insert into private.content_addon_sources(content_id,addon_id,source_item_id) values(v_content_id,v_addon_id,v_source_item_id) on conflict do nothing;
-      insert into private.playback_sources(content_id,source_kind,source_url,request_headers,quality_label,is_enabled) values(v_content_id,'provider',v_source_url,v_headers,nullif(v_item->>'quality_label',''),true)
+      insert into private.playback_sources(content_id,addon_id,source_kind,source_url,request_headers,quality_label,is_enabled) values(v_content_id,v_addon_id,'provider',v_source_url,v_headers,nullif(v_item->>'quality_label',''),true)
       on conflict(content_id,source_url) do update set request_headers=excluded.request_headers,is_enabled=true,updated_at=now();
       v_sources:=v_sources+1;
       if v_category_name<>'' then

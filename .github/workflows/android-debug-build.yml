@@ -2,8 +2,19 @@ name: Android debug APK
 
 on:
   push:
-    branches: [main, build/64tv-unified, feature/supabase-managed-live-catalog, feature/cinema-reference-no-purple, fix/plugin-content-diagnostics, fix/playback-performance-headers]
+    branches: [main, build/64tv-unified, feature/central-selected-content, feature/subscriber-accounts, feature/supabase-managed-live-catalog, feature/cinema-reference-no-purple, fix/plugin-content-diagnostics, fix/supabase-repository-sync, fix/playback-performance-headers]
     paths:
+      - '.github/workflows/android-debug-build.yml'
+      - 'gradle/libs.versions.toml'
+      - 'gradle.properties'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'app/**'
+      - 'cloudstream-runtime/**'
+  pull_request:
+    branches: [main, feature/central-selected-content]
+    paths:
+      - 'supabase/**'
       - '.github/workflows/android-debug-build.yml'
       - 'gradle/libs.versions.toml'
       - 'gradle.properties'
@@ -80,3 +91,4 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+# Re-run CI after reconciling the repository-sync branch with main.

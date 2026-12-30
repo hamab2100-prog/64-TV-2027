@@ -186,9 +186,6 @@ fun CategoryListScreen(
 
     LaunchedEffect(categoryName) {
         viewModel.selectCategory(categoryName)
-        if (categoryName == "LIVE") {
-            viewModel.loadSupabaseLiveCatalog(forceRefresh = false)
-        }
     }
 
     val isPortrait = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -255,7 +252,7 @@ fun CategoryListScreen(
                 isLoading = catalogLoading && mergedLiveChannels.isEmpty(),
                 syncStatus = syncStatus,
                 onRetry = {
-                    viewModel.loadSupabaseLiveCatalog(forceRefresh = true)
+                    viewModel.loadSelectedContentOnce(forceRefresh = true)
                 },
                 onResolvePluginStream = { channel ->
                     if (channel.url.startsWith("64tv://channel/")) {

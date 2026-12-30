@@ -37,6 +37,43 @@ async function sha256(value: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
 }
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+type Viewer = { userId: string; isAdmin: boolean };
+async function authenticateViewer(req: Request, url: string, anonKey: string, admin: ReturnType<typeof createClient>): Promise<Viewer | null> {
+  const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!bearer) return null;
+
+  // The administrator app continues to use Supabase Auth.
+  const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  const { data, error } = await auth.auth.getUser(bearer);
+  if (!error && data.user) {
+    const { data: role } = await admin.rpc("check_64tv_admin", { p_user_id: data.user.id });
+    if (["owner", "admin"].includes(String(role ?? ""))) return { userId: data.user.id, isAdmin: true };
+  }
+
+  // Viewer-only accounts use opaque, rotating username/password sessions.
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(bearer));
+  const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const { data: session, error: sessionError } = await admin.from("subscriber_sessions")
+    .select("id,user_id,expires_at,revoked_at").eq("token_hash", tokenHash).maybeSingle();
+  if (sessionError || !session || session.revoked_at ||
+      new Date(String(session.expires_at)).getTime() <= Date.now()) return null;
+
+  const { data: account, error: accountError } = await admin.from("subscriber_accounts")
+    .select("user_id,status,expires_at").eq("user_id", session.user_id).maybeSingle();
+  if (accountError || !account || account.status !== "active" ||
+      (account.expires_at && new Date(String(account.expires_at)).getTime() <= Date.now())) return null;
+  await admin.from("subscriber_sessions").update({ last_used_at: new Date().toISOString() }).eq("id", session.id);
+  return { userId: session.user_id, isAdmin: false };
+}
+async function hasEntitlement(admin: ReturnType<typeof createClient>, viewer: Viewer, kind: "live" | "media", id: string): Promise<boolean> {
+  if (viewer.isAdmin) return true;
+  const table = kind === "live" ? "subscriber_live_access" : "subscriber_media_access";
+  const column = kind === "live" ? "live_channel_id" : "content_item_id";
+  const { data, error } = await admin.from(table).select("user_id")
+    .eq("user_id", viewer.userId).eq(column, id).maybeSingle();
+  return !error && !!data;
+}
+
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -69,14 +106,10 @@ Deno.serve(async (req: Request) => {
     if (action === "issue_content") {
       const contentId = String(body.content_id ?? "");
       if (!uuidPattern.test(contentId)) return response(400, { ok: false, error: "invalid_content_id" });
-      let userId: string | null = null;
-      const bearer = req.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
-      if (bearer) {
-        const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-        const { data } = await auth.auth.getUser(bearer);
-        if (!data.user) return response(401, { ok: false, error: "invalid_session" });
-        userId = data.user.id;
-      }
+      const viewer = await authenticateViewer(req, url, anonKey, admin);
+      if (!viewer) return response(403, { ok: false, error: "subscription_or_admin_required" });
+      if (!await hasEntitlement(admin, viewer, "media", contentId)) return response(403, { ok: false, error: "content_not_in_subscription" });
+      const userId = viewer.userId;
       const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
       const tokenHash = await sha256(token);
       const { data, error } = await admin.rpc("issue_content_playback_token", {
@@ -91,7 +124,11 @@ Deno.serve(async (req: Request) => {
       const token = rawToken.startsWith("64tv://content-play/") ? rawToken.slice("64tv://content-play/".length) : rawToken;
       if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return response(400, { ok: false, error: "invalid_playback_token" });
       const tokenHash = await sha256(token);
-      const { data, error } = await admin.rpc("resolve_content_playback_token", { p_token_hash: tokenHash });
+      const viewer = await authenticateViewer(req, url, anonKey, admin);
+      if (!viewer) return response(403, { ok: false, error: "subscription_or_admin_required" });
+      const { data, error } = await admin.rpc("resolve_content_playback_token", {
+        p_token_hash: tokenHash, p_request_user_id: viewer.userId,
+      });
       if (error || !data) return response(410, { ok: false, error: "playback_token_expired" });
       const sources = Array.isArray(data.sources) ? data.sources.slice(0, 8) : [];
       if (sources.length === 0) return response(404, { ok: false, error: "playback_unavailable" });
@@ -103,6 +140,9 @@ Deno.serve(async (req: Request) => {
     if (action === "resolve_all") {
       const channelId = String(body.channel_id ?? "");
       if (!uuidPattern.test(channelId)) return response(400, { ok: false, error: "invalid_channel_id" });
+      const viewer = await authenticateViewer(req, url, anonKey, admin);
+      if (!viewer) return response(403, { ok: false, error: "subscription_or_admin_required" });
+      if (!await hasEntitlement(admin, viewer, "live", channelId)) return response(403, { ok: false, error: "content_not_in_subscription" });
       const { data: serverRows, error: serverError } = await admin.rpc("get_live_channel_servers", {
         p_channel_id: channelId,
       });
@@ -120,12 +160,12 @@ Deno.serve(async (req: Request) => {
             p_channel_id: channelId,
             p_source_id: sourceId,
             p_token_hash: tokenHash,
-            p_user_id: null,
+            p_user_id: viewer.userId,
             p_ttl_seconds: 180,
           });
           if (issueError || !issued) continue;
           const { data: stream, error: resolveError } = await admin.rpc("resolve_live_playback_token", {
-            p_token_hash: tokenHash,
+            p_token_hash: tokenHash, p_request_user_id: viewer.userId,
           });
           if (resolveError || !stream || typeof stream.source_url !== "string") continue;
           resolvedServers.push({
@@ -148,6 +188,9 @@ Deno.serve(async (req: Request) => {
     if (action === "servers") {
       const channelId = String(body.channel_id ?? "");
       if (!uuidPattern.test(channelId)) return response(400, { ok: false, error: "invalid_channel_id" });
+      const viewer = await authenticateViewer(req, url, anonKey, admin);
+      if (!viewer) return response(403, { ok: false, error: "subscription_or_admin_required" });
+      if (!await hasEntitlement(admin, viewer, "live", channelId)) return response(403, { ok: false, error: "content_not_in_subscription" });
       const { data, error } = await admin.rpc("get_live_channel_servers", { p_channel_id: channelId });
       if (error) return response(404, { ok: false, error: "servers_unavailable" });
       return response(200, { ok: true, servers: data ?? [] });
@@ -159,16 +202,10 @@ Deno.serve(async (req: Request) => {
       if (!uuidPattern.test(channelId) || (sourceId && !uuidPattern.test(sourceId))) {
         return response(400, { ok: false, error: "invalid_playback_selection" });
       }
-      let userId: string | null = null;
-      const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
-      if (bearer) {
-        const auth = createClient(url, anonKey, {
-          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-        });
-        const { data } = await auth.auth.getUser(bearer);
-        if (!data.user) return response(401, { ok: false, error: "invalid_session" });
-        userId = data.user.id;
-      }
+      const viewer = await authenticateViewer(req, url, anonKey, admin);
+      if (!viewer) return response(403, { ok: false, error: "subscription_or_admin_required" });
+      if (!await hasEntitlement(admin, viewer, "live", channelId)) return response(403, { ok: false, error: "content_not_in_subscription" });
+      const userId = viewer.userId;
       const bytes = crypto.getRandomValues(new Uint8Array(32));
       const token = base64url(bytes);
       const tokenHash = await sha256(token);
@@ -188,7 +225,11 @@ Deno.serve(async (req: Request) => {
       const token = rawToken.startsWith("64tv://play/") ? rawToken.slice("64tv://play/".length) : rawToken;
       if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return response(400, { ok: false, error: "invalid_playback_token" });
       const tokenHash = await sha256(token);
-      const { data, error } = await admin.rpc("resolve_live_playback_token", { p_token_hash: tokenHash });
+      const viewer = await authenticateViewer(req, url, anonKey, admin);
+      if (!viewer) return response(403, { ok: false, error: "subscription_or_admin_required" });
+      const { data, error } = await admin.rpc("resolve_live_playback_token", {
+        p_token_hash: tokenHash, p_request_user_id: viewer.userId,
+      });
       if (error || !data) return response(410, { ok: false, error: "playback_token_expired" });
       return response(200, {
         ok: true,
