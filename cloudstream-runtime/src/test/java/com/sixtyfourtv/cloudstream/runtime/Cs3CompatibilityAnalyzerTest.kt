@@ -108,7 +108,10 @@ class Cs3CompatibilityAnalyzerTest {
             signed = true
         )
         val report = Cs3CompatibilityAnalyzer.analyzeBytes(zip)
-        assertEquals(PluginCompatibilityStatus.COMPATIBLE_READY, report.status)
+        // A ZIP signature-shaped entry is not cryptographic verification.
+        assertEquals(PluginCompatibilityStatus.PENDING_APPROVAL, report.status)
+        assertFalse(report.inspection.hasSignature)
+        assertTrue(report.inspection.hasSignatureEntries)
         assertTrue("Expected jsoup to be present on classpath", report.missingDependencies.isEmpty())
         assertFalse(report.usesWebViewChallenge)
     }
