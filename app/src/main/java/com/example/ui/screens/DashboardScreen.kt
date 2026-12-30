@@ -236,10 +236,10 @@ fun DashboardScreen(
         }
     }
     val displayedMovies = remember(pluginMovies, addonMovieModels) {
-        (pluginMovies + addonMovieModels).distinctBy { it.id }
+        (pluginMovies + addonMovieModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
     val displayedSeries = remember(pluginSeries, addonSeriesModels) {
-        (pluginSeries + addonSeriesModels).distinctBy { it.id }
+        (pluginSeries + addonSeriesModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
 
     // The home hero rotates through exactly five series; movies are never included.
