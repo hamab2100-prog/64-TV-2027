@@ -38,7 +38,8 @@ private data class ManagedRepository(
 )
 private data class ManagedAddon(
     val id: String, val name: String, val version: String, val section: String,
-    val sourceType: String, val approved: Boolean, val enabled: Boolean
+    val sourceType: String, val approved: Boolean, val enabled: Boolean,
+    val sourceUrl: String
 )
 
 private class SupabaseAdminCatalogClient(
@@ -87,6 +88,7 @@ fun AdminAddonsScreen(
     isLiveCatalogSyncing: Boolean,
     liveCatalogSyncMessage: String?,
     onSyncInstalledLivePlugins: () -> Unit,
+    onInstallAddon: suspend (String) -> Result<String>,
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -122,7 +124,7 @@ fun AdminAddonsScreen(
                 val x = addonJson.optJSONObject(i) ?: continue
                 add(ManagedAddon(x.optString("id"), x.optString("name"), x.optString("version"),
                     x.optString("target_section"), x.optString("source_type"),
-                    x.optBoolean("is_approved"), x.optBoolean("is_enabled")))
+                    x.optBoolean("is_approved"), x.optBoolean("is_enabled"), x.optString("source_url")))
             }
         }
     }
@@ -271,6 +273,32 @@ fun AdminAddonsScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151515))) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(addon.name, color = Color.White, fontWeight = FontWeight.Bold)
+
+                        if (addon.sourceUrl.startsWith("https://")) {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        busyId = "install_${addon.id}"
+                                        error = null
+                                        try {
+                                            val result = onInstallAddon(addon.sourceUrl)
+                                            result.fold(
+                                                onSuccess = { status = "$it. راجع قائمة الإضافات لاعتماد SHA-256 وتفعيلها." },
+                                                onFailure = { error = it.message ?: "تعذر تحميل الإضافة" }
+                                            )
+                                        } finally {
+                                            busyId = null
+                                        }
+                                    }
+                                },
+                                enabled = busyId != "install_${addon.id}",
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF242424), contentColor = gold
+                                )
+                            ) {
+                                Text(if (busyId == "install_${addon.id}") "جاري التحميل..." else "تحميل الإضافة على هذا الجهاز")
+                            }
+                        }
                         Text("${addon.sourceType.uppercase()} · ${addon.version.ifBlank { "بدون رقم إصدار" }} · ${addon.section}",
                             color = Color.LightGray, fontSize = 11.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
