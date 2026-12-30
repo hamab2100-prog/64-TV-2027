@@ -84,7 +84,7 @@ class AndroidCs3ProviderLoader(
                 (!record.userApprovedUnsigned || !record.approvedSha256.equals(inspection.sha256, ignoreCase = true))
             ) {
                 throw SecurityException(
-                    "Unsigned plugin requires explicit user confirmation for SHA-256 ${inspection.sha256.take(12)}..."
+                    "Plugin signature is not cryptographically verified; explicit approval is required for SHA-256 ${inspection.sha256.take(12)}..."
                 )
             }
 
