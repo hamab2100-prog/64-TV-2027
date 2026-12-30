@@ -223,7 +223,7 @@ class MultiPluginManagerTest {
                                 "Movies",
                                 listOf(
                                     newMovieSearchResponse("M1", "https://example.invalid/m/1", TvType.Movie, fix = false),
-                                    newMovieSearchResponse("M1 dup", "https://example.invalid/m/1", TvType.Movie, fix = false)
+                                    newMovieSearchResponse("M1", "https://example.invalid/m/1", TvType.Movie, fix = false)
                                 )
                             )
                         ),
@@ -237,7 +237,7 @@ class MultiPluginManagerTest {
                                 HomePageList(
                                     "Movies",
                                     listOf(
-                                        newMovieSearchResponse("M1 overlap", "https://example.invalid/m/1", TvType.Movie, fix = false)
+                                        newMovieSearchResponse("M1", "https://example.invalid/m/1", TvType.Movie, fix = false)
                                     )
                                 )
                             ),
@@ -260,7 +260,7 @@ class MultiPluginManagerTest {
                             HomePageList(
                                 "Movies",
                                 listOf(
-                                    newMovieSearchResponse("M2 dup", "https://example.invalid/m/2", TvType.Movie, fix = false)
+                                    newMovieSearchResponse("M2", "https://example.invalid/m/2", TvType.Movie, fix = false)
                                 )
                             )
                         ),
@@ -426,6 +426,73 @@ class MultiPluginManagerTest {
         assertFalse(clean.contains("sess=abc"))
         assertFalse(clean.contains("eyJhbGciOiJIUzI1NiJ9"))
         assertTrue(clean.contains("[REDACTED"))
+    }
+
+    @Test
+    fun sameStreamUrlWithDifferentLiveChannelNamesKeepsBothChannels() = runBlocking {
+        val fake = FakeProvider(
+            name = "SharedStreamChannels",
+            supportedTypes = setOf(TvType.Live),
+            pageHandler = { _, _ ->
+                HomePageResponse(
+                    items = listOf(
+                        HomePageList(
+                            "Live",
+                            listOf(
+                                newLiveSearchResponse("News", "https://example.invalid/live/shared", TvType.Live, fix = false),
+                                newLiveSearchResponse("Sports", "https://example.invalid/live/shared", TvType.Live, fix = false)
+                            )
+                        )
+                    ),
+                    hasNext = false
+                )
+            }
+        )
+        val manager = MultiPluginManager(providerLoader = { listOf(fake) })
+        manager.syncPlugin(record("p_shared", "Shared"))
+        val channels = manager.getMergedSectionItems(PluginSectionKey.LIVE)
+        assertEquals(2, channels.size)
+        assertTrue(channels.any { it.title == "News" })
+        assertTrue(channels.any { it.title == "Sports" })
+        manager.shutdown()
+    }
+
+    @Test
+    fun automaticRoutingIncludesRuntimeLiveTypesButManualRoutingStaysStrict() = runBlocking {
+        val fake = FakeProvider(
+            name = "RuntimeLive",
+            supportedTypes = setOf(TvType.Live),
+            pageHandler = { _, _ ->
+                HomePageResponse(
+                    items = listOf(
+                        HomePageList("Live", listOf(
+                            newLiveSearchResponse("Runtime Channel", "https://example.invalid/live/runtime", TvType.Live, fix = false)
+                        ))
+                    ),
+                    hasNext = false
+                )
+            }
+        )
+        val autoRecord = record("p_auto", "Auto").copy(
+            tvTypes = listOf("Movie"),
+            detectedSections = setOf(PluginSectionKey.MOVIE),
+            assignedSections = setOf(PluginSectionKey.MOVIE),
+            isManualRouting = false
+        )
+        val autoManager = MultiPluginManager(providerLoader = { listOf(fake) })
+        autoManager.syncPlugin(autoRecord)
+        assertEquals(1, autoManager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        autoManager.shutdown()
+
+        val manualRecord = autoRecord.copy(
+            pluginId = "p_manual",
+            isManualRouting = true,
+            assignedSections = setOf(PluginSectionKey.MOVIE)
+        )
+        val manualManager = MultiPluginManager(providerLoader = { listOf(fake) })
+        manualManager.syncPlugin(manualRecord)
+        assertTrue(manualManager.getMergedSectionItems(PluginSectionKey.LIVE).isEmpty())
+        manualManager.shutdown()
     }
 
     @Test
