@@ -28,6 +28,10 @@ function active(account: Record<string, unknown> | null) {
   if (!account || account.status !== "active") return false;
   return account.expires_at == null || new Date(String(account.expires_at)).getTime() > Date.now();
 }
+async function sha(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "GET") return out(405, { ok: false, error: "method_not_allowed" });
@@ -39,19 +43,25 @@ Deno.serve(async (req: Request) => {
     const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!bearer) return out(401, { ok: false, error: "authentication_required" });
 
-    const auth = createClient(base, publishable, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-    const { data: userData, error: authError } = await auth.auth.getUser(bearer);
-    if (authError || !userData.user) return out(401, { ok: false, error: "invalid_session" });
-
     const db = createClient(base, key("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY"), {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
+    const tokenHash = await sha(bearer);
+    const { data: session, error: sessionError } = await db.from("subscriber_sessions")
+      .select("id,user_id,expires_at,revoked_at")
+      .eq("token_hash", tokenHash).maybeSingle();
+    if (sessionError || !session || session.revoked_at ||
+        new Date(String(session.expires_at)).getTime() <= Date.now()) {
+      return out(401, { ok: false, error: "invalid_session" });
+    }
     const { data: account } = await db.from("subscriber_accounts")
       .select("user_id,username,subscription_plan,status,expires_at")
-      .eq("user_id", userData.user.id).maybeSingle();
-    if (!active(account)) return out(403, { ok: false, error: "subscription_inactive" });
+      .eq("user_id", session.user_id).maybeSingle();
+    if (!active(account)) {
+      await db.from("subscriber_sessions").update({ revoked_at: new Date().toISOString() }).eq("id", session.id);
+      return out(403, { ok: false, error: "subscription_inactive" });
+    }
+    await db.from("subscriber_sessions").update({ last_used_at: new Date().toISOString() }).eq("id", session.id);
 
     const [liveAccess, mediaAccess] = await Promise.all([
       db.from("subscriber_live_access").select("live_channel_id").eq("user_id", userData.user.id),
