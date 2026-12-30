@@ -1,42 +1,30 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.example.ui.theme.tvFocus
 import kotlinx.coroutines.Dispatchers
+import com.example.ui.theme.tvFocus
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -47,203 +35,58 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-private const val PLUGINS_JSON_URL =
-    "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/builds/plugins.json"
+private const val ADMIN_API_BASE = "https://xsgvvzdryvtbwxwyepdt.supabase.co"
 
-private val SECTION_OPTIONS = listOf(
-    "live_tv" to "live_tv",
-    "movies" to "movies",
-    "series" to "series"
+private data class ManagedRepository(
+    val id: String, val name: String, val url: String, val type: String, val enabled: Boolean
+)
+private data class ManagedAddon(
+    val id: String, val name: String, val version: String, val section: String,
+    val sourceType: String, val approved: Boolean, val enabled: Boolean,
+    val sourceUrl: String
+)
+private data class ManagedLiveCategory(val id: String, val name: String)
+private data class ManagedLiveChannel(
+    val id: String, val title: String, val categoryId: String,
+    val categoryName: String, val servers: Int, val confidence: Double,
+    val isManual: Boolean, val visible: Boolean = true
 )
 
-data class RemoteAddonItem(
-    val id: String,
-    val name: String,
-    val internalName: String,
-    val url: String,
-    val iconUrl: String,
-    val description: String,
-    val version: Int,
-    val status: Int,
-    val language: String,
-    val apiVersion: Int,
-    val fileHash: String,
-    val fileSize: Long,
-    val repositoryUrl: String,
-    val authors: List<String>,
-    val tvTypes: List<String>,
-    val isSelected: Boolean = false,
-    val section: String = "movies"
-)
+private class SupabaseAdminCatalogClient(
+    private val apiKey: String, private val accessToken: String
+) {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
 
-private fun guessDefaultSection(tvTypes: List<String>): String {
-    val normalized = tvTypes.map { it.trim().lowercase() }
-    return when {
-        normalized.any { it == "live" || it == "tvchannel" } -> "live_tv"
-        normalized.any { it == "movie" } && normalized.none { it == "tvseries" } -> "movies"
-        normalized.any { it == "tvseries" || it == "drama" || it == "asiandrama" } -> "series"
-        else -> "movies"
-    }
-}
-
-private suspend fun fetchPluginsCatalog(): Result<List<RemoteAddonItem>> = withContext(Dispatchers.IO) {
-    try {
-        val client = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
-            .build()
-        val request = Request.Builder()
-            .url(PLUGINS_JSON_URL)
-            .get()
-            .header("Accept", "application/json")
-            .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(Exception("فشل جلب قائمة الإضافات (HTTP ${response.code})"))
-            }
-            val rawBody = response.body?.string().orEmpty()
-            val array = JSONArray(rawBody)
-            val parsed = mutableListOf<RemoteAddonItem>()
-            for (i in 0 until array.length()) {
-                val obj = array.optJSONObject(i) ?: continue
-                val name = obj.optString("name", "").trim()
-                val url = obj.optString("url", "").trim()
-                if (name.isEmpty() || url.isEmpty()) continue
-                val internalName = obj.optString("internalName", name).trim().ifEmpty { name }
-                val tvTypesArr = obj.optJSONArray("tvTypes")
-                val tvTypes = buildList {
-                    if (tvTypesArr != null) {
-                        for (j in 0 until tvTypesArr.length()) {
-                            val t = tvTypesArr.optString(j, "").trim()
-                            if (t.isNotEmpty()) add(t)
-                        }
-                    }
+    suspend fun adminAction(action: String, payload: JSONObject = JSONObject()): JSONObject =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("action", action).put("payload", payload)
+            val request = Request.Builder().url("$ADMIN_API_BASE/functions/v1/admin-api")
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .header("apikey", apiKey).header("Authorization", "Bearer $accessToken")
+                .header("Content-Type", "application/json").build()
+            http.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException("فشل طلب الإدارة (HTTP ${response.code}).")
+                JSONObject(text).also {
+                    if (!it.optBoolean("ok")) throw IllegalStateException("رفضت خدمة الإدارة الطلب.")
                 }
-                val authorsArr = obj.optJSONArray("authors")
-                val authors = buildList {
-                    if (authorsArr != null) {
-                        for (j in 0 until authorsArr.length()) {
-                            val a = authorsArr.optString(j, "").trim()
-                            if (a.isNotEmpty()) add(a)
-                        }
-                    }
-                }
-                val uniqueId = "$internalName|$url"
-                parsed.add(
-                    RemoteAddonItem(
-                        id = uniqueId,
-                        name = name,
-                        internalName = internalName,
-                        url = url,
-                        iconUrl = obj.optString("iconUrl", "").trim(),
-                        description = obj.optString("description", "").trim(),
-                        version = obj.optInt("version", 1),
-                        status = obj.optInt("status", 1),
-                        language = obj.optString("language", "ar").trim(),
-                        apiVersion = obj.optInt("apiVersion", 1),
-                        fileHash = obj.optString("fileHash", "").trim(),
-                        fileSize = obj.optLong("fileSize", 0L),
-                        repositoryUrl = obj.optString("repositoryUrl", "").trim(),
-                        authors = authors,
-                        tvTypes = tvTypes,
-                        isSelected = false,
-                        section = guessDefaultSection(tvTypes)
-                    )
-                )
-            }
-            Result.success(parsed)
-        }
-    } catch (e: Exception) {
-        Result.failure(Exception("تعذر الاتصال برابط الإضافات: ${e.message ?: "خطأ غير معروف"}"))
-    }
-}
-
-private suspend fun syncSelectedAddonsToSupabase(
-    supabaseUrl: String,
-    supabaseAnonKey: String,
-    adminSecret: String,
-    selectedAddons: List<RemoteAddonItem>
-): Result<String> = withContext(Dispatchers.IO) {
-    try {
-        val baseUrl = supabaseUrl.trim().removeSuffix("/").replace("/rest/v1", "").removeSuffix("/")
-        if (baseUrl.isBlank()) {
-            return@withContext Result.failure(Exception("عنوان Supabase غير مضبوط في التطبيق."))
-        }
-        val endpoint = "$baseUrl/functions/v1/admin-sync-addons"
-
-        val addonsArray = JSONArray()
-        for (addon in selectedAddons) {
-            val tvArr = JSONArray().apply { addon.tvTypes.forEach { put(it) } }
-            val authorsArr = JSONArray().apply { addon.authors.forEach { put(it) } }
-            addonsArray.put(
-                JSONObject().apply {
-                    put("name", addon.name)
-                    put("internalName", addon.internalName)
-                    put("url", addon.url)
-                    put("iconUrl", addon.iconUrl)
-                    put("description", addon.description)
-                    put("version", addon.version)
-                    put("status", addon.status)
-                    put("language", addon.language)
-                    put("apiVersion", addon.apiVersion)
-                    put("fileHash", addon.fileHash)
-                    put("fileSize", addon.fileSize)
-                    put("repositoryUrl", addon.repositoryUrl)
-                    put("authors", authorsArr)
-                    put("tvTypes", tvArr)
-                    put("section", addon.section)
-                }
-            )
-        }
-
-        val payload = JSONObject().apply {
-            put("source_url", PLUGINS_JSON_URL)
-            put("addons", addonsArray)
-        }
-
-        val client = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build()
-
-        val reqBuilder = Request.Builder()
-            .url(endpoint)
-            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .header("Content-Type", "application/json; charset=utf-8")
-            .header("x-admin-secret", adminSecret.trim())
-
-        if (supabaseAnonKey.isNotBlank()) {
-            reqBuilder.header("apikey", supabaseAnonKey.trim())
-            if (supabaseAnonKey.trim().startsWith("eyJ")) {
-                reqBuilder.header("Authorization", "Bearer ${supabaseAnonKey.trim()}")
             }
         }
 
-        client.newCall(reqBuilder.build()).execute().use { response ->
-            val rawResp = response.body?.string().orEmpty()
-            val parsedMsg = try {
-                val obj = JSONObject(rawResp)
-                obj.optString("message")
-                    .ifBlank { obj.optString("error") }
-                    .ifBlank { obj.optString("details") }
-            } catch (_: Exception) {
-                rawResp.take(180).trim()
-            }
-
-            if (response.isSuccessful) {
-                val successText = if (parsedMsg.isNotBlank()) {
-                    "تم تطبيق ${selectedAddons.size} إضافة بنجاح: $parsedMsg"
-                } else {
-                    "تم تطبيق ${selectedAddons.size} إضافة بنجاح."
-                }
-                Result.success(successText)
-            } else {
-                val errDetail = if (parsedMsg.isNotBlank()) " — $parsedMsg" else ""
-                Result.failure(Exception("فشل الحفظ (HTTP ${response.code})$errDetail"))
+    suspend fun syncRepository(repositoryId: String): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("repository_id", repositoryId)
+        val request = Request.Builder().url("$ADMIN_API_BASE/functions/v1/repository-sync")
+            .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .header("apikey", apiKey).header("Authorization", "Bearer $accessToken")
+            .header("Content-Type", "application/json").build()
+        http.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException("فشلت مزامنة المستودع (HTTP ${response.code}).")
+            JSONObject(text).also {
+                if (!it.optBoolean("ok")) throw IllegalStateException("لم تكتمل مزامنة المستودع.")
             }
         }
-    } catch (e: Exception) {
-        Result.failure(Exception("خطأ أثناء الإرسال إلى admin-sync-addons: ${e.message ?: "خطأ غير معروف"}"))
     }
 }
 
@@ -251,520 +94,523 @@ private suspend fun syncSelectedAddonsToSupabase(
 fun AdminAddonsScreen(
     supabaseUrl: String,
     supabaseAnonKey: String,
-    adminSecret: String,
-    onAdminSecretChange: (String) -> Unit,
+    adminAccessToken: String?,
+    isLiveCatalogSyncing: Boolean,
+    liveCatalogSyncMessage: String?,
+    onSyncInstalledLivePlugins: () -> Unit,
+    onInstallAddon: suspend (String) -> Result<String>,
     onBack: () -> Unit
 ) {
-    BackHandler(enabled = true) { onBack() }
+    BackHandler { onBack() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val gold = Color(0xFFA66131)
+    val client = remember(adminAccessToken, supabaseAnonKey) {
+        adminAccessToken?.takeIf { it.isNotBlank() }?.let { SupabaseAdminCatalogClient(supabaseAnonKey, it) }
+    }
 
-    val coroutineScope = rememberCoroutineScope()
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    var addons by remember { mutableStateOf<List<RemoteAddonItem>>(emptyList()) }
+    var repositories by remember { mutableStateOf<List<ManagedRepository>>(emptyList()) }
+    var addons by remember { mutableStateOf<List<ManagedAddon>>(emptyList()) }
+    var liveChannels by remember { mutableStateOf<List<ManagedLiveChannel>>(emptyList()) }
+    var liveCategories by remember { mutableStateOf<List<ManagedLiveCategory>>(emptyList()) }
+    var showChannelCatalog by remember { mutableStateOf(false) }
+    var repositoryName by remember { mutableStateOf("") }
+    var repositoryUrl by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-    var showSecret by remember { mutableStateOf(false) }
+    var busyId by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
 
-    var isSyncing by remember { mutableStateOf(false) }
-    var syncStatusMessage by remember { mutableStateOf<String?>(null) }
-    var syncIsSuccess by remember { mutableStateOf(false) }
-
-    fun reloadCatalog() {
-        coroutineScope.launch {
-            isLoading = true
-            loadError = null
-            val result = fetchPluginsCatalog()
-            result.onSuccess { list ->
-                addons = list
-                loadError = null
-            }.onFailure { err ->
-                loadError = err.message ?: "تعذر تحميل قائمة الإضافات"
+    suspend fun reload() {
+        val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+        val reposJson = api.adminAction("repositories.list").optJSONArray("data") ?: JSONArray()
+        val addonJson = api.adminAction("addons.list").optJSONArray("data") ?: JSONArray()
+        val channelJson = api.adminAction("live_channels.list").optJSONArray("data") ?: JSONArray()
+        val categoryJson = api.adminAction("categories.list").optJSONArray("data") ?: JSONArray()
+        repositories = buildList {
+            for (i in 0 until reposJson.length()) {
+                val x = reposJson.optJSONObject(i) ?: continue
+                add(ManagedRepository(x.optString("id"), x.optString("name"),
+                    x.optString("repository_url"), x.optString("repository_type"), x.optBoolean("is_enabled")))
             }
-            isLoading = false
+        }
+        addons = buildList {
+            for (i in 0 until addonJson.length()) {
+                val x = addonJson.optJSONObject(i) ?: continue
+                add(ManagedAddon(x.optString("id"), x.optString("name"), x.optString("version"),
+                    x.optString("target_section"), x.optString("source_type"),
+                    x.optBoolean("is_approved"), x.optBoolean("is_enabled"), x.optString("source_url")))
+            }
+        }
+        liveChannels = buildList {
+            for (i in 0 until channelJson.length()) {
+                val x = channelJson.optJSONObject(i) ?: continue
+                add(ManagedLiveChannel(
+                    id = x.optString("id"),
+                    title = x.optString("title"),
+                    categoryId = x.optString("category_id"),
+                    categoryName = x.optString("category_name"),
+                    servers = x.optInt("available_servers"),
+                    confidence = x.optDouble("classification_confidence"),
+                    isManual = x.optBoolean("is_manual_category"),
+                    visible = com.example.data.ChannelVisibilityStore.isVisible(context, x.optString("title"))
+                ))
+            }
+        }
+        liveCategories = buildList {
+            for (i in 0 until categoryJson.length()) {
+                val x = categoryJson.optJSONObject(i) ?: continue
+                if (x.optString("content_type") == "live_tv" && x.optBoolean("is_active")) {
+                    add(ManagedLiveCategory(x.optString("id"), x.optString("name")))
+                }
+            }
         }
     }
 
-    LaunchedEffect(Unit) {
-        reloadCatalog()
+    LaunchedEffect(client, refreshKey) {
+        isLoading = true
+        error = null
+        try { reload() } catch (e: Exception) { error = e.message ?: "تعذر تحميل بيانات Supabase" }
+        isLoading = false
     }
 
-    val selectedAddons by remember(addons) {
-        derivedStateOf { addons.filter { it.isSelected } }
-    }
-    val allSelected by remember(addons) {
-        derivedStateOf { addons.isNotEmpty() && addons.all { it.isSelected } }
-    }
-
-    val backgroundBrush = Brush.linearGradient(
-        colors = listOf(Color(0xFF02081C), Color(0xFF0F205C), Color(0xFF02081C))
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(backgroundBrush)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-            .testTag("admin_addons_root"),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        // Single compact top bar: Back + Title/Count + Compact Admin Secret + Select All + Refresh
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color(0xFF0C163C))
-                    .tvFocus(shape = CircleShape)
-                    .testTag("admin_addons_back_btn")
-            ) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF020303)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = onBack, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = gold)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("إدارة إضافات Supabase", color = gold, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("المستودعات والإضافات المعتمدة", color = Color.LightGray, fontSize = 11.sp)
+            }
+            IconButton(onClick = { showChannelCatalog = !showChannelCatalog }, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "رجوع إلى غرفة المدير",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
+                    Icons.Default.Tv,
+                    contentDescription = if (showChannelCatalog) "عرض الإضافات" else "عرض القنوات",
+                    tint = gold
                 )
             }
-
-            Column(modifier = Modifier.padding(end = 4.dp)) {
-                Text(
-                    text = "إضافات",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-                Text(
-                    text = "${selectedAddons.size}/${addons.size}",
-                    color = Color(0xFFFFD700),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
+            IconButton(onClick = { refreshKey++ }, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
+                Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = gold)
             }
+        }
 
-            // Ultra-compact inline x-admin-secret input (no search bar!)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D)),
+            border = BorderStroke(1.dp, gold.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF0C163C))
-                    .border(1.dp, Color(0xFF2E4A7D), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.VpnKey,
-                    contentDescription = null,
-                    tint = Color(0xFFFFD700),
-                    modifier = Modifier.size(16.dp)
-                )
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart
+                Column(Modifier.weight(1f)) {
+                    Text("فهرسة الأفلام والمسلسلات", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("استخراج محتوى الإضافات المعتمدة وحفظ مصادر التشغيل بشكل خاص", color = Color.LightGray, fontSize = 10.sp)
+                }
+                Button(
+                    enabled = client != null && busyId != "sync_media_catalog",
+                    onClick = {
+                        scope.launch {
+                            busyId = "sync_media_catalog"
+                            error = null
+                            status = null
+                            try {
+                                val apiKey = supabaseAnonKey
+                                val token = adminAccessToken?.takeIf { it.isNotBlank() }
+                                    ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+                                var totalSaved = 0
+                                var totalSources = 0
+                                var totalSkipped = 0
+                                for (section in listOf("movies", "series")) {
+                                    val payload = JSONObject().put("section", section)
+                                    val request = Request.Builder()
+                                        .url("$ADMIN_API_BASE/functions/v1/media-catalog-sync")
+                                        .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                                        .header("apikey", apiKey)
+                                        .header("Authorization", "Bearer $token")
+                                        .header("Content-Type", "application/json")
+                                        .build()
+                                    val result = withContext(Dispatchers.IO) {
+                                        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS)
+                                            .readTimeout(180, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+                                                val raw = response.body?.string().orEmpty()
+                                                val json = JSONObject(raw)
+                                                if (!response.isSuccessful || !json.optBoolean("ok")) {
+                                                    throw IllegalStateException("فشلت فهرسة $section (HTTP ${response.code}).")
+                                                }
+                                                json
+                                            }
+                                    }
+                                    totalSaved += result.optInt("saved")
+                                    totalSources += result.optInt("sources")
+                                    totalSkipped += result.optInt("skipped")
+                                }
+                                status = "اكتملت الفهرسة: $totalSaved عمل، $totalSources مصدر احتياطي، $totalSkipped عنصر متجاوز."
+                            } catch (e: Exception) {
+                                error = e.message ?: "تعذرت فهرسة المحتوى."
+                            } finally {
+                                busyId = null
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
+                    modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))
                 ) {
-                    if (adminSecret.isEmpty()) {
-                        Text(
-                            text = "x-admin-secret",
-                            color = Color.Gray,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    if (busyId == "sync_media_catalog") {
+                        CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.CloudSync, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("فهرسة المحتوى")
                     }
-                    BasicTextField(
-                        value = adminSecret,
-                        onValueChange = onAdminSecretChange,
-                        singleLine = true,
-                        visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
-                        textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
-                        cursorBrush = SolidColor(Color(0xFFFFD700)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("admin_addons_secret_input")
-                    )
-                }
-                IconButton(
-                    onClick = { showSecret = !showSecret },
-                    modifier = Modifier.testTag("admin_addons_toggle_secret_btn")
-                ) {
-                    Icon(
-                        imageVector = if (showSecret) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = if (showSecret) "إخفاء السر" else "إظهار السر",
-                        tint = Color.Gray,
-                        modifier = Modifier.size(16.dp)
-                    )
                 }
             }
-
-            TextButton(
-                onClick = {
-                    val target = !allSelected
-                    addons = addons.map { it.copy(isSelected = target) }
-                },
-                enabled = addons.isNotEmpty(),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF0C163C))
-                    .testTag("admin_addons_select_all_btn")
-            ) {
-                Text(
-                    text = if (allSelected) "إلغاء الكل" else "تحديد الكل",
-                    color = Color(0xFFFFD700),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-
-            IconButton(
-                onClick = { reloadCatalog() },
-                enabled = !isLoading && !isSyncing,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color(0xFF0C163C))
-                    .tvFocus(shape = CircleShape)
-                    .testTag("admin_addons_refresh_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "تحديث قائمة الإضافات",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
-                )
+        }
+        if (!showChannelCatalog) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D)),
+            shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("إضافة مستودع JSON", color = gold, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = repositoryName, onValueChange = { repositoryName = it },
+                    label = { Text("اسم المستودع") }, singleLine = true, modifier = Modifier.fillMaxWidth().tvFocus(shape = RoundedCornerShape(10.dp)))
+                OutlinedTextField(value = repositoryUrl, onValueChange = { repositoryUrl = it },
+                    label = { Text("رابط فهرس JSON على raw.githubusercontent.com") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth().tvFocus(shape = RoundedCornerShape(10.dp)))
+                Button(onClick = {
+                    scope.launch {
+                        busyId = "add_repository"; error = null; status = null
+                        try {
+                            val api = client ?: throw IllegalStateException("جلسة المدير غير متاحة")
+                            api.adminAction("repositories.upsert", JSONObject()
+                                .put("name", repositoryName.trim())
+                                .put("repository_url", repositoryUrl.trim())
+                                .put("repository_type", "json_index"))
+                            repositoryName = ""; repositoryUrl = ""
+                            status = "تم حفظ المستودع في Supabase. فعّله ثم ابدأ المزامنة."
+                            refreshKey++
+                        } catch (e: Exception) { error = e.message }
+                        busyId = null
+                    }
+                }, enabled = client != null && repositoryName.isNotBlank() && repositoryUrl.startsWith("https://"),
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
+                modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("حفظ المستودع") }
             }
         }
 
-        // Plugins list — gets almost the entire screen height!
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+        if (isLoading) CircularProgressIndicator(color = gold, modifier = Modifier.align(Alignment.CenterHorizontally))
+        error?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
+        status?.let { Text(it, color = Color(0xFF8FE3A1), fontSize = 12.sp) }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D)),
+            border = BorderStroke(1.dp, Color(0xFF58544B).copy(alpha = 0.55f)),
+            shape = RoundedCornerShape(18.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
-            when {
-                isLoading -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CircularProgressIndicator(color = Color(0xFFFFD700), modifier = Modifier.size(28.dp))
-                        Text(text = "جاري جلب الإضافات...", color = Color.LightGray, fontSize = 12.sp)
+            Column(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text("مزامنة قنوات CS3 المثبتة", color = gold, fontWeight = FontWeight.Bold)
+                Text(
+                    "بعد اعتماد الإضافة وتفعيلها وتحميل قنواتها على هذا الجهاز، أرسل بيانات القنوات إلى Supabase لتصنيفها ودمج المتكرر منها كسيرفرات احتياطية.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = onSyncInstalledLivePlugins,
+                    enabled = client != null && !isLiveCatalogSyncing,
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
+                modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
+                    if (isLiveCatalogSyncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.Black
+                        )
+                        Text("جاري المزامنة...", modifier = Modifier.padding(start = 7.dp))
+                    } else {
+                        Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text("مزامنة القنوات المثبتة", modifier = Modifier.padding(start = 7.dp))
                     }
                 }
+                liveCatalogSyncMessage?.let {
+                    Text(it, color = if (it.startsWith("تمت")) Color(0xFF8FE3A1) else Color(0xFFFFB36B), fontSize = 11.sp)
+                }
+            }
+        }
 
-                loadError != null -> {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+        }
+        if (showChannelCatalog) {
+            Text("القنوات المصنفة في Supabase (${liveChannels.size})", color = gold, fontWeight = FontWeight.Bold)
+            LazyColumn(
+                Modifier.weight(1f, fill = true),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                items(liveChannels, key = { it.id }) { channel ->
+                    var categoryMenu by remember(channel.id) { mutableStateOf(false) }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF512D1B)),
+                        border = BorderStroke(1.dp, Color(0xFF58544B).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.CloudOff,
-                            contentDescription = null,
-                            tint = Color(0xFFFF5252),
-                            modifier = Modifier.size(36.dp)
-                        )
-                        Text(
-                            text = loadError.orEmpty(),
-                            color = Color(0xFFFFB4AB),
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.Center
-                        )
-                        Button(
-                            onClick = { reloadCatalog() },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD700)),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("admin_addons_retry_load_btn")
+                        Column(
+                            Modifier.fillMaxWidth().padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("إعادة المحاولة", color = Color(0xFF0A1228), fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                addons.isEmpty() -> {
-                    Text(
-                        text = "لا توجد إضافات حالياً.",
-                        color = Color.Gray,
-                        fontSize = 13.sp,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                        contentPadding = PaddingValues(vertical = 2.dp)
-                    ) {
-                        items(addons, key = { it.id }) { addon ->
-                            CompactAddonRow(
-                                addon = addon,
-                                onToggleSelected = {
-                                    addons = addons.map {
-                                        if (it.id == addon.id) it.copy(isSelected = !it.isSelected) else it
-                                    }
-                                },
-                                onSelectSection = { newSection ->
-                                    addons = addons.map {
-                                        if (it.id == addon.id) it.copy(section = newSection) else it
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(channel.title, color = Color.White, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f))
+                                Text("${channel.servers} سيرفر", color = gold, fontSize = 11.sp)
+                                Switch(
+                                    checked = channel.visible,
+                                    onCheckedChange = { visible ->
+                                        com.example.data.ChannelVisibilityStore.setVisible(context, channel.title, visible)
+                                        liveChannels = liveChannels.map { if (it.id == channel.id) it.copy(visible = visible) else it }
+                                        status = if (visible) "تم إظهار ${channel.title} في قائمة القنوات على هذا الجهاز." else "تم إخفاء ${channel.title} من قائمة القنوات على هذا الجهاز."
+                                    },
+                                    modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp)),
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = gold)
+                                )
+                            }
+                            Text(
+                                "${channel.categoryName.ifBlank { "غير مصنف" }} · ${if (channel.isManual) "يدوي" else "تلقائي"} · ثقة ${(channel.confidence * 100).toInt()}%",
+                                color = Color.LightGray, fontSize = 11.sp
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Button(
+                                    onClick = { categoryMenu = true },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF512D1B), contentColor = gold
+                                    ),
+                                modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("تغيير التصنيف") }
+                                DropdownMenu(
+                                    expanded = categoryMenu,
+                                    onDismissRequest = { categoryMenu = false }
+                                ) {
+                                    liveCategories.forEach { category ->
+                                        DropdownMenuItem(
+                                            text = { Text(category.name) },
+                                            onClick = {
+                                                categoryMenu = false
+                                                scope.launch {
+                                                    try {
+                                                        client?.adminAction(
+                                                            "live_channels.set_category",
+                                                            JSONObject()
+                                                                .put("channel_id", channel.id)
+                                                                .put("category_id", category.id)
+                                                        )
+                                                        status = "تم تغيير تصنيف ${channel.title}."
+                                                        refreshKey++
+                                                    } catch (e: Exception) {
+                                                        error = e.message
+                                                    }
+                                                }
+                                            }
+                                        )
                                     }
                                 }
-                            )
+                                if (channel.isManual) {
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                try {
+                                                    client?.adminAction(
+                                                        "live_channels.reclassify",
+                                                        JSONObject().put("channel_id", channel.id)
+                                                    )
+                                                    status = "تمت إعادة التصنيف التلقائي للقناة."
+                                                    refreshKey++
+                                                } catch (e: Exception) {
+                                                    error = e.message
+                                                }
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFF512D1B), contentColor = Color.LightGray
+                                        ),
+                                    modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("إعادة تلقائي") }
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
-
-        // Compact bottom row: optional status message + Apply button
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (!syncStatusMessage.isNullOrBlank()) {
-                val bgColor = if (syncIsSuccess) Color(0xFF0F3D2E) else Color(0xFF4A151B)
-                val borderColor = if (syncIsSuccess) Color(0xFF22C55E) else Color(0xFFFF5252)
-                val textColor = if (syncIsSuccess) Color(0xFF86EFAC) else Color(0xFFFFB4AB)
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(bgColor)
-                        .border(1.dp, borderColor, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                        .testTag("admin_addons_status_banner"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = if (syncIsSuccess) Icons.Default.CheckCircle else Icons.Default.Error,
-                        contentDescription = null,
-                        tint = textColor,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = syncStatusMessage.orEmpty(),
-                        color = textColor,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            Button(
-                onClick = {
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
-                    val cleanSecret = adminSecret.trim()
-                    if (selectedAddons.isEmpty()) {
-                        syncIsSuccess = false
-                        syncStatusMessage = "خطأ: اختر إضافة واحدة على الأقل."
-                        return@Button
-                    }
-                    if (cleanSecret.isEmpty()) {
-                        syncIsSuccess = false
-                        syncStatusMessage = "خطأ: أدخل x-admin-secret أولاً."
-                        return@Button
-                    }
-                    coroutineScope.launch {
-                        isSyncing = true
-                        syncStatusMessage = null
-                        val result = syncSelectedAddonsToSupabase(
-                            supabaseUrl = supabaseUrl,
-                            supabaseAnonKey = supabaseAnonKey,
-                            adminSecret = cleanSecret,
-                            selectedAddons = selectedAddons
-                        )
-                        isSyncing = false
-                        result.onSuccess { msg ->
-                            syncIsSuccess = true
-                            syncStatusMessage = msg
-                        }.onFailure { err ->
-                            syncIsSuccess = false
-                            syncStatusMessage = err.message ?: "فشل حفظ الإضافات."
-                        }
-                    }
-                },
-                enabled = !isSyncing && !isLoading,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD700)),
-                shape = RoundedCornerShape(9.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                modifier = Modifier
-                    .then(if (syncStatusMessage.isNullOrBlank()) Modifier.fillMaxWidth() else Modifier.widthIn(min = 180.dp))
-                    .height(48.dp)
-                    .tvFocus(shape = RoundedCornerShape(9.dp))
-                    .testTag("admin_addons_apply_btn")
-            ) {
-                if (isSyncing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = Color(0xFF0A1228),
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("جاري التطبيق...", color = Color(0xFF0A1228), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.CloudUpload,
-                        contentDescription = null,
-                        tint = Color(0xFF0A1228),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (selectedAddons.isNotEmpty()) {
-                            "تطبيق على التطبيق (${selectedAddons.size})"
-                        } else {
-                            "تطبيق على التطبيق"
-                        },
-                        color = Color(0xFF0A1228),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactAddonRow(
-    addon: RemoteAddonItem,
-    onToggleSelected: () -> Unit,
-    onSelectSection: (String) -> Unit
-) {
-    val borderColor = if (addon.isSelected) Color(0xFFFFD700) else Color(0xFF1E2E69)
-    val bgColor = if (addon.isSelected) Color(0xFF13224A) else Color(0xFF0C163C).copy(alpha = 0.92f)
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("addon_item_${addon.internalName}"),
-        color = bgColor,
-        border = BorderStroke(if (addon.isSelected) 1.2.dp else 0.8.dp, borderColor),
-        shape = RoundedCornerShape(10.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable { onToggleSelected() }
-                .padding(start = 2.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Checkbox(
-                checked = addon.isSelected,
-                onCheckedChange = { onToggleSelected() },
-                colors = CheckboxDefaults.colors(
-                    checkedColor = Color(0xFFFFD700),
-                    uncheckedColor = Color.Gray,
-                    checkmarkColor = Color(0xFF0A1228)
-                ),
-                modifier = Modifier.testTag("addon_checkbox_${addon.internalName}")
-            )
-
-            if (addon.iconUrl.isNotBlank()) {
-                AsyncImage(
-                    model = addon.iconUrl,
-                    contentDescription = addon.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFF1E2D42))
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFF1E2D42)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Extension,
-                        contentDescription = addon.name,
-                        tint = Color(0xFFFFD700),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            // Name + version on one tight line
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = addon.name,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Text(
-                    text = "v${addon.version}",
-                    color = Color(0xFF93C5FD),
-                    fontSize = 10.sp,
-                    maxLines = 1
-                )
-            }
-
-            // Inline compact section chips: live_tv / movies / series
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SECTION_OPTIONS.forEach { (key, label) ->
-                    val active = addon.section == key
-                    Box(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (active) Color(0xFFFFD700) else Color(0xFF162447))
-                            .border(
-                                1.dp,
-                                if (active) Color(0xFFFFD700) else Color(0xFF2E4A7D),
-                                RoundedCornerShape(6.dp)
-                            )
-                            .tvFocus(shape = RoundedCornerShape(6.dp))
-                            .clickable { onSelectSection(key) }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                            .testTag("addon_section_${addon.internalName}_$key"),
-                        contentAlignment = Alignment.Center
+        } else {
+        Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold)
+        LazyColumn(Modifier.weight(0.8f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(repositories, key = { it.id }) { repository ->
+                Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF512D1B)),
+                        border = BorderStroke(1.dp, Color(0xFF58544B).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
                     ) {
-                        Text(
-                            text = label,
-                            color = if (active) Color(0xFF0A1228) else Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                            maxLines = 1
-                        )
+                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Storage, contentDescription = null, tint = gold)
+                            Text(repository.name, color = Color.White, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f))
+                            Switch(checked = repository.enabled, onCheckedChange = { enabled ->
+                                scope.launch {
+                                    busyId = repository.id
+                                    try {
+                                        client?.adminAction("repositories.set_enabled",
+                                            JSONObject().put("id", repository.id).put("is_enabled", enabled))
+                                        refreshKey++
+                                    } catch (e: Exception) { error = e.message }
+                                    busyId = null
+                                }
+                            }, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp)))
+                        }
+                        Text(repository.url, color = Color.Gray, fontSize = 10.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Button(onClick = {
+                            scope.launch {
+                                busyId = repository.id; error = null; status = null
+                                try {
+                                    val result = client?.syncRepository(repository.id)
+                                        ?: throw IllegalStateException("جلسة المدير غير متاحة")
+                                    val saved = result.optJSONObject("result")?.optInt("saved") ?: 0
+                                    status = "اكتملت المزامنة: تم تسجيل $saved إضافة للمراجعة والاعتماد."
+                                    refreshKey++
+                                } catch (e: Exception) { error = e.message }
+                                busyId = null
+                            }
+                        }, enabled = repository.enabled && busyId != repository.id,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF512D1B), contentColor = gold), modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
+                            Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text("مزامنة من المستودع", modifier = Modifier.padding(start = 6.dp))
+                        }
                     }
                 }
             }
+        }
+
+        Text("الإضافات في Supabase (${addons.size})", color = gold, fontWeight = FontWeight.Bold)
+        LazyColumn(Modifier.weight(1.2f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(addons, key = { it.id }) { addon ->
+                var sectionMenu by remember(addon.id) { mutableStateOf(false) }
+                Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF512D1B)),
+                        border = BorderStroke(1.dp, Color(0xFF58544B).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
+                    ) {
+                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(addon.name, color = Color.White, fontWeight = FontWeight.Bold)
+
+                        if (addon.sourceUrl.startsWith("https://")) {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        busyId = "install_${addon.id}"
+                                        error = null
+                                        try {
+                                            val result = onInstallAddon(addon.sourceUrl)
+                                            result.fold(
+                                                onSuccess = { status = "$it. راجع قائمة الإضافات لاعتماد SHA-256 وتفعيلها." },
+                                                onFailure = { error = it.message ?: "تعذر تحميل الإضافة" }
+                                            )
+                                        } finally {
+                                            busyId = null
+                                        }
+                                    }
+                                },
+                                enabled = busyId != "install_${addon.id}",
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF512D1B), contentColor = gold
+                                ),
+                            modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
+                                Text(if (busyId == "install_${addon.id}") "جاري التحميل..." else "تحميل الإضافة على هذا الجهاز")
+                            }
+                        }
+                        Text("${addon.sourceType.uppercase()} · ${addon.version.ifBlank { "بدون رقم إصدار" }} · ${addon.section}",
+                            color = Color.LightGray, fontSize = 11.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(if (addon.approved) "معتمدة" else "بانتظار الاعتماد",
+                                color = if (addon.approved) Color(0xFF8FE3A1) else Color(0xFFFFB36B),
+                                fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            Button(onClick = { sectionMenu = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF512D1B), contentColor = gold),
+                            modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("تغيير القسم") }
+                            DropdownMenu(expanded = sectionMenu, onDismissRequest = { sectionMenu = false }) {
+                                listOf("live_tv", "movies", "series", "mixed").forEach { section ->
+                                    DropdownMenuItem(text = { Text(section) }, onClick = {
+                                        sectionMenu = false
+                                        scope.launch {
+                                            try {
+                                                client?.adminAction("addons.set_section",
+                                                    JSONObject().put("id", addon.id).put("target_section", section))
+                                                status = "تم تحديث قسم الإضافة."
+                                                refreshKey++
+                                            } catch (e: Exception) { error = e.message }
+                                        }
+                                    })
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (addon.enabled) "مفعّلة" else "متوقفة", color = Color.Gray,
+                                fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            Button(onClick = {
+                                scope.launch {
+                                    busyId = "status_${addon.id}"
+                                    error = null
+                                    try {
+                                        client?.adminAction("addons.set_status", JSONObject()
+                                            .put("id", addon.id).put("is_approved", true)
+                                            .put("is_enabled", !addon.enabled))
+                                        if (!addon.enabled && addon.section in listOf("movies", "series", "mixed")) {
+                                            var saved = 0
+                                            var sources = 0
+                                            val targets = if (addon.section == "mixed") listOf("movies", "series") else listOf(addon.section)
+                                            for (target in targets) {
+                                                val request = Request.Builder()
+                                                    .url("$ADMIN_API_BASE/functions/v1/media-catalog-sync")
+                                                    .post(JSONObject().put("section", target).toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                                                    .header("apikey", supabaseAnonKey)
+                                                    .header("Authorization", "Bearer ${adminAccessToken.orEmpty()}")
+                                                    .header("Content-Type", "application/json")
+                                                    .build()
+                                                val result = withContext(Dispatchers.IO) {
+                                                    OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS)
+                                                        .readTimeout(180, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+                                                            val json = JSONObject(response.body?.string().orEmpty())
+                                                            if (!response.isSuccessful || !json.optBoolean("ok")) {
+                                                                throw IllegalStateException("تعذر استخراج محتوى $target (HTTP ${response.code}).")
+                                                            }
+                                                            json
+                                                        }
+                                                }
+                                                saved += result.optInt("saved")
+                                                sources += result.optInt("sources")
+                                            }
+                                            status = "تم اعتماد الإضافة وفهرسة $saved عمل مع $sources مصدر تشغيل."
+                                        } else {
+                                            status = if (addon.enabled) "تم إيقاف الإضافة." else "تم اعتماد الإضافة وتفعيلها."
+                                        }
+                                        refreshKey++
+                                    } catch (e: Exception) {
+                                        error = e.message ?: "تعذر تحديث حالة الإضافة."
+                                    } finally {
+                                        busyId = null
+                                    }
+                                }
+                            }, enabled = busyId != "status_${addon.id}", colors = ButtonDefaults.buttonColors(
+                                containerColor = if (addon.enabled) Color(0xFF5B2626) else gold,
+                                contentColor = if (addon.enabled) Color.White else Color.Black
+                            ), modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text(if (addon.enabled) "إيقاف" else "اعتماد وتفعيل") }
+                        }
+                    }
+                }
+            }
+        }
         }
     }
 }

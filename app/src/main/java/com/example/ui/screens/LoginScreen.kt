@@ -84,9 +84,9 @@ fun LoginScreen(
 
     val backgroundBrush = Brush.linearGradient(
         colors = listOf(
-            Color(0xFF030A21),
-            Color(0xFF0B1B4A),
-            Color(0xFF020719)
+            Color(0xFF020303),
+            Color(0xFF17110D),
+            Color(0xFF020303)
         )
     )
 
@@ -136,7 +136,7 @@ fun LoginScreen(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .border(1.8.dp, Brush.sweepGradient(listOf(Color(0xFFFFD700), Color(0xFFFF8800), Color(0xFFFFD700))), CircleShape),
+                        .border(1.8.dp, Brush.sweepGradient(listOf(Color(0xFFB30201), Color(0xFFA6A3A4), Color(0xFFB30201))), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -185,8 +185,8 @@ fun LoginScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF0C163D).copy(alpha = 0.9f))
-                            .border(1.dp, Color(0xFF1E2E69), RoundedCornerShape(16.dp))
+                            .background(Color(0xFF17110D).copy(alpha = 0.9f))
+                            .border(1.dp, Color(0xFF58544B), RoundedCornerShape(16.dp))
                             .padding(paddingValue),
                         contentAlignment = Alignment.Center
                     ) {
@@ -212,7 +212,7 @@ fun LoginScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF070D28).copy(alpha = 0.8f))
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D).copy(alpha = 0.8f))
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         ProfileInfoRow(label = "اسم المستخدم", value = username)
@@ -228,7 +228,7 @@ fun LoginScreen(
                                         viewModel.logout()
                                         loginMessage = "تم تسجيل الخروج بنجاح."
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB30201)),
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -268,8 +268,8 @@ fun LoginScreen(
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = Color.White,
                                         unfocusedTextColor = Color.White,
-                                        focusedBorderColor = Color(0xFF1E2E69),
-                                        unfocusedBorderColor = Color(0xFF1E293B)
+                                        focusedBorderColor = Color(0xFF58544B),
+                                        unfocusedBorderColor = Color(0xFF58544B)
                                     )
                                 )
 
@@ -292,8 +292,8 @@ fun LoginScreen(
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = Color.White,
                                         unfocusedTextColor = Color.White,
-                                        focusedBorderColor = Color(0xFF1E2E69),
-                                        unfocusedBorderColor = Color(0xFF1E293B)
+                                        focusedBorderColor = Color(0xFF58544B),
+                                        unfocusedBorderColor = Color(0xFF58544B)
                                     )
                                 )
 
@@ -317,30 +317,28 @@ fun LoginScreen(
                                             kotlinx.coroutines.delay(200)
                                             val cleanU = uName.trim()
                                             val cleanP = pwd.trim()
-                                            if (cleanU.equals("hama", ignoreCase = true) && cleanP == "hamab2100" || cleanU.equals("admin", ignoreCase = true) && cleanP == "admin123") {
-                                                viewModel.login(cleanU, cleanP)
-                                                loginMessage = "مرحباً بك يا مدير التطبيق! جاري فتح غرفة التحكم..."
-                                                kotlinx.coroutines.delay(200)
-                                                onAdminLogin()
+                                            if (cleanU.contains("@")) {
+                                                val result = viewModel.loginAdmin(cleanU, cleanP)
+                                                if (result.isSuccess) {
+                                                    loginMessage = "تم التحقق من حساب الإدارة وصلاحيته بنجاح."
+                                                    kotlinx.coroutines.delay(200)
+                                                    onAdminLogin()
+                                                } else {
+                                                    loginMessage = result.exceptionOrNull()?.message ?: "تعذر التحقق من صلاحية المدير."
+                                                }
                                             } else {
                                                 val checked = viewModel.login(cleanU, cleanP)
                                                 if (checked) {
-                                                    if (cleanU.equals("hama", ignoreCase = true) || cleanU.equals("admin", ignoreCase = true)) {
-                                                        loginMessage = "مرحباً بك يا مدير التطبيق! جاري فتح غرفة التحكم..."
-                                                        kotlinx.coroutines.delay(200)
-                                                        onAdminLogin()
-                                                    } else {
-                                                        loginMessage = "تم التحقق من الحساب وتفعيل باقة الاشتراك بنجاح!"
-                                                        kotlinx.coroutines.delay(200)
-                                                        onBack()
-                                                    }
+                                                    loginMessage = "تم التحقق من الحساب وتفعيل باقة الاشتراك بنجاح!"
+                                                    kotlinx.coroutines.delay(200)
+                                                    onBack()
                                                 } else {
-                                                    loginMessage = "خطأ: اسم المستخدم أو الباسوورد غير صحيح!"
+                                                    loginMessage = "خطأ: اسم المستخدم أو رمز الاشتراك غير صحيح!"
                                                 }
                                             }
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2E69)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF58544B)),
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -355,7 +353,7 @@ fun LoginScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = loginMessage,
-                                        color = if (loginMessage.contains("خطأ") || loginMessage.contains("الرجاء")) Color(0xFFD32F2F) else Color.White,
+                                        color = if (loginMessage.contains("خطأ") || loginMessage.contains("الرجاء")) Color(0xFFB30201) else Color.White,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center,
@@ -368,10 +366,10 @@ fun LoginScreen(
 
                     // Telegram Promo Card
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0C163D).copy(alpha = 0.9f)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D).copy(alpha = 0.9f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, Color(0xFF1E2E69), RoundedCornerShape(16.dp))
+                            .border(1.dp, Color(0xFF58544B), RoundedCornerShape(16.dp))
                     ) {
                         Column(
                             modifier = Modifier.padding(paddingValue),
@@ -381,7 +379,7 @@ fun LoginScreen(
                             Icon(
                                 imageVector = Icons.Default.Send,
                                 contentDescription = "Telegram",
-                                tint = Color(0xFF29B6F6),
+                                tint = Color(0xFFA6A3A4),
                                 modifier = Modifier.size(48.dp)
                             )
                             Spacer(modifier = Modifier.height(12.dp))
@@ -407,7 +405,7 @@ fun LoginScreen(
                                 onClick = {
                                     uriHandler.openUri("https://t.me/KCHELLALA64TV")
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2E69)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF58544B)),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -434,8 +432,8 @@ fun LoginScreen(
                             .weight(1.2f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF0C163D).copy(alpha = 0.9f))
-                            .border(1.dp, Color(0xFF1E2E69), RoundedCornerShape(16.dp))
+                            .background(Color(0xFF17110D).copy(alpha = 0.9f))
+                            .border(1.dp, Color(0xFF58544B), RoundedCornerShape(16.dp))
                             .padding(cardPaddingValue),
                         contentAlignment = Alignment.Center
                     ) {
@@ -468,7 +466,7 @@ fun LoginScreen(
                                     Spacer(modifier = Modifier.height(fieldSpacing))
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF070D28).copy(alpha = 0.8f))
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D).copy(alpha = 0.8f))
                                     ) {
                                         Column(modifier = Modifier.padding(12.dp)) {
                                             ProfileInfoRow(label = "اسم المستخدم", value = username)
@@ -484,7 +482,7 @@ fun LoginScreen(
                                             viewModel.logout()
                                             loginMessage = "تم تسجيل الخروج بنجاح."
                                         },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB30201)),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -525,8 +523,8 @@ fun LoginScreen(
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedTextColor = Color.White,
                                             unfocusedTextColor = Color.White,
-                                            focusedBorderColor = Color(0xFF1E2E69),
-                                            unfocusedBorderColor = Color(0xFF1E293B)
+                                            focusedBorderColor = Color(0xFF58544B),
+                                            unfocusedBorderColor = Color(0xFF58544B)
                                         )
                                     )
 
@@ -549,8 +547,8 @@ fun LoginScreen(
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedTextColor = Color.White,
                                             unfocusedTextColor = Color.White,
-                                            focusedBorderColor = Color(0xFF1E2E69),
-                                            unfocusedBorderColor = Color(0xFF1E293B)
+                                            focusedBorderColor = Color(0xFF58544B),
+                                            unfocusedBorderColor = Color(0xFF58544B)
                                         )
                                     )
 
@@ -571,11 +569,15 @@ fun LoginScreen(
                                             keyboardController?.hide()
                                             coroutineScope.launch {
                                                 kotlinx.coroutines.delay(200)
-                                                if (uName == "hama" && pwd == "hamab2100") {
-                                                 viewModel.login("hama", "hamab2100")
-                                                    loginMessage = "مرحباً بك يا مدير التطبيق! جاري فتح لوحة التحكم..."
-                                                    kotlinx.coroutines.delay(600)
-                                                    onAdminLogin()
+                                                if (uName.contains("@")) {
+                                                    val result = viewModel.loginAdmin(uName, pwd)
+                                                    if (result.isSuccess) {
+                                                        loginMessage = "تم التحقق من حساب الإدارة وصلاحيته بنجاح."
+                                                        kotlinx.coroutines.delay(200)
+                                                        onAdminLogin()
+                                                    } else {
+                                                        loginMessage = result.exceptionOrNull()?.message ?: "تعذر التحقق من صلاحية المدير."
+                                                    }
                                                 } else {
                                                     val checked = viewModel.login(uName, pwd)
                                                     if (checked) {
@@ -583,13 +585,13 @@ fun LoginScreen(
                                                         kotlinx.coroutines.delay(200)
                                                         onBack()
                                                     } else {
-                                                        loginMessage = "خطأ: اسم المستخدم أو الباسوورد غير صحيح!"
+                                                        loginMessage = "خطأ: اسم المستخدم أو رمز الاشتراك غير صحيح!"
                                                     }
                                                 }
                                             }
                                         },
 
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2E69)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF58544B)),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -622,8 +624,8 @@ fun LoginScreen(
                             .weight(0.8f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF0C163D).copy(alpha = 0.9f))
-                            .border(1.dp, Color(0xFF1E2E69), RoundedCornerShape(16.dp))
+                            .background(Color(0xFF17110D).copy(alpha = 0.9f))
+                            .border(1.dp, Color(0xFF58544B), RoundedCornerShape(16.dp))
                             .padding(cardPaddingValue),
                         contentAlignment = Alignment.Center
                     ) {
@@ -637,7 +639,7 @@ fun LoginScreen(
                             Icon(
                                 imageVector = Icons.Default.Send,
                                 contentDescription = "Telegram",
-                                tint = Color(0xFF29B6F6),
+                                tint = Color(0xFFA6A3A4),
                                 modifier = Modifier.size(if (screenHeight < 480.dp) 40.dp else 56.dp)
                             )
                             Spacer(modifier = Modifier.height(fieldSpacing))
@@ -663,7 +665,7 @@ fun LoginScreen(
                                 onClick = {
                                     uriHandler.openUri("https://t.me/KCHELLALA64TV")
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2E69)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF58544B)),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()

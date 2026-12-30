@@ -94,7 +94,7 @@ fun PlatformWebViewScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF03081E))) {
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF07070B))) {
         if (customView != null) {
             // Fullscreen video layout overlay
             AndroidView(
@@ -118,7 +118,7 @@ fun PlatformWebViewScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .background(Color(0xFF0C163C))
+                        .background(Color(0xFF17110D))
                         .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -153,7 +153,7 @@ fun PlatformWebViewScreen(
                             )
                             Text(
                                 text = if (currentLang == "ar") "البث المباشر المجاني" else "Free Direct Stream",
-                                color = Color(0xFFE50914),
+                                color = Color(0xFFB30201),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -166,7 +166,7 @@ fun PlatformWebViewScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isDesktopMode) Color(0xFF1E2E69) else Color.Transparent)
+                                .background(if (isDesktopMode) Color(0xFF58544B) else Color.Transparent)
                                 .tvFocus(shape = RoundedCornerShape(8.dp), scaleOnFocus = true)
                                 .clickable {
                                     isDesktopMode = !isDesktopMode
@@ -180,7 +180,7 @@ fun PlatformWebViewScreen(
                             Icon(
                                 imageVector = if (isDesktopMode) Icons.Default.Computer else Icons.Default.PhoneAndroid,
                                 contentDescription = if (currentLang == "ar") "تغيير العرض" else "Toggle View",
-                                tint = if (isDesktopMode) Color(0xFFE50914) else Color.White,
+                                tint = if (isDesktopMode) Color(0xFFB30201) else Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -337,12 +337,12 @@ fun PlatformWebViewScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color(0xFF03081E).copy(alpha = 0.85f)),
+                                .background(Color(0xFF07070B).copy(alpha = 0.85f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(
-                                    color = Color(0xFFE50914),
+                                    color = Color(0xFFB30201),
                                     strokeWidth = 4.dp,
                                     modifier = Modifier.size(50.dp)
                                 )

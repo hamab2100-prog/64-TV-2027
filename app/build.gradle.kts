@@ -20,8 +20,9 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     ndk {
-    abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
-}
+      // The distributable is intentionally ARM64-only for modern Android phones and TV boxes.
+      abiFilters.add("arm64-v8a")
+    }
 
   }
 
@@ -104,6 +105,10 @@ dependencies {
   // Required by CS3 plugins that reference androidx.preference.PreferenceManager (e.g. OscarTv v3).
   // Keep as app runtime dependency so plugin DexClassLoader can resolve it from the parent classloader.
   implementation(libs.androidx.preference)
+  // Parent-classloader dependencies used by CS3 plugins that reference Fragment, AppCompat and Material UI.
+  implementation(libs.androidx.fragment.ktx)
+  implementation(libs.androidx.appcompat)
+  implementation(libs.google.material)
   // implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -124,6 +129,7 @@ dependencies {
   // implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  implementation("androidx.security:security-crypto:1.1.0")
   implementation(libs.play.services.ads)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)

@@ -80,9 +80,9 @@ fun SettingsScreen(
 
     val backgroundBrush = Brush.linearGradient(
         colors = listOf(
-            Color(0xFF030A21),
-            Color(0xFF0C1943),
-            Color(0xFF020719)
+            Color(0xFF020303),
+            Color(0xFF17110D),
+            Color(0xFF020303)
         )
     )
 
@@ -131,11 +131,11 @@ fun SettingsScreen(
             ) {
                 // Highly Prominent Language Setting Selector Card (اللغة)
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B50).copy(alpha = 0.95f)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D).copy(alpha = 0.95f)),
                     modifier = Modifier
                         .widthIn(max = 600.dp)
                         .fillMaxWidth()
-                        .border(2.dp, Color(0xFF1E2E69), RoundedCornerShape(12.dp)) // Glow color
+                        .border(2.dp, Color(0xFF58544B), RoundedCornerShape(12.dp)) // Glow color
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -157,7 +157,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .height(52.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (currentLang == "ar") Color(0xFFE50914).copy(alpha = 0.15f) else Color.Transparent)
+                                .background(if (currentLang == "ar") Color(0xFFB30201).copy(alpha = 0.15f) else Color.Transparent)
                                 .tvFocus(shape = RoundedCornerShape(8.dp))
                                 .clickable { viewModel.changeLanguage("ar") }
                                .padding(horizontal = 12.dp),
@@ -174,7 +174,7 @@ fun SettingsScreen(
                                 selected = currentLang == "ar",
                                 onClick = { viewModel.changeLanguage("ar") },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = Color(0xFFE50914),
+                                    selectedColor = Color(0xFFB30201),
                                     unselectedColor = Color.LightGray
                                 )
                             )
@@ -188,7 +188,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .height(52.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (currentLang == "en") Color(0xFFE50914).copy(alpha = 0.15f) else Color.Transparent)
+                                .background(if (currentLang == "en") Color(0xFFB30201).copy(alpha = 0.15f) else Color.Transparent)
                                 .tvFocus(shape = RoundedCornerShape(8.dp))
                                 .clickable { viewModel.changeLanguage("en") }
                                 .padding(horizontal = 12.dp),
@@ -205,7 +205,7 @@ fun SettingsScreen(
                                 selected = currentLang == "en",
                                 onClick = { viewModel.changeLanguage("en") },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = Color(0xFFE50914),
+                                    selectedColor = Color(0xFFB30201),
                                     unselectedColor = Color.LightGray
                                 )
                             )

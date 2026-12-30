@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, build/64tv-unified, feature/supabase-managed-live-catalog, feature/cinema-reference-no-purple]
     paths:
       - '.github/workflows/android-debug-build.yml'
       - 'gradle/libs.versions.toml'
@@ -44,9 +44,13 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Build debug APK
+      - name: Run unit tests
         run: |
           chmod +x ./gradlew
+          ./gradlew --no-daemon :cloudstream-runtime:testDebugUnitTest :app:testDebugUnitTest
+
+      - name: Build debug APK
+        run: |
           ./gradlew --no-daemon :app:assembleDebug
 
       - name: Publish APK artifact

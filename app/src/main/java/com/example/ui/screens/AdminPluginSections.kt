@@ -469,7 +469,12 @@ private fun PluginManagementCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${plugin.versionName.ifBlank { "v${plugin.version}" }} • ${if (plugin.hasSignature) "موقّعة" else if (plugin.localFilePath.isBlank()) "غير محمّلة بعد" else "غير موقّعة"}",
+                        text = "${plugin.versionName.ifBlank { "v${plugin.version}" }} • ${when {
+                            plugin.hasSignature -> "توقيع موثّق"
+                            plugin.hasSignatureEntries -> "توقيع غير متحقق"
+                            plugin.localFilePath.isBlank() -> "غير محمّلة بعد"
+                            else -> "غير موقّعة"
+                        }}",
                         color = AdminTextMuted,
                         fontSize = 11.sp
                     )
@@ -706,7 +711,7 @@ private fun PluginManagementCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "تنبيه أمني: هذه الإضافة غير موقّعة وقد تكون من مصدر غير موثوق. بصمة SHA-256 تتحقق من سلامة الملف فقط ولا تثبت هوية الناشر، ومحمّل PathClassLoader ليس بيئة عزل أمني.",
+                        text = "تنبيه أمني: لم يتم التحقق تشفيرياً من توقيع ناشر هذه الإضافة. بصمة SHA-256 تتحقق من سلامة الملف فقط ولا تثبت هوية الناشر، وكود CS3 يعمل داخل عملية التطبيق وليس في بيئة عزل.",
                         color = AdminWarningAmber,
                         fontSize = 10.sp,
                         lineHeight = 15.sp,
@@ -726,7 +731,7 @@ private fun PluginManagementCard(
                 ) {
                     Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("أثق بهذه الإضافة غير الموقّعة وقم بتفعيلها", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("أوافق على الإضافة وأعتمد بصمة SHA-256 لتفعيلها", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
 

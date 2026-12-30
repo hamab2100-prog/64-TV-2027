@@ -38,6 +38,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -98,13 +100,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.example.data.FreeMediaRepository
 import com.example.data.MediaModel
 import com.example.data.PlaylistItem
 import com.example.ui.AppStrings
 import com.example.ui.IPTVViewModel
 import com.example.ui.theme.tvFocus
-import kotlinx.coroutines.CancellationException
+import com.example.ui.theme.CinemaAccent
+import com.example.ui.theme.CinemaAccentWarm
+import com.example.ui.theme.CinemaBackground
+import com.example.ui.theme.CinemaBorder
+import com.example.ui.theme.CinemaSurface
+import com.example.ui.theme.CinemaText
+import com.example.ui.theme.CinemaTextMuted
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -112,15 +119,15 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val AppBgTop = Color(0xFF14192B)
-private val AppBgMid = Color(0xFF0B0E18)
-private val AppBgDeep = Color(0xFF06080F)
-private val AppSurface = Color(0xFF1B2238)
-private val AppBorder = Color(0xFF2E3A5A)
-private val AppTextPrimary = Color(0xFFF0F4FF)
-private val AppTextMuted = Color(0xFF8A98B5)
-private val AppAccentGold = Color(0xFFFFD700)
-private val AppAccentOrange = Color(0xFFFF8800)
+private val AppBgTop = CinemaSurface
+private val AppBgMid = CinemaBackground
+private val AppBgDeep = CinemaBackground
+private val AppSurface = CinemaSurface
+private val AppBorder = CinemaBorder
+private val AppTextPrimary = CinemaText
+private val AppTextMuted = CinemaTextMuted
+private val AppAccentGold = CinemaAccentWarm
+private val AppAccentOrange = CinemaAccent
 
 @Composable
 fun DashboardScreen(
@@ -137,7 +144,12 @@ fun DashboardScreen(
     val allPlaylistItems by viewModel.allPlaylistItems.collectAsState()
     val favoriteItems by viewModel.favoriteItems.collectAsState()
     val liveAddonSections by viewModel.liveAddonSections.collectAsState()
-    val mostWatchedChannels = remember(allPlaylistItems, liveAddonSections, favoriteItems) {
+    val pluginSeries by viewModel.pluginSeries.collectAsState()
+    val pluginMovies by viewModel.pluginMovies.collectAsState()
+    val movieAddonSections by viewModel.movieAddonSections.collectAsState()
+    val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
+    val context = LocalContext.current
+    val mostWatchedChannels = remember(allPlaylistItems, liveAddonSections, favoriteItems, com.example.data.ChannelVisibilityStore.revision) {
         val cs3Live = liveAddonSections.flatMap { section ->
             (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
         }
@@ -146,6 +158,7 @@ fun DashboardScreen(
                 com.example.plugins.PluginHostController.isPluginRef(it.url)
         }
         val liveOnly = (cs3Live + legacyCs3Room).distinctBy { it.url }
+            .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
         val favIds = favoriteItems.filter { it.category.equals("LIVE", ignoreCase = true) }.map { it.id }.toSet()
         val withPriority = liveOnly.sortedWith(
             compareByDescending<PlaylistItem> { it.id in favIds }
@@ -153,7 +166,6 @@ fun DashboardScreen(
         )
         withPriority.take(20)
     }
-    val context = LocalContext.current
     val strings = AppStrings(currentLang)
     val isArabic = currentLang == "ar"
     val isPortrait = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -188,58 +200,70 @@ fun DashboardScreen(
         }
     }
 
-    // Real catalog data from FreeMediaRepository for Hero Banner & Horizontal Carousels
-    val mediaRepository = remember { FreeMediaRepository() }
-    var moviesList by remember { mutableStateOf(FreeMediaRepository.getInitialMovies().take(18)) }
-    var seriesList by remember { mutableStateOf(FreeMediaRepository.getInitialSeries().take(18)) }
-    var trendingList by remember {
-        mutableStateOf(
-            (FreeMediaRepository.getInitialMovies().take(10) + FreeMediaRepository.getInitialSeries().take(10))
-                .shuffled()
-        )
+    // Preload the approved/enabled remote add-on catalogs while Home is visible.
+    LaunchedEffect(viewModel) {
+        viewModel.loadAddonsForSection("movies", forceRefresh = false)
+        viewModel.loadAddonsForSection("series", forceRefresh = false)
     }
 
-    LaunchedEffect(Unit) {
-        try {
-            val fetchedMovies = mediaRepository.fetchMovies(page = 1)
-            if (fetchedMovies.isNotEmpty()) {
-                moviesList = fetchedMovies.take(20)
+    // Merge local CS3 models with extracted Supabase add-on items for the Home hero.
+    val addonMovieModels = remember(movieAddonSections) {
+        movieAddonSections.flatMap { section ->
+            (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
+                MediaModel(
+                    id = "cs3:${section.addon.id}:${item.id}",
+                    title = item.title,
+                    posterUrl = item.logoUrl,
+                    backdropUrl = item.logoUrl,
+                    overview = item.groupName,
+                    streamVideoUrl = item.url,
+                    type = "movie",
+                    rating = 0.0,
+                    releaseDate = "",
+                    tmdbId = 0
+                )
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
-        try {
-            val fetchedSeries = mediaRepository.fetchSeries(page = 1)
-            if (fetchedSeries.isNotEmpty()) {
-                seriesList = fetchedSeries.take(20)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
-        try {
-            val fetchedTrending = mediaRepository.fetchTrendingMedia(page = 1)
-            if (fetchedTrending.isNotEmpty()) {
-                trendingList = fetchedTrending.take(20)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
         }
     }
+    val addonSeriesModels = remember(seriesAddonSections) {
+        seriesAddonSections.flatMap { section ->
+            (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
+                MediaModel(
+                    id = "cs3:${section.addon.id}:${item.id}",
+                    title = item.title,
+                    posterUrl = item.logoUrl,
+                    backdropUrl = item.logoUrl,
+                    overview = item.groupName,
+                    streamVideoUrl = item.url,
+                    type = "series",
+                    rating = 0.0,
+                    releaseDate = "",
+                    tmdbId = 0
+                )
+            }
+        }
+    }
+    val displayedMovies = remember(pluginMovies, addonMovieModels) {
+        (pluginMovies + addonMovieModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
+    }
+    val displayedSeries = remember(pluginSeries, addonSeriesModels) {
+        (pluginSeries + addonSeriesModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
+    }
 
-    val heroItems = remember(trendingList, moviesList, seriesList) {
-        val pool = (trendingList.filter { it.backdropUrl.isNotBlank() || it.posterUrl.isNotBlank() })
-            .ifEmpty { moviesList + seriesList }
-        pool.take(6)
+    // The home hero rotates through exactly five series; movies are never included.
+    val heroItems = remember(displayedSeries) {
+        displayedSeries
+            .filter { it.backdropUrl.isNotBlank() || it.posterUrl.isNotBlank() }
+            .take(5)
+            .ifEmpty { displayedSeries.take(5) }
     }
     var heroIndex by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(heroItems.size) {
+    LaunchedEffect(heroItems) {
+        heroIndex = 0
         if (heroItems.size > 1) {
             while (true) {
-                delay(5000)
+                delay(6_000)
                 heroIndex = (heroIndex + 1) % heroItems.size
             }
         }
@@ -270,7 +294,21 @@ fun DashboardScreen(
             .background(backgroundBrush)
             .testTag("dashboard_root")
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (!isPortrait) {
+                HomeSideNavigationRail(
+                    isArabic = isArabic,
+                    currentCategory = "HOME",
+                    onSearchClick = { viewModel.setSearchActive(true) },
+                    onHomeClick = { scope.launch { homeListState.animateScrollToItem(0) } },
+                    onLiveClick = { onNavigateToCategory("LIVE") },
+                    onMoviesClick = { onNavigateToCategory("MOVIE") },
+                    onSeriesClick = { onNavigateToCategory("SERIES") },
+                    onFavoritesClick = { onNavigateToCategory("FAVORITES") },
+                    onQuranClick = { showMatchesOverlay = true }
+                )
+            }
+            Column(modifier = Modifier.fillMaxSize().weight(1f)) {
             // Scrollable Hero + Horizontal Poster Carousels
             LazyColumn(
                 state = homeListState,
@@ -281,7 +319,7 @@ fun DashboardScreen(
             ) {
                 // 1. FULL-BLEED HERO BANNER WITH OVERLAY TOP BAR
                 item(key = "hero_section") {
-                    val heroHeight = if (isPortrait) 440.dp else 330.dp
+                    val heroHeight = if (isPortrait) 440.dp else 500.dp
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -443,13 +481,14 @@ fun DashboardScreen(
                             }
                         }
 
-                        // CENTERED HERO TITLE, YEAR, ACTION BUTTONS & PAGINATION DOTS
+                        // CINEMATIC HERO DETAILS: left aligned like the approved OTT mockup.
                         Column(
                             modifier = Modifier
+                                .widthIn(max = 560.dp)
                                 .fillMaxWidth()
-                                .align(Alignment.BottomCenter)
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .align(Alignment.CenterStart)
+                                .padding(start = 28.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+                            horizontalAlignment = Alignment.Start
                         ) {
                             Text(
                                 text = activeHero?.title ?: "64 TV",
@@ -550,7 +589,36 @@ fun DashboardScreen(
                             }
 
                             if (heroItems.size > 1) {
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    heroItems.take(5).forEachIndexed { idx, item ->
+                                        val poster = item.posterUrl.ifBlank { item.backdropUrl }
+                                        if (poster.isNotBlank()) {
+                                            AsyncImage(
+                                                model = ImageRequest.Builder(context)
+                                                    .data(poster)
+                                                    .crossfade(true)
+                                                    .build(),
+                                                contentDescription = item.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .width(58.dp)
+                                                    .height(76.dp)
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .border(
+                                                        width = if (idx == heroIndex) 1.5.dp else 0.5.dp,
+                                                        color = if (idx == heroIndex) Color.White else Color.White.copy(alpha = 0.18f),
+                                                        shape = RoundedCornerShape(5.dp)
+                                                    )
+                                                    .clickable { heroIndex = idx }
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -584,17 +652,45 @@ fun DashboardScreen(
                     }
                 }
 
-                // 2. ROW 1: Collections / Movies (matching screenshot's first carousel)
-                item(key = "row_movies") {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    HomeCarouselSection(
-                        title = if (isArabic) "مجموعات الأفلام" else "Collections",
-                        seeAllLabel = if (isArabic) "عرض الكل" else "See all",
-                        items = moviesList,
-                        isPortrait = isPortrait,
-                        onSeeAll = { onNavigateToCategory("MOVIE") },
-                        onItemClick = { onOpenMediaDetails(it) }
-                    )
+                // 2. ROW 1: All approved Movies add-on catalogs.
+                if (movieAddonSections.isEmpty()) {
+                    item(key = "row_movies_empty_or_local") {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        HomeCarouselSection(
+                            title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
+                            seeAllLabel = if (isArabic) "عرض الكل" else "See all",
+                            emptyLabel = if (isArabic) "لا توجد أفلام من الإضافات المفعّلة حالياً" else "No movies from enabled plugins yet",
+                            emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
+                            items = displayedMovies,
+                            isPortrait = isPortrait,
+                            onSeeAll = { onNavigateToCategory("MOVIE") },
+                            onItemClick = { onOpenMediaDetails(it) }
+                        )
+                    }
+                } else {
+                    itemsIndexed(movieAddonSections, key = { index, section -> "home_movie_addon_${section.addon.id}_$index" }) { _, section ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        AddonMediaSectionRow(
+                            section = section,
+                            onRetryAddon = { addonId -> viewModel.retryAddonForSection("movies", addonId) },
+                            onPlayAddonItem = { item ->
+                                onOpenMediaDetails(
+                                    MediaModel(
+                                        id = "cs3:${section.addon.id}:${item.id}",
+                                        title = item.title,
+                                        posterUrl = item.logoUrl,
+                                        backdropUrl = item.logoUrl,
+                                        overview = item.groupName,
+                                        streamVideoUrl = item.url,
+                                        type = "movie",
+                                        rating = 0.0,
+                                        releaseDate = "",
+                                        tmdbId = 0
+                                    )
+                                )
+                            }
+                        )
+                    }
                 }
 
                 // 3. ROW 2: Most Watched Live TV Channels (directly under Movies Collection)
@@ -611,31 +707,62 @@ fun DashboardScreen(
                     )
                 }
 
-                // 4. ROW 3: Series Carousel
-                item(key = "row_series") {
-                    Spacer(modifier = Modifier.height(18.dp))
-                    HomeCarouselSection(
-                        title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
-                        seeAllLabel = if (isArabic) "عرض الكل" else "See all",
-                        items = seriesList,
-                        isPortrait = isPortrait,
-                        onSeeAll = { onNavigateToCategory("SERIES") },
-                        onItemClick = { onOpenMediaDetails(it) }
-                    )
+                // 4. ROW 3: All approved Series add-on catalogs.
+                if (seriesAddonSections.isEmpty()) {
+                    item(key = "row_series_empty_or_local") {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        HomeCarouselSection(
+                            title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
+                            seeAllLabel = if (isArabic) "عرض الكل" else "See all",
+                            emptyLabel = if (isArabic) "لا توجد مسلسلات من الإضافات المفعّلة حالياً" else "No series from enabled plugins yet",
+                            emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
+                            items = displayedSeries,
+                            isPortrait = isPortrait,
+                            onSeeAll = { onNavigateToCategory("SERIES") },
+                            onItemClick = { onOpenMediaDetails(it) }
+                        )
+                    }
+                } else {
+                    itemsIndexed(seriesAddonSections, key = { index, section -> "home_series_addon_${section.addon.id}_$index" }) { _, section ->
+                        Spacer(modifier = Modifier.height(18.dp))
+                        AddonMediaSectionRow(
+                            section = section,
+                            onRetryAddon = { addonId -> viewModel.retryAddonForSection("series", addonId) },
+                            onPlayAddonItem = { item ->
+                                onOpenMediaDetails(
+                                    MediaModel(
+                                        id = "cs3:${section.addon.id}:${item.id}",
+                                        title = item.title,
+                                        posterUrl = item.logoUrl,
+                                        backdropUrl = item.logoUrl,
+                                        overview = item.groupName,
+                                        streamVideoUrl = item.url,
+                                        type = "series",
+                                        rating = 0.0,
+                                        releaseDate = "",
+                                        tmdbId = 0
+                                    )
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
-            // 5. BOTTOM NAVIGATION BAR (Exact 5-icon arrangement matching screenshot)
-            HomeBottomNavigationBar(
-                isArabic = isArabic,
-                onHomeClick = {
-                    scope.launch { homeListState.animateScrollToItem(0) }
-                },
-                onSeriesClick = { onNavigateToCategory("SERIES") },
-                onMoviesClick = { onNavigateToCategory("MOVIE") },
-                onChannelsClick = { onNavigateToCategory("LIVE") },
-                onQuranClick = { showMatchesOverlay = true }
-            )
+            // Portrait devices retain a compact bottom bar; TV/landscape uses the persistent text rail.
+            if (isPortrait) {
+                HomeBottomNavigationBar(
+                    isArabic = isArabic,
+                    onHomeClick = {
+                        scope.launch { homeListState.animateScrollToItem(0) }
+                    },
+                    onSeriesClick = { onNavigateToCategory("SERIES") },
+                    onMoviesClick = { onNavigateToCategory("MOVIE") },
+                    onChannelsClick = { onNavigateToCategory("LIVE") },
+                    onQuranClick = { showMatchesOverlay = true }
+                )
+            }
+            }
         }
 
         // SLIDE-OVER MENU SHEET (Preserves Refresh, Favorites, Account, Settings, Subscription Validity)
@@ -658,10 +785,10 @@ fun DashboardScreen(
 
         AnimatedVisibility(
             visible = showMenuDrawer,
-            enter = slideInHorizontally(initialOffsetX = { it }),
-            exit = slideOutHorizontally(targetOffsetX = { it }),
+            enter = slideInHorizontally(initialOffsetX = { -it }),
+            exit = slideOutHorizontally(targetOffsetX = { -it }),
             modifier = Modifier
-                .align(Alignment.CenterEnd)
+                .align(Alignment.CenterStart)
                 .fillMaxHeight()
                 .widthIn(min = 260.dp, max = 310.dp)
         ) {
@@ -735,6 +862,15 @@ fun DashboardScreen(
                     }
                 )
                 DrawerMenuItem(
+                    icon = Icons.Default.MenuBook,
+                    label = if (isArabic) "القرآن الكريم" else "Quran",
+                    tag = "quran_btn",
+                    onClick = {
+                        showMenuDrawer = false
+                        showMatchesOverlay = true
+                    }
+                )
+                DrawerMenuItem(
                     icon = Icons.Default.People,
                     label = strings.account_info_btn,
                     tag = "profile_btn",
@@ -759,7 +895,7 @@ fun DashboardScreen(
 
                 Text(
                     text = if (isArabic) "صلاحية الباقة : لا منتهي" else "Subscription Validity: Unlimited",
-                    color = Color(0xFFB0C4DE),
+                    color = Color(0xFFA6A3A4),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -787,7 +923,7 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF030718).copy(alpha = 0.98f))
+                    .background(Color(0xFF020303).copy(alpha = 0.98f))
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -862,8 +998,8 @@ fun DashboardScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF070B14))
-                                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
+                                .background(Color(0xFF020303))
+                                .border(1.dp, Color(0xFF58544B), RoundedCornerShape(12.dp))
                                 .padding(8.dp)
                         ) {
                             if (searchTempQuery.isEmpty()) {
@@ -906,7 +1042,7 @@ fun DashboardScreen(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(Color.White.copy(alpha = 0.05f))
-                                                .border(0.5.dp, Color(0xFF1E293B), RoundedCornerShape(8.dp))
+                                                .border(0.5.dp, Color(0xFF58544B), RoundedCornerShape(8.dp))
                                                 .clickable {
                                                     viewModel.setNowPlaying(channel)
                                                     viewModel.setSearchActive(false)
@@ -934,7 +1070,7 @@ fun DashboardScreen(
                                                     modifier = Modifier
                                                         .size(36.dp)
                                                         .clip(RoundedCornerShape(4.dp))
-                                                        .background(Color(0xFF0F172A)),
+                                                        .background(Color(0xFF17110D)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
@@ -1026,6 +1162,8 @@ private fun HeroActionButton(
 private fun HomeCarouselSection(
     title: String,
     seeAllLabel: String,
+    emptyLabel: String,
+    emptyHint: String,
     items: List<MediaModel>,
     isPortrait: Boolean,
     onSeeAll: () -> Unit,
@@ -1051,6 +1189,7 @@ private fun HomeCarouselSection(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(8.dp))
+                    .tvFocus(shape = RoundedCornerShape(8.dp), focusedBorderColor = AppAccentGold)
                     .clickable(onClick = onSeeAll)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
@@ -1064,17 +1203,33 @@ private fun HomeCarouselSection(
             }
         }
 
-        val cardWidth = if (isPortrait) 114.dp else 138.dp
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            itemsIndexed(items, key = { idx, item -> "${item.id}_${idx}" }) { _, media ->
-                PosterCardItem(
-                    media = media,
-                    modifier = Modifier.width(cardWidth),
-                    onClick = { onItemClick(media) }
-                )
+        if (items.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppSurface.copy(alpha = 0.92f))
+                    .border(1.dp, AppBorder.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(emptyLabel, color = AppTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(emptyHint, color = AppTextMuted, fontSize = 11.sp)
+            }
+        } else {
+            val cardWidth = if (isPortrait) 114.dp else 138.dp
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(items, key = { idx, item -> "${item.id}_${idx}" }) { _, media ->
+                    PosterCardItem(
+                        media = media,
+                        modifier = Modifier.width(cardWidth),
+                        onClick = { onItemClick(media) }
+                    )
+                }
             }
         }
     }
@@ -1162,6 +1317,7 @@ private fun MostWatchedChannelsSection(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(8.dp))
+                    .tvFocus(shape = RoundedCornerShape(8.dp), focusedBorderColor = AppAccentGold)
                     .clickable(onClick = onSeeAll)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
@@ -1285,7 +1441,7 @@ private fun LiveChannelPreviewCard(
                     .padding(4.dp)
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFDC2626))
+                    .background(Color(0xFFB30201))
             )
         }
 
@@ -1300,6 +1456,78 @@ private fun LiveChannelPreviewCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun HomeSideNavigationRail(
+    isArabic: Boolean,
+    currentCategory: String,
+    onSearchClick: () -> Unit,
+    onHomeClick: () -> Unit,
+    onLiveClick: () -> Unit,
+    onMoviesClick: () -> Unit,
+    onSeriesClick: () -> Unit,
+    onFavoritesClick: () -> Unit,
+    onQuranClick: () -> Unit
+) {
+    val selected = currentCategory.uppercase(Locale.ROOT)
+    Column(
+        modifier = Modifier
+            .width(154.dp)
+            .fillMaxHeight()
+            .background(Color(0xFF020303))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        SideNavigationItem(Icons.Default.Search, if (isArabic) "بحث" else "Search", false, "side_search", onSearchClick)
+        Spacer(modifier = Modifier.height(8.dp))
+        SideNavigationItem(Icons.Default.Home, if (isArabic) "الرئيسية" else "Home", selected !in setOf("LIVE", "MOVIE", "SERIES", "FAVORITES"), "side_home", onHomeClick)
+        SideNavigationItem(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", selected == "LIVE", "side_live", onLiveClick)
+        SideNavigationItem(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", selected == "MOVIE", "side_movies", onMoviesClick)
+        SideNavigationItem(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "TV Shows", selected == "SERIES", "side_series", onSeriesClick)
+        SideNavigationItem(Icons.Default.Favorite, if (isArabic) "المفضلة" else "Favorites", selected == "FAVORITES", "side_favorites", onFavoritesClick)
+        SideNavigationItem(Icons.Default.MenuBook, if (isArabic) "القرآن الكريم" else "Quran", false, "side_quran", onQuranClick)
+    }
+}
+
+@Composable
+private fun SideNavigationItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 54.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFF17110D) else Color.Transparent)
+            .tvFocus(shape = shape, scaleFactor = 1.025f, focusedBorderColor = Color(0xFFA6A3A4))
+            .clickable(onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) Color.White else Color(0xFFA6A3A4),
+            modifier = Modifier.size(23.dp)
+        )
+        Text(
+            text = label,
+            color = if (selected) Color.White else Color(0xFFA6A3A4),
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1465,8 +1693,8 @@ fun RightActionBlock(
             .fillMaxWidth()
             .height(52.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF0A153A).copy(alpha = 0.4f))
-            .tvFocus(shape = RoundedCornerShape(8.dp), unfocusedBorderColor = Color(0xFF1B2C5F), unfocusedBorderWidth = 1.dp)
+            .background(Color(0xFF020303).copy(alpha = 0.4f))
+            .tvFocus(shape = RoundedCornerShape(8.dp), unfocusedBorderColor = Color(0xFF58544B), unfocusedBorderWidth = 1.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1499,8 +1727,8 @@ fun IconButtonLayout(
     label: String,
     tag: String = "",
     containerColor: Color = Color.White,
-    borderColor: Color = Color(0xFFDCDFEA),
-    tint: Color = Color(0xFF1E2330),
+    borderColor: Color = Color(0xFF58544B),
+    tint: Color = Color(0xFFE8E8E8),
     onClick: () -> Unit
 ) {
     Box(
@@ -1521,133 +1749,5 @@ fun IconButtonLayout(
             tint = tint,
             modifier = Modifier.size(20.dp)
         )
-    }
-}
-
-@Composable
-fun DatabaseStatsCard(
-    currentLang: String,
-    movieCount: Int,
-    seriesCount: Int,
-    moviePages: Int,
-    seriesPages: Int,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .border(
-                width = 1.dp,
-                brush = Brush.horizontalGradient(colors = listOf(Color(0xFF1D2E62), Color(0xFF1D2E62))),
-                shape = RoundedCornerShape(14.dp)
-            ),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF070B1E).copy(alpha = 0.85f)),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CloudSync,
-                        contentDescription = "Database",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = if (currentLang == "ar") "إحصائيات الخادم الحية (TMDb)" else "Live Server Stats (TMDb)",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Box(modifier = Modifier.size(8.dp).background(Color(0xFFE50914), CircleShape))
-                    Text(
-                        text = if (currentLang == "ar") "نشط" else "ACTIVE",
-                        color = Color(0xFFE50914),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(Color(0xFF0B1536), RoundedCornerShape(10.dp))
-                        .padding(10.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = if (currentLang == "ar") "إجمالي الأفلام" else "Total Movies",
-                        color = Color.LightGray,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (movieCount > 0) String.format("%,d", movieCount) else "3,450",
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (currentLang == "ar") "في $moviePages صفحة مصدر" else "In $moviePages source pages",
-                        color = Color.Gray,
-                        fontSize = 9.sp
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(Color(0xFF0B1536), RoundedCornerShape(10.dp))
-                        .padding(10.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = if (currentLang == "ar") "إجمالي المسلسلات" else "Total Series",
-                        color = Color.LightGray,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (seriesCount > 0) String.format("%,d", seriesCount) else "24,800",
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (currentLang == "ar") "في $seriesPages صفحة مصدر" else "In $seriesPages source pages",
-                        color = Color.Gray,
-                        fontSize = 9.sp
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = if (currentLang == "ar") "* يتم فحص وتحديث هذه البيانات ديناميكياً لتعكس الأعداد الحقيقية في الموقع."
-                else "* This database updates dynamically to reflect real numbers on the site.",
-                color = Color.LightGray.copy(alpha = 0.6f),
-                fontSize = 9.sp,
-                fontStyle = FontStyle.Italic
-            )
-        }
     }
 }

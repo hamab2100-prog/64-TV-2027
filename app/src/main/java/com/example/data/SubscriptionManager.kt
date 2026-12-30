@@ -30,21 +30,9 @@ class SubscriptionManager(context: Context) {
     // قائمة الاشتراكات: يمكنك إضافة مشتركين وحسابات جديدة هنا في المستقبل لبيع الاشتراكات!
     private val activeSubscriptions = listOf(
         SubscriptionAccount(
-            username = "hama",
-            securityCode = "hamab2100",
-            plan = "Admin Developer Plan",
-            expirationDate = "لا منتهي (Unlimited)"
-        ),
-        SubscriptionAccount(
             username = "KSAR",
             securityCode = "CHELLALA",
             plan = "64 TV Ultimate Ultra 4K",
-            expirationDate = "لا منتهي (Unlimited)"
-        ),
-        SubscriptionAccount(
-            username = "admin",
-            securityCode = "admin123",
-            plan = "Admin Developer Plan",
             expirationDate = "لا منتهي (Unlimited)"
         ),
         SubscriptionAccount(
@@ -73,7 +61,10 @@ class SubscriptionManager(context: Context) {
                 putString(KEY_SUPABASE_FILENAME, "text.txt")
                 apply()
             }
-        } else if (prefs.getString(KEY_USERNAME, "") == "fdgf" || prefs.getBoolean(KEY_LOGGED_IN, false) && prefs.getString(KEY_USERNAME, "") == "Guest") {
+        } else if (
+            prefs.getString(KEY_USERNAME, "") in setOf("hama", "admin", "fdgf") ||
+            prefs.getBoolean(KEY_LOGGED_IN, false) && prefs.getString(KEY_USERNAME, "") == "Guest"
+        ) {
             // Force logout of old sandboxed account to present the login screen on startup
             prefs.edit().apply {
                 putBoolean(KEY_LOGGED_IN, false)

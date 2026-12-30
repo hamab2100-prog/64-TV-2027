@@ -12,7 +12,7 @@ import java.util.zip.ZipInputStream
  *
  * Reads bytes in memory using [ZipInputStream] and validates:
  * - SHA-256 digest
- * - `META-INF/` digital signature entries
+ * - Presence of `META-INF/` signature-shaped entries (not cryptographically verified)
  * - `manifest.json` deserialization via Jackson 2.13.1 into [BasePlugin.Manifest]
  * - `classes.dex` magic header (`dex\n035\u0000` .. `dex\n040\u0000`)
  *
@@ -27,10 +27,13 @@ data class Cs3InspectionResult(
     val manifest: BasePlugin.Manifest?,
     val hasValidDex: Boolean,
     val dexMagic: String?,
-    val dexSizeBytes: Long,
+    // True only when a cryptographic verifier has validated the signature. No verifier is enabled yet.
     val hasSignature: Boolean,
+    // Presence of META-INF signature-shaped files is informational and is NOT proof of a valid signature.
+    val hasSignatureEntries: Boolean,
     val signatureEntries: List<String>,
-    val error: String? = null
+    val error: String? = null,
+    val dexSizeBytes: Long = 0L
 )
 
 object Cs3StaticInspector {
@@ -111,7 +114,8 @@ object Cs3StaticInspector {
                 hasValidDex = hasValidDex,
                 dexMagic = dexMagic,
                 dexSizeBytes = dexSize,
-                hasSignature = signatureEntries.isNotEmpty(),
+                hasSignature = false,
+                hasSignatureEntries = signatureEntries.isNotEmpty(),
                 signatureEntries = signatureEntries
             )
         } catch (e: Exception) {
@@ -204,6 +208,7 @@ object Cs3StaticInspector {
             dexMagic = null,
             dexSizeBytes = 0L,
             hasSignature = false,
+            hasSignatureEntries = false,
             signatureEntries = emptyList(),
             error = error
         )

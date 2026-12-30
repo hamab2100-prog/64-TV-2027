@@ -173,7 +173,7 @@ class PluginHostController(private val appContext: Context) {
                     val fileBytes = runCatching { file.readBytes() }.getOrNull()
                     val compat = fileBytes?.let {
                         runCatching {
-                            Cs3CompatibilityAnalyzer.analyzeBytes(it, classLoader = appContext.classLoader)
+                            Cs3CompatibilityAnalyzer.analyzeBytes(it, classLoader = appContext.classLoader, deviceApiLevel = android.os.Build.VERSION.SDK_INT)
                         }.getOrNull()
                     }
                     if (compat != null) {
@@ -185,13 +185,25 @@ class PluginHostController(private val appContext: Context) {
                         val hashChangedStored = next.sha256.isNotBlank() && !next.sha256.equals(actualSha, ignoreCase = true)
                         val nextApproved = if (hashChangedAfterApproval) false else next.userApprovedUnsigned
                         val nextApprovedSha = if (hashChangedAfterApproval) "" else next.approvedSha256
-                        val nextEnabled = if (hashChangedAfterApproval) false else next.enabled
-                        val nextError = if (hashChangedAfterApproval) {
-                            "تغيّرت بصمة SHA-256 لملف الإضافة على الجهاز — يلزم إعادة الموافقة قبل التشغيل."
-                        } else {
-                            next.lastError
+                        val approvalMatchesCurrentFile = nextApproved &&
+                            nextApprovedSha.isNotBlank() &&
+                            nextApprovedSha.equals(actualSha, ignoreCase = true)
+                        val incompatibleOnThisDevice =
+                            compat.status == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE ||
+                                compat.status == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.NEEDS_DEPENDENCIES ||
+                                compat.missingDependencies.isNotEmpty()
+                        val nextEnabled = if (
+                            hashChangedAfterApproval ||
+                            incompatibleOnThisDevice ||
+                            (!compat.inspection.hasSignature && !approvalMatchesCurrentFile)
+                        ) false else next.enabled
+                        val nextError = when {
+                            hashChangedAfterApproval -> "تغيّرت بصمة SHA-256 لملف الإضافة على الجهاز — يلزم إعادة الموافقة قبل التشغيل."
+                            incompatibleOnThisDevice -> compat.summaryReason
+                            else -> next.lastError
                         }
                         if (hashChangedAfterApproval || hashChangedStored ||
+                            compat.inspection.hasSignatureEntries != next.hasSignatureEntries ||
                             compat.status != next.compatibilityStatus ||
                             compat.missingDependencies != next.missingDependencies ||
                             compat.optionalMissingDependencies != next.optionalMissingDependencies ||
@@ -202,6 +214,7 @@ class PluginHostController(private val appContext: Context) {
                             next = next.copy(
                                 sha256 = actualSha,
                                 hasSignature = compat.inspection.hasSignature,
+                                hasSignatureEntries = compat.inspection.hasSignatureEntries,
                                 userApprovedUnsigned = nextApproved,
                                 approvedSha256 = nextApprovedSha,
                                 enabled = nextEnabled,
@@ -252,7 +265,10 @@ class PluginHostController(private val appContext: Context) {
                     out.toByteArray()
                 } ?: return@withContext Result.failure(IllegalStateException("تعذر قراءة ملف الإضافة المحدد"))
 
-                val compat = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, classLoader = appContext.classLoader)
+                val compat = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, classLoader = appContext.classLoader, deviceApiLevel = android.os.Build.VERSION.SDK_INT)
+                if (compat.status == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE) {
+                    return@withContext Result.failure(IllegalArgumentException(compat.summaryReason))
+                }
                 val report = compat.toStaticReport()
                 if (!report.isValidArchive) {
                     return@withContext Result.failure(
@@ -293,7 +309,11 @@ class PluginHostController(private val appContext: Context) {
                 val record = RegisteredPluginRecord(
                     pluginId = pluginId,
                     displayName = displayName,
-                    description = if (report.hasSignature) "إضافة موقّعة رقمياً" else "إضافة محلية غير موقّعة — يلزم تأكيدك قبل التشغيل",
+                    description = when {
+                        report.hasSignature -> "توقيع الإضافة تم التحقق منه تشفيرياً"
+                        report.hasSignatureEntries -> "توجد ملفات توقيع غير متحقق منها تشفيرياً — يلزم اعتماد SHA-256 وموافقتك"
+                        else -> "إضافة غير موقّعة — يلزم اعتماد SHA-256 وموافقتك قبل التشغيل"
+                    },
                     version = report.manifestVersion,
                     versionName = "v${report.manifestVersion}",
                     sourceType = PluginSourceType.LOCAL_CS3,
@@ -301,6 +321,7 @@ class PluginHostController(private val appContext: Context) {
                     sha256 = report.sha256,
                     pluginClassName = report.pluginClassName,
                     hasSignature = report.hasSignature,
+                    hasSignatureEntries = report.hasSignatureEntries,
                     hasValidDex = report.hasValidDex,
                     dexMagic = report.dexMagic,
                     sizeBytes = report.sizeBytes,
@@ -313,9 +334,13 @@ class PluginHostController(private val appContext: Context) {
                     optionalMissingDependencies = compat.optionalMissingDependencies,
                     usesWebViewChallenge = compat.usesWebViewChallenge,
                     compatibilityNote = compat.summaryReason,
-                    enabled = if (hasMissingCore) false else (existing?.enabled ?: report.hasSignature),
-                    userApprovedUnsigned = existing?.userApprovedUnsigned == true && existing.approvedSha256 == report.sha256,
-                    approvedSha256 = existing?.approvedSha256.orEmpty(),
+                    enabled = if (hasMissingCore) false else (
+                        existing?.enabled == true &&
+                            existing.userApprovedUnsigned &&
+                            existing.approvedSha256.equals(report.sha256, ignoreCase = true)
+                    ),
+                    userApprovedUnsigned = existing?.userApprovedUnsigned == true && existing.approvedSha256.equals(report.sha256, ignoreCase = true),
+                    approvedSha256 = existing?.approvedSha256?.takeIf { it.equals(report.sha256, ignoreCase = true) }.orEmpty(),
                     addedAtMs = existing?.addedAtMs ?: now,
                     updatedAtMs = now
                 )
@@ -582,6 +607,14 @@ class PluginHostController(private val appContext: Context) {
             target = downloaded.getOrThrow()
         }
 
+        if (enabled && target.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE) {
+            val reason = target.compatibilityNote.ifBlank { "ملف الإضافة غير متوافق مع إصدار Android الحالي." }
+            val blocked = target.copy(enabled = false, lastError = reason, updatedAtMs = System.currentTimeMillis())
+            _registry.value = registryStore.upsertPlugin(blocked)
+            manager.markDisabled(blocked)
+            return@withContext Result.failure(IllegalStateException(reason))
+        }
+
         if (enabled && target.missingDependencies.isNotEmpty()) {
             val depMsg = "تعذر تفعيل الإضافة بسبب اعتماديات أساسية ناقصة: ${target.missingDependencies.joinToString(" • ")}"
             val blocked = target.copy(enabled = false, lastError = depMsg, updatedAtMs = System.currentTimeMillis())
@@ -593,7 +626,7 @@ class PluginHostController(private val appContext: Context) {
         if (enabled && !target.hasSignature &&
             (!target.userApprovedUnsigned || !target.approvedSha256.equals(target.sha256, ignoreCase = true))
         ) {
-            val secMsg = "هذه الإضافة غير موقّعة رقمياً. يرجى تأكيد الموافقة على بصمة SHA-256 أولاً."
+            val secMsg = "لم يتم التحقق تشفيرياً من توقيع هذه الإضافة. يرجى اعتماد بصمة SHA-256 وموافقتك أولاً."
             val blocked = target.copy(enabled = false, lastError = secMsg, updatedAtMs = System.currentTimeMillis())
             _registry.value = registryStore.upsertPlugin(blocked)
             manager.markDisabled(blocked)
@@ -615,10 +648,17 @@ class PluginHostController(private val appContext: Context) {
     suspend fun approveUnsignedPlugin(pluginId: String, approved: Boolean): Result<String> = withContext(Dispatchers.IO) {
         val current = _registry.value.plugins.firstOrNull { it.pluginId == pluginId }
             ?: return@withContext Result.failure(IllegalArgumentException("الإضافة غير موجودة"))
+        if (approved && current.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE) {
+            return@withContext Result.failure(
+                IllegalStateException(current.compatibilityNote.ifBlank { "الإضافة غير متوافقة مع هذا الجهاز." })
+            )
+        }
         val hasMissingDeps = current.missingDependencies.isNotEmpty()
-        val shouldEnable = approved && !hasMissingDeps
-        val depMsg = if (approved && hasMissingDeps) {
-            "تم حفظ الموافقة، لكن تعذر التشغيل بسبب اعتماديات أساسية ناقصة: ${current.missingDependencies.joinToString(" • ")}"
+        val shouldEnable = approved && !hasMissingDeps &&
+            current.compatibilityStatus != com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.NEEDS_DEPENDENCIES
+        val depMsg = if (approved && !shouldEnable) {
+            "تم حفظ الموافقة، لكن تعذر التشغيل بسبب اعتماديات أو توافق غير مكتمل: " +
+                current.missingDependencies.joinToString(" • ").ifBlank { current.compatibilityNote }
         } else {
             ""
         }
@@ -711,6 +751,20 @@ class PluginHostController(private val appContext: Context) {
         _registry.value.plugins.forEach { manager.updateRecordRouting(it) }
         val enabled = _registry.value.plugins.filter { record ->
             if (!record.enabled || record.localFilePath.isBlank()) return@filter false
+            if (
+                record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE ||
+                record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.NEEDS_DEPENDENCIES ||
+                record.missingDependencies.isNotEmpty()
+            ) {
+                val blocked = record.copy(
+                    enabled = false,
+                    lastError = record.compatibilityNote.ifBlank { "الإضافة غير متوافقة مع هذا الجهاز." },
+                    updatedAtMs = System.currentTimeMillis()
+                )
+                _registry.value = registryStore.upsertPlugin(blocked)
+                manager.markDisabled(blocked)
+                return@filter false
+            }
             val file = File(record.localFilePath)
             if (!file.exists() || !file.isFile) return@filter false
             val expectedSha = if (record.hasSignature) record.sha256 else record.approvedSha256
@@ -740,6 +794,11 @@ class PluginHostController(private val appContext: Context) {
     fun retryPlugin(pluginId: String) {
         val record = _registry.value.plugins.firstOrNull { it.pluginId == pluginId } ?: return
         if (!record.enabled) return
+        if (
+            record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE ||
+            record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.NEEDS_DEPENDENCIES ||
+            record.missingDependencies.isNotEmpty()
+        ) return
         if (!record.hasSignature && (!record.userApprovedUnsigned || !record.approvedSha256.equals(record.sha256, true))) {
             return
         }
@@ -766,7 +825,7 @@ class PluginHostController(private val appContext: Context) {
         return Cs3CompatibilityAnalyzer.probeClasspath(appContext.classLoader)
     }
 
-    fun buildLiveSections(): List<LiveAddonSection> {
+    fun buildLiveSections(includeDuplicateChannels: Boolean = false): List<LiveAddonSection> {
         val statesMap = runtimeStates.value
         val seenLiveKeys = linkedSetOf<String>()
         return _registry.value.plugins
@@ -777,7 +836,7 @@ class PluginHostController(private val appContext: Context) {
                 val rawItems = liveSnap?.items.orEmpty()
                 val items = rawItems.filter { item ->
                     val key = manager.canonicalDedupeKey(PluginSectionKey.LIVE, item.itemUrl, item.title, item.categoryName)
-                    seenLiveKeys.add(key)
+                    if (includeDuplicateChannels) true else seenLiveKeys.add(key)
                 }
                 val stage = state?.stage ?: PluginLoadStage.IDLE
 
@@ -922,7 +981,10 @@ class PluginHostController(private val appContext: Context) {
     ): Result<RegisteredPluginRecord> = withContext(Dispatchers.IO) {
         try {
             val bytes = fetchBytesBounded(sourceUrl, MAX_CS3_DOWNLOAD_BYTES)
-            val compat = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, classLoader = appContext.classLoader)
+            val compat = Cs3CompatibilityAnalyzer.analyzeBytes(bytes, classLoader = appContext.classLoader, deviceApiLevel = android.os.Build.VERSION.SDK_INT)
+            if (compat.status == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE) {
+                return@withContext Result.failure(IllegalArgumentException(compat.summaryReason))
+            }
             val report = compat.toStaticReport()
             if (!report.isValidArchive || !report.hasValidDex || report.pluginClassName.isBlank()) {
                 return@withContext Result.failure(
@@ -957,7 +1019,11 @@ class PluginHostController(private val appContext: Context) {
                 pluginId = pluginId,
                 displayName = displayName,
                 description = description.ifBlank {
-                    if (report.hasSignature) "إضافة موقّعة رقمياً" else SecurityDecision.SANDBOX_WARNING
+                    when {
+                        report.hasSignature -> "توقيع الإضافة تم التحقق منه تشفيرياً"
+                        report.hasSignatureEntries -> "توجد ملفات توقيع غير متحقق منها تشفيرياً — يلزم اعتماد SHA-256 وموافقة المدير"
+                        else -> SecurityDecision.SANDBOX_WARNING
+                    }
                 },
                 version = report.manifestVersion,
                 versionName = "v${report.manifestVersion}",
@@ -969,6 +1035,7 @@ class PluginHostController(private val appContext: Context) {
                 sha256 = report.sha256,
                 pluginClassName = report.pluginClassName,
                 hasSignature = report.hasSignature,
+                hasSignatureEntries = report.hasSignatureEntries,
                 hasValidDex = report.hasValidDex,
                 dexMagic = report.dexMagic,
                 sizeBytes = report.sizeBytes,
@@ -981,7 +1048,10 @@ class PluginHostController(private val appContext: Context) {
                 optionalMissingDependencies = compat.optionalMissingDependencies,
                 usesWebViewChallenge = compat.usesWebViewChallenge,
                 compatibilityNote = compat.summaryReason,
-                enabled = if (hasMissingCore) false else (keepEnabled ?: existing?.enabled ?: report.hasSignature),
+                enabled = if (hasMissingCore) false else (
+                    (report.hasSignature || approvedSameHash) &&
+                        (keepEnabled ?: existing?.enabled ?: report.hasSignature)
+                ),
                 userApprovedUnsigned = approvedSameHash,
                 approvedSha256 = if (approvedSameHash) report.sha256 else "",
                 addedAtMs = existing?.addedAtMs ?: now,
@@ -1012,6 +1082,7 @@ class PluginHostController(private val appContext: Context) {
             dexMagic = result.dexMagic.orEmpty(),
             hasSignature = result.hasSignature,
             signatureEntries = result.signatureEntries,
+            hasSignatureEntries = result.hasSignatureEntries,
             pluginClassName = result.manifest?.pluginClassName.orEmpty().trim(),
             manifestName = result.manifest?.name.orEmpty().trim(),
             manifestVersion = result.manifest?.version ?: 1,

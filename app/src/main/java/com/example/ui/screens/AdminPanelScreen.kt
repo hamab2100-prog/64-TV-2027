@@ -3,6 +3,19 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +31,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -48,12 +63,20 @@ fun AdminPanelScreen(
     viewModel: IPTVViewModel,
     onBack: () -> Unit
 ) {
+    val adminGold = Color(0xFFB30201)
+    val adminBgBlack = Color(0xFF020303)
+    val adminSurfaceDark = Color(0xFF17110D)
+    val adminSurfaceElevated = Color(0xFF512D1B)
+    val adminBorderDark = Color(0xFF58544B)
+    val adminTextMuted = Color(0xFFA6A3A4)
+
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    val username by viewModel.username.collectAsState()
-    val isUserAdmin = username == "hama"
+    val isUserAdmin by viewModel.isAdminAuthenticated.collectAsState()
+    val isSyncingLiveCatalog by viewModel.isSyncingLiveCatalog.collectAsState()
+    val liveCatalogSyncMessage by viewModel.liveCatalogSyncMessage.collectAsState()
 
     var adminUsernameInput by remember { mutableStateOf("") }
     var adminPasswordInput by remember { mutableStateOf("") }
@@ -68,12 +91,13 @@ fun AdminPanelScreen(
 
     var activeTab by remember { mutableStateOf(AdminSectionTab.UPDATES) }
     var showAddonsScreen by remember { mutableStateOf(false) }
-    var addonsAdminSecret by remember { mutableStateOf("") }
+    var isAddonsLeaving by remember { mutableStateOf(false) }
 
     val pluginRegistry by viewModel.pluginRegistry.collectAsState()
     val pluginRuntimeStates by viewModel.pluginRuntimeStates.collectAsState()
     val pluginBusy by viewModel.pluginBusy.collectAsState()
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
+    val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
 
     val cs3PickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -90,15 +114,16 @@ fun AdminPanelScreen(
     }
 
     val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(AdminBgBlack, Color(0xFF0E1016), AdminBgBlack)
+        colors = listOf(Color(0xFF020303), Color(0xFF17110D), Color(0xFF020303))
     )
 
     // Pre-fill existing app update data from Supabase
     LaunchedEffect(isUserAdmin) {
         if (!isUserAdmin) return@LaunchedEffect
+        viewModel.loadSupabaseLiveCatalog(forceRefresh = false)
         statusMessage = "جاري جلب بيانات التحديث الحالية..."
-        val url = viewModel.supabaseUrl.value
-        val key = viewModel.supabaseKey.value
+        val url = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+        val key = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
         if (url.isNotEmpty() && key.isNotEmpty()) {
             val restUrl = if (url.contains("/rest/v1")) url.removeSuffix("/") else "${url.removeSuffix("/")}/rest/v1"
             val client = okhttp3.OkHttpClient.Builder()
@@ -164,22 +189,23 @@ fun AdminPanelScreen(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(Icons.Default.Lock, contentDescription = "مغلق", tint = AdminGold, modifier = Modifier.size(64.dp))
+                Icon(Icons.Default.Lock, contentDescription = "مغلق", tint = adminGold, modifier = Modifier.size(64.dp))
                 Spacer(Modifier.height(14.dp))
                 Text("غرفة المدير المغلقة", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "يرجى التحقق من هويتك لإدارة التحديثات وإضافات CS3.",
-                    color = AdminTextMuted,
+                    color = adminTextMuted,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(22.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
-                    border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.35f)),
-                    shape = RoundedCornerShape(16.dp)
+                    colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
+                    border = BorderStroke(1.dp, adminGold.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(22.dp),
@@ -189,29 +215,29 @@ fun AdminPanelScreen(
                             value = adminUsernameInput,
                             onValueChange = { adminUsernameInput = it },
                             label = { Text("اسم المستخدم") },
-                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = AdminGold) },
+                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = adminGold) },
                             modifier = Modifier.fillMaxWidth().testTag("admin_lock_username"),
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White,
                                 unfocusedTextColor = Color.White,
-                                focusedBorderColor = AdminGold,
-                                unfocusedBorderColor = AdminBorderDark
+                                focusedBorderColor = adminGold,
+                                unfocusedBorderColor = adminBorderDark
                             )
                         )
                         OutlinedTextField(
                             value = adminPasswordInput,
                             onValueChange = { adminPasswordInput = it },
                             label = { Text("كلمة المرور") },
-                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = AdminGold) },
+                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = adminGold) },
                             modifier = Modifier.fillMaxWidth().testTag("admin_lock_password"),
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = Color.White,
                                 unfocusedTextColor = Color.White,
-                                focusedBorderColor = AdminGold,
-                                unfocusedBorderColor = AdminBorderDark
+                                focusedBorderColor = adminGold,
+                                unfocusedBorderColor = adminBorderDark
                             )
                         )
                         Row(
@@ -221,7 +247,7 @@ fun AdminPanelScreen(
                             OutlinedButton(
                                 onClick = onBack,
                                 shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, AdminBorderDark),
+                                border = BorderStroke(1.dp, adminBorderDark),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
@@ -231,15 +257,9 @@ fun AdminPanelScreen(
                             }
                             Button(
                                 onClick = {
-                                    val u = adminUsernameInput.trim()
-                                    val p = adminPasswordInput.trim()
-                                    if (u.equals("hama", ignoreCase = true) && viewModel.login(u, p)) {
-                                        adminLoginMessage = "تم فتح غرفة المدير بنجاح!"
-                                    } else {
-                                        adminLoginMessage = "خطأ: اسم المستخدم أو كلمة السر غير صحيحة!"
-                                    }
+                                    adminLoginMessage = "سجّل الدخول أولاً ببريد Supabase المعتمد من شاشة الدخول الرئيسية."
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = AdminGold, contentColor = Color.Black),
+                                colors = ButtonDefaults.buttonColors(containerColor = adminGold, contentColor = Color.White),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
                                     .weight(1.4f)
@@ -260,13 +280,45 @@ fun AdminPanelScreen(
     }
 
     if (showAddonsScreen) {
-        AdminAddonsScreen(
-            supabaseUrl = viewModel.supabaseUrl.value,
-            supabaseAnonKey = viewModel.supabaseKey.value,
-            adminSecret = addonsAdminSecret,
-            onAdminSecretChange = { addonsAdminSecret = it },
-            onBack = { showAddonsScreen = false }
-        )
+        AnimatedVisibility(
+            visible = !isAddonsLeaving,
+            enter = fadeIn(animationSpec = tween(durationMillis = 2200)) +
+                slideInVertically(animationSpec = tween(durationMillis = 2200)) { height -> height / 8 } +
+                scaleIn(initialScale = 0.97f, animationSpec = tween(durationMillis = 2200)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 2200)) +
+                slideOutVertically(animationSpec = tween(durationMillis = 2200)) { height -> height / 8 } +
+                scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 2200)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            AdminAddonsScreen(
+                supabaseUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL,
+                supabaseAnonKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY,
+                adminAccessToken = viewModel.adminAccessToken(),
+                isLiveCatalogSyncing = isSyncingLiveCatalog,
+                liveCatalogSyncMessage = liveCatalogSyncMessage,
+                onSyncInstalledLivePlugins = { viewModel.syncInstalledLivePluginsToSupabase() },
+                onInstallAddon = { url ->
+                    val existing = viewModel.pluginHost.registry.value.plugins.firstOrNull {
+                        it.sourceUrl.equals(url, ignoreCase = true)
+                    }
+                    if (existing != null) {
+                        Result.success("الإضافة موجودة بالفعل على هذا الجهاز: ${existing.displayName}")
+                    } else {
+                        viewModel.pluginHost.connectAndAddUrl(url)
+                    }
+                },
+                onBack = {
+                    if (!isAddonsLeaving) {
+                        isAddonsLeaving = true
+                        coroutineScope.launch {
+                            delay(2200)
+                            showAddonsScreen = false
+                            isAddonsLeaving = false
+                        }
+                    }
+                }
+            )
+        }
         return
     }
 
@@ -284,10 +336,14 @@ fun AdminPanelScreen(
             .safeDrawingPadding()
             .testTag("admin_panel_root")
     ) {
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(
+            colors = listOf(Color(0x66A66131), Color(0x22512D1B), Color.Transparent),
+            radius = 1050f
+        )))
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 760.dp)
+                .widthIn(max = 1200.dp)
                 .align(Alignment.TopCenter)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
@@ -306,13 +362,13 @@ fun AdminPanelScreen(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(AdminSurfaceElevated)
+                        .background(adminSurfaceElevated)
                         .tvFocus(shape = RoundedCornerShape(12.dp))
                         .testTag("admin_back_btn")
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = AdminGold)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = adminGold)
                 }
-                Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = AdminGold, modifier = Modifier.size(30.dp))
+                Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = adminGold, modifier = Modifier.size(30.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "غرفة المدير",
@@ -322,9 +378,45 @@ fun AdminPanelScreen(
                     )
                     Text(
                         text = "الإصدار الحالي: ${com.example.BuildConfig.VERSION_NAME} (${com.example.BuildConfig.VERSION_CODE})",
-                        color = AdminTextMuted,
+                        color = adminTextMuted,
                         fontSize = 11.sp
                     )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // Live executive overview: values are sourced from the current app state.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val metrics = listOf(
+                    Triple("مستودعات الجهاز", pluginRegistry.repositories.size.toString(), Icons.Default.Storage),
+                    Triple("إضافات الجهاز", (localPlugins.size + remotePlugins.size).toString(), Icons.Default.Extension),
+                    Triple("القنوات", supabaseLiveChannels.size.toString(), Icons.Default.LiveTv),
+                    Triple("المزامنة", if (isSyncingLiveCatalog) "جارية" else "جاهز", Icons.Default.CloudSync)
+                )
+                metrics.forEach { (label, value, icon) ->
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
+                        border = BorderStroke(1.dp, adminBorderDark.copy(alpha = 0.75f)),
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, contentDescription = null, tint = adminGold, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(label, color = adminTextMuted, fontSize = 10.sp, maxLines = 1)
+                            }
+                            Text(value, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
 
@@ -337,13 +429,20 @@ fun AdminPanelScreen(
             ) {
                 AdminSectionTab.entries.forEach { tab ->
                     val selected = activeTab == tab
+                    val tabScale by animateFloatAsState(
+                        targetValue = if (selected) 1.035f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                        label = "admin_tab_scale"
+                    )
                     Surface(
-                        color = if (selected) AdminGold else AdminSurfaceElevated,
+                        color = if (selected) adminGold else adminSurfaceElevated,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, if (selected) AdminGold else AdminBorderDark),
+                        border = BorderStroke(1.dp, if (selected) adminGold else adminBorderDark),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
+                            .graphicsLayer { scaleX = tabScale; scaleY = tabScale }
+                            .shadow(if (selected) 20.dp else 7.dp, RoundedCornerShape(12.dp))
                             .tvFocus(shape = RoundedCornerShape(12.dp))
                             .clickable {
                                 activeTab = tab
@@ -359,13 +458,13 @@ fun AdminPanelScreen(
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
-                                tint = if (selected) Color.Black else AdminGold,
+                                tint = if (selected) Color.White else adminGold,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = tab.label,
-                                color = if (selected) Color.Black else Color.White,
+                                color = Color.White,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -384,13 +483,26 @@ fun AdminPanelScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                when (activeTab) {
+                AnimatedContent(
+                    targetState = activeTab,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(durationMillis = 2200)) +
+                            slideInVertically(animationSpec = tween(durationMillis = 2200)) { height -> height / 10 })
+                            .togetherWith(
+                                fadeOut(animationSpec = tween(durationMillis = 2200)) +
+                                    slideOutVertically(animationSpec = tween(durationMillis = 2200)) { height -> -height / 10 }
+                            )
+                    },
+                    label = "admin_section_cinematic_transition"
+                ) { selectedTab ->
+                    when (selectedTab) {
                     AdminSectionTab.UPDATES -> {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
-                            border = BorderStroke(1.dp, AdminBorderDark),
-                            shape = RoundedCornerShape(16.dp)
+                            colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
+                            border = BorderStroke(1.dp, adminBorderDark),
+                            shape = RoundedCornerShape(18.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(18.dp),
@@ -400,7 +512,7 @@ fun AdminPanelScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = AdminGold)
+                                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = adminGold)
                                     Text(
                                         text = "إدارة تحديث تطبيق 64 TV",
                                         color = Color.White,
@@ -410,9 +522,9 @@ fun AdminPanelScreen(
                                 }
 
                                 Surface(
-                                    color = AdminSurfaceElevated,
+                                    color = adminSurfaceElevated,
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, AdminBorderDark),
+                                    border = BorderStroke(1.dp, adminBorderDark),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -427,7 +539,7 @@ fun AdminPanelScreen(
                                         )
                                         Text(
                                             text = "Code: ${com.example.BuildConfig.VERSION_CODE}",
-                                            color = AdminGold,
+                                            color = adminGold,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -438,7 +550,7 @@ fun AdminPanelScreen(
                                     value = versionCodeInput,
                                     onValueChange = { versionCodeInput = it },
                                     label = { Text("رقم الإصدار الجديد (Version Code)") },
-                                    leadingIcon = { Icon(Icons.Default.NewReleases, contentDescription = null, tint = AdminGold) },
+                                    leadingIcon = { Icon(Icons.Default.NewReleases, contentDescription = null, tint = adminGold) },
                                     modifier = Modifier.fillMaxWidth().testTag("admin_version_input"),
                                     singleLine = true,
                                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -448,8 +560,8 @@ fun AdminPanelScreen(
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = Color.White,
                                         unfocusedTextColor = Color.White,
-                                        focusedBorderColor = AdminGold,
-                                        unfocusedBorderColor = AdminBorderDark
+                                        focusedBorderColor = adminGold,
+                                        unfocusedBorderColor = adminBorderDark
                                     )
                                 )
 
@@ -458,7 +570,7 @@ fun AdminPanelScreen(
                                     onValueChange = { apkUrlInput = it },
                                     label = { Text("رابط التحديث (APK مباشر / MediaFire / Drive)") },
                                     placeholder = { Text("https://.../64tv.apk", color = Color.Gray, fontSize = 12.sp) },
-                                    leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, tint = AdminGold) },
+                                    leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, tint = adminGold) },
                                     modifier = Modifier.fillMaxWidth().testTag("admin_apk_url_input"),
                                     singleLine = true,
                                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -468,16 +580,16 @@ fun AdminPanelScreen(
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = Color.White,
                                         unfocusedTextColor = Color.White,
-                                        focusedBorderColor = AdminGold,
-                                        unfocusedBorderColor = AdminBorderDark
+                                        focusedBorderColor = adminGold,
+                                        unfocusedBorderColor = adminBorderDark
                                     )
                                 )
 
                                 OutlinedTextField(
                                     value = adminTokenInput,
                                     onValueChange = { adminTokenInput = it },
-                                    label = { Text("توكن الصلاحية (Authorization / Service Key)") },
-                                    leadingIcon = { Icon(Icons.Default.VpnKey, contentDescription = null, tint = AdminTextMuted) },
+                                    label = { Text("JWT جلسة المدير (Authorization)") },
+                                    leadingIcon = { Icon(Icons.Default.VpnKey, contentDescription = null, tint = adminTextMuted) },
                                     modifier = Modifier.fillMaxWidth().testTag("admin_token_input"),
                                     singleLine = true,
                                     visualTransformation = PasswordVisualTransformation(),
@@ -488,9 +600,14 @@ fun AdminPanelScreen(
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = Color.White,
                                         unfocusedTextColor = Color.White,
-                                        focusedBorderColor = AdminGold,
-                                        unfocusedBorderColor = AdminBorderDark
+                                        focusedBorderColor = adminGold,
+                                        unfocusedBorderColor = adminBorderDark
                                     )
+                                )
+                                Text(
+                                    "تنبيه أمني: استخدم JWT لجلسة مدير مصادق عليها فقط. لا تضع service_role أو Secret Key داخل التطبيق.",
+                                    color = Color(0xFFFFB36B),
+                                    fontSize = 11.sp
                                 )
 
                                 Row(
@@ -503,14 +620,14 @@ fun AdminPanelScreen(
                                             statusMessage = "تم بدء فحص التحديثات المتاحة..."
                                         },
                                         shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.6f)),
+                                        border = BorderStroke(1.dp, adminGold.copy(alpha = 0.6f)),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
                                             .tvFocus(shape = RoundedCornerShape(10.dp))
                                             .testTag("admin_check_update_btn")
                                     ) {
-                                        Text("فحص التحديث", color = AdminGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text("فحص التحديث", color = adminGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
 
                                     Button(
@@ -522,8 +639,8 @@ fun AdminPanelScreen(
                                                 (com.example.BuildConfig.VERSION_CODE + 1).toLong()
                                             }
                                             val cleanUrl = apkUrlInput.trim()
-                                            if (cleanUrl.isEmpty() || !cleanUrl.startsWith("http")) {
-                                                statusMessage = "خطأ: يرجى كتابة رابط تحميل صحيح يبدأ بـ http أو https."
+                                            if (cleanUrl.isEmpty() || !cleanUrl.startsWith("https://", ignoreCase = true)) {
+                                                statusMessage = "خطأ: يجب أن يبدأ رابط تحديث APK بـ HTTPS.";
                                                 return@Button
                                             }
                                             focusManager.clearFocus()
@@ -545,7 +662,7 @@ fun AdminPanelScreen(
                                             }
                                         },
                                         enabled = !isSaving,
-                                        colors = ButtonDefaults.buttonColors(containerColor = AdminGold, contentColor = Color.Black),
+                                        colors = ButtonDefaults.buttonColors(containerColor = adminGold, contentColor = Color.White),
                                         shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier
                                             .weight(1.4f)
@@ -554,7 +671,7 @@ fun AdminPanelScreen(
                                             .testTag("admin_save_btn")
                                     ) {
                                         if (isSaving) {
-                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.Black, strokeWidth = 2.dp)
+                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                                         } else {
                                             Text("حفظ ونشر التحديث", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         }
@@ -600,8 +717,9 @@ fun AdminPanelScreen(
                             onUpdateRouting = { id, sections, manual -> viewModel.updatePluginRouting(id, sections, manual) },
                             onRetryPlugin = { id -> viewModel.pluginHost.retryPlugin(id) },
                             onDeletePlugin = { id -> viewModel.deletePlugin(id) },
-                            onOpenSupabaseAddons = { showAddonsScreen = true }
+                            onOpenSupabaseAddons = { isAddonsLeaving = false; showAddonsScreen = true }
                         )
+                    }
                     }
                 }
                 Spacer(Modifier.height(16.dp))

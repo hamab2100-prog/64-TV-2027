@@ -21,7 +21,10 @@ class Cs3CompatibilityAnalyzerTest {
      * Builds a minimal valid `dex\n035\0` header + string_ids + string_data table
      * purely in memory for static analyzer unit testing (no bytecode is executed).
      */
-    private fun buildMinimalDexWithStrings(strings: List<String>): ByteArray {
+    private fun buildMinimalDexWithStrings(
+        strings: List<String>,
+        dexVersion: String = "035"
+    ): ByteArray {
         val sorted = strings.distinct().sorted()
         val headerSize = 112
         val stringIdsOff = headerSize
@@ -41,7 +44,13 @@ class Cs3CompatibilityAnalyzerTest {
         val totalSize = stringDataStart + stringData.size
 
         val buf = ByteBuffer.allocate(totalSize).order(ByteOrder.LITTLE_ENDIAN)
-        buf.put(byteArrayOf('d'.code.toByte(), 'e'.code.toByte(), 'x'.code.toByte(), '\n'.code.toByte(), '0'.code.toByte(), '3'.code.toByte(), '5'.code.toByte(), 0))
+        require(dexVersion.length == 3 && dexVersion.all { it.isDigit() })
+        buf.put(
+            byteArrayOf(
+                'd'.code.toByte(), 'e'.code.toByte(), 'x'.code.toByte(), '\n'.code.toByte(),
+                dexVersion[0].code.toByte(), dexVersion[1].code.toByte(), dexVersion[2].code.toByte(), 0
+            )
+        )
         buf.putInt(32, totalSize)
         buf.putInt(36, headerSize)
         buf.putInt(40, 0x12345678)
@@ -99,7 +108,10 @@ class Cs3CompatibilityAnalyzerTest {
             signed = true
         )
         val report = Cs3CompatibilityAnalyzer.analyzeBytes(zip)
-        assertEquals(PluginCompatibilityStatus.COMPATIBLE_READY, report.status)
+        // A ZIP signature-shaped entry is not cryptographic verification.
+        assertEquals(PluginCompatibilityStatus.PENDING_APPROVAL, report.status)
+        assertFalse(report.inspection.hasSignature)
+        assertTrue(report.inspection.hasSignatureEntries)
         assertTrue("Expected jsoup to be present on classpath", report.missingDependencies.isEmpty())
         assertFalse(report.usesWebViewChallenge)
     }
@@ -148,6 +160,25 @@ class Cs3CompatibilityAnalyzerTest {
         val report = Cs3CompatibilityAnalyzer.analyzeBytes(zip, classLoader = emptyLoader)
         assertEquals(PluginCompatibilityStatus.NEEDS_DEPENDENCIES, report.status)
         assertTrue(report.missingDependencies.contains("org.jsoup:jsoup"))
+    }
+
+    @Test
+    fun rejectsDexFormatNewerThanTheInstalledAndroidRuntime() {
+        val dex = buildMinimalDexWithStrings(
+            listOf("Lokhttp3/OkHttpClient;"),
+            dexVersion = "038"
+        )
+        val zip = buildCs3Zip(
+            manifestJson = """{"pluginClassName":"com.test.ModernDex","name":"ModernDex","version":1,"requiresResources":false}""",
+            dexBytes = dex,
+            signed = true
+        )
+
+        val report = Cs3CompatibilityAnalyzer.analyzeBytes(zip, deviceApiLevel = 24)
+
+        assertEquals(PluginCompatibilityStatus.INCOMPATIBLE, report.status)
+        assertEquals(26, report.minimumAndroidApi)
+        assertTrue(report.summaryReason.contains("API 24"))
     }
 
     @Test

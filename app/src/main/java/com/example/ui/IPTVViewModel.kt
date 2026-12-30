@@ -13,6 +13,7 @@ import com.example.data.PlaylistItem
 import com.example.data.toRenderMediaItem
 import com.example.data.PlaylistRepository
 import com.example.data.SubscriptionManager
+import com.example.data.SupabaseAdminAuthRepository
 import com.example.data.FootballMatch
 import com.example.data.MatchService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +38,32 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     private val db = AppDatabase.getDatabase(application)
     private val repository = PlaylistRepository(db.playlistDao())
     val subscriptionManager = SubscriptionManager(application)
+    private val adminAuthRepository = SupabaseAdminAuthRepository(application)
+    private val supabaseLiveCatalogRepository = com.example.data.SupabaseLiveCatalogRepository()
+
+    private val _supabaseLiveChannels = MutableStateFlow<List<PlaylistItem>>(emptyList())
+    val supabaseLiveChannels: StateFlow<List<PlaylistItem>> = _supabaseLiveChannels.asStateFlow()
+
+    private val _supabaseLiveGroups = MutableStateFlow<List<String>>(emptyList())
+    val supabaseLiveGroups: StateFlow<List<String>> = _supabaseLiveGroups.asStateFlow()
+
+    private val _isSupabaseLiveLoading = MutableStateFlow(false)
+    val isSupabaseLiveLoading: StateFlow<Boolean> = _isSupabaseLiveLoading.asStateFlow()
+
+    private val _supabaseLiveError = MutableStateFlow<String?>(null)
+    val supabaseLiveError: StateFlow<String?> = _supabaseLiveError.asStateFlow()
+
+    private val _isSyncingLiveCatalog = MutableStateFlow(false)
+    val isSyncingLiveCatalog: StateFlow<Boolean> = _isSyncingLiveCatalog.asStateFlow()
+
+    private val _liveCatalogSyncMessage = MutableStateFlow<String?>(null)
+    val liveCatalogSyncMessage: StateFlow<String?> = _liveCatalogSyncMessage.asStateFlow()
+
+    private val _isAdminAuthenticated = MutableStateFlow(false)
+    val isAdminAuthenticated: StateFlow<Boolean> = _isAdminAuthenticated.asStateFlow()
+
+    private val _adminRole = MutableStateFlow<String?>(null)
+    val adminRole: StateFlow<String?> = _adminRole.asStateFlow()
 
     // UI States
     private val _isLoading = MutableStateFlow(false)
@@ -94,7 +121,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     private val _supabaseStorageFiles = MutableStateFlow<List<String>>(emptyList())
     val supabaseStorageFiles: StateFlow<List<String>> = _supabaseStorageFiles.asStateFlow()
 
-    private val addonsRepository by lazy { com.example.data.AddonsRepository(repository) }
+    private val addonsRepository by lazy { com.example.data.AddonsRepository() }
     val pluginHost by lazy { com.example.plugins.PluginHostController(getApplication()) }
     private val _supabaseLiveAddonSections = MutableStateFlow<List<com.example.data.LiveAddonSection>>(emptyList())
     private val _supabaseMovieAddonSections = MutableStateFlow<List<com.example.data.LiveAddonSection>>(emptyList())
@@ -253,6 +280,19 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     init {
+        // Restore the encrypted Supabase administrator session and re-check its server-side role.
+        viewModelScope.launch(Dispatchers.IO) {
+            val restored = adminAuthRepository.restoreSession()
+            if (restored != null) {
+                _adminRole.value = restored.role
+                _isAdminAuthenticated.value = true
+                _username.value = restored.email.ifBlank { restored.role }
+                _subscriptionPlan.value = "64 TV ${restored.role.uppercase()}"
+                _expirationDate.value = "جلسة حساب الإدارة"
+                _isLoggedIn.value = true
+            }
+        }
+
         // Monitor security threats periodically (60s interval on Dispatchers.Default to keep UI ultra-smooth)
         viewModelScope.launch(Dispatchers.Default) {
             while (true) {
@@ -381,10 +421,12 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Login logic
+    // Customer subscription login remains separate from administrator authentication.
     fun login(usernameInput: String, code: String): Boolean {
         val success = subscriptionManager.loginUser(usernameInput, code)
         if (success) {
+            _isAdminAuthenticated.value = false
+            _adminRole.value = null
             _username.value = subscriptionManager.getUsername()
             _expirationDate.value = subscriptionManager.getExpirationDate()
             _subscriptionPlan.value = subscriptionManager.getSubscriptionPlan()
@@ -393,7 +435,24 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         return success
     }
 
+    suspend fun loginAdmin(email: String, password: String): Result<SupabaseAdminAuthRepository.AdminSession> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val session = adminAuthRepository.signIn(email, password)
+                _adminRole.value = session.role
+                _isAdminAuthenticated.value = true
+                _username.value = session.email.ifBlank { session.role }
+                _subscriptionPlan.value = "64 TV ${session.role.uppercase()}"
+                _expirationDate.value = "جلسة حساب الإدارة"
+                _isLoggedIn.value = true
+                session
+            }
+        }
+
     fun logout() {
+        adminAuthRepository.clearSession()
+        _isAdminAuthenticated.value = false
+        _adminRole.value = null
         subscriptionManager.logout()
         _username.value = subscriptionManager.getUsername()
         _expirationDate.value = subscriptionManager.getExpirationDate()
@@ -487,8 +546,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             _isLoading.value = true
             _syncStatus.value = "جاري إعادة تعيين البيانات التجريبية..."
             
-            val dUrl = "https://nybcmlihwfubfladlgbx.supabase.co"
-            val dKey = "sb_publishable_z1yx7w1jrcOf4lNRuApO4g_sk7ypweK"
+            val dUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val dKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
             val dBucket = "64 TV"
             val dTable = "servers"
             val dFilename = "text.txt"
@@ -515,8 +574,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                 _syncStatus.value = "تم حظر العملية لحماية السيرفر ️"
                 return@launch
             }
-            val url = _supabaseUrl.value
-            val key = _supabaseKey.value
+            val url = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val key = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
             val bucket = _supabaseBucket.value
 
             if (url.isEmpty() || key.isEmpty()) {
@@ -649,6 +708,87 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun adminAccessToken(): String? = adminAuthRepository.currentAccessToken()
+
+    fun loadSupabaseLiveCatalog(forceRefresh: Boolean = false) {
+        if (_isSupabaseLiveLoading.value && !forceRefresh) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isSupabaseLiveLoading.value = true
+            _supabaseLiveError.value = null
+            val result = supabaseLiveCatalogRepository.fetchCatalog()
+            result.onSuccess { catalog ->
+                _supabaseLiveChannels.value = catalog.channels
+                _supabaseLiveGroups.value = catalog.groups
+                _syncStatus.value = "تم تحديث كتالوج Supabase: ${catalog.channels.size} قناة"
+            }.onFailure { error ->
+                _supabaseLiveError.value = error.message ?: "تعذر تحميل كتالوج القنوات"
+                _syncStatus.value = _supabaseLiveError.value.orEmpty()
+            }
+            _isSupabaseLiveLoading.value = false
+        }
+    }
+
+    suspend fun resolveSupabaseLiveChannel(channel: PlaylistItem): Result<PlaylistItem> =
+        withContext(Dispatchers.IO) {
+            supabaseLiveCatalogRepository.resolveChannel(channel, pluginHost)
+        }
+
+    /**
+     * Publishes metadata from already-installed, enabled and loaded CS3 Live plugins.
+     * The server stores only the plugin item reference; the plugin resolves its stream
+     * locally when a viewer selects the channel.
+     */
+    fun syncInstalledLivePluginsToSupabase() {
+        if (_isSyncingLiveCatalog.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isSyncingLiveCatalog.value = true
+            _liveCatalogSyncMessage.value = null
+            try {
+                if (!_isAdminAuthenticated.value) {
+                    throw IllegalStateException("سجّل دخول المدير قبل مزامنة القنوات.")
+                }
+                val accessToken = adminAuthRepository.currentAccessToken()
+                    ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+
+                val entries = pluginHost.buildLiveSections(includeDuplicateChannels = true).flatMap { section ->
+                    val loaded = section.state as? com.example.data.AddonChannelLoadState.Loaded
+                        ?: return@flatMap emptyList()
+                    loaded.items.mapNotNull { channel ->
+                        val ref = com.example.plugins.PluginHostController.decodeRef(channel.url)
+                            ?: return@mapNotNull null
+                        if (section.addon.sourceUrl.isBlank()) return@mapNotNull null
+                        com.example.data.LiveCatalogIngestItem(
+                            pluginId = ref.pluginId,
+                            itemUrl = ref.targetUrl,
+                            title = channel.title,
+                            addonSourceUrl = section.addon.sourceUrl,
+                            categoryName = channel.groupName,
+                            logoUrl = channel.logoUrl
+                        )
+                    }
+                }.distinctBy { "${it.pluginId}|${it.itemUrl}" }
+
+                if (entries.isEmpty()) {
+                    throw IllegalStateException(
+                        "لم أجد قنوات جاهزة. تأكد من تثبيت إضافة بث مباشر معتمدة وانتظر اكتمال تحميلها."
+                    )
+                }
+                val result = supabaseLiveCatalogRepository.ingestLiveCatalog(entries, accessToken)
+                    .getOrElse { throw it }
+                val saved = result.optInt("saved_sources")
+                val skipped = result.optInt("skipped_items")
+                val channels = result.optInt("unique_channels")
+                _liveCatalogSyncMessage.value =
+                    "تمت مزامنة $saved مصدرًا ضمن $channels قناة. العناصر المتجاوزة: $skipped."
+                loadSupabaseLiveCatalog(forceRefresh = true)
+            } catch (e: Exception) {
+                _liveCatalogSyncMessage.value = e.message ?: "تعذرت مزامنة قنوات الإضافات."
+            } finally {
+                _isSyncingLiveCatalog.value = false
+            }
+        }
+    }
+
     private fun prettyAddonTitle(addon: com.example.data.SupabaseAddon): String {
         return addon.groupTitle.ifBlank { addon.name }.trim().ifBlank { addon.slug }
     }
@@ -669,19 +809,14 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         addonJobs[normalized] = viewModelScope.launch(Dispatchers.IO) {
             if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) return@launch
 
-            var url = subscriptionManager.getSupabaseUrl().ifBlank { _supabaseUrl.value }
-            if (url.isBlank() || url.contains("onrender")) {
-                url = "https://nybcmlihwfubfladlgbx.supabase.co"
-            }
-            var key = subscriptionManager.getSupabaseKey().ifBlank { _supabaseKey.value }
-            if (key.isBlank()) {
-                key = "sb_publishable_z1yx7w1jrcOf4lNRuApO4g_sk7ypweK"
-            }
+            // The approved addon catalog always uses the dedicated 64TV-New project.
+            val url = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val key = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
 
             val addonsResult = addonsRepository.fetchAddonsForSection(url, key, normalized)
             val activeAddons = addonsResult.getOrNull().orEmpty()
             if (addonsResult.isFailure) {
-                android.util.Log.w("IPTVViewModel", "Failed loading public.addons ($normalized): ${addonsResult.exceptionOrNull()?.message}")
+                android.util.Log.w("IPTVViewModel", "Failed loading approved addon metadata ($normalized): ${addonsResult.exceptionOrNull()?.message}")
                 return@launch
             }
 
@@ -740,14 +875,9 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             if (it.addon.id == addonId) it.copy(state = com.example.data.AddonChannelLoadState.Loading) else it
         }
         viewModelScope.launch(Dispatchers.IO) {
-            var url = subscriptionManager.getSupabaseUrl().ifBlank { _supabaseUrl.value }
-            if (url.isBlank() || url.contains("onrender")) {
-                url = "https://nybcmlihwfubfladlgbx.supabase.co"
-            }
-            var key = subscriptionManager.getSupabaseKey().ifBlank { _supabaseKey.value }
-            if (key.isBlank()) {
-                key = "sb_publishable_z1yx7w1jrcOf4lNRuApO4g_sk7ypweK"
-            }
+            // The approved addon catalog always uses the dedicated 64TV-New project.
+            val url = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val key = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
             val updated = addonsRepository.retrySingleAddonSection(current.addon, url, key, normalized)
             targetFlow.value = targetFlow.value.map {
                 if (it.addon.id == addonId) updated else it
@@ -761,8 +891,28 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshAllActiveAddons() {
         refreshLivePlugins(force = true)
-        loadAddonsForSection("movies", forceRefresh = true)
-        loadAddonsForSection("series", forceRefresh = true)
+        if (_isAdminAuthenticated.value) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val token = adminAuthRepository.currentAccessToken()
+                if (!token.isNullOrBlank()) {
+                    val mediaCatalog = com.example.data.SupabaseMediaCatalogRepository()
+                    listOf("movies", "series").forEach { section ->
+                        val result = mediaCatalog.syncApprovedCatalog(section, token)
+                        result.onFailure { error ->
+                            android.util.Log.w(
+                                "IPTVViewModel",
+                                "Approved media catalog sync failed for $section: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+                            )
+                        }
+                    }
+                }
+                loadAddonsForSection("movies", forceRefresh = true)
+                loadAddonsForSection("series", forceRefresh = true)
+            }
+        } else {
+            loadAddonsForSection("movies", forceRefresh = true)
+            loadAddonsForSection("series", forceRefresh = true)
+        }
     }
 
     fun clearPluginMessages() {
@@ -862,6 +1012,19 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
      * Non-plugin URLs pass straight to [setNowPlaying].
      */
     fun playPluginItem(item: PlaylistItem) {
+        if (item.url.startsWith("64tv://content/")) {
+            viewModelScope.launch(Dispatchers.IO) {
+                _isResolvingPluginLink.value = true
+                _pluginPlaybackError.value = null
+                val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item)
+                _isResolvingPluginLink.value = false
+                resolved.onSuccess { playable -> setNowPlaying(playable) }
+                    .onFailure { error ->
+                        _pluginPlaybackError.value = "تعذر تشغيل هذا العمل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+                    }
+            }
+            return
+        }
         val decoded = com.example.plugins.PluginHostController.decodeRef(item.url)
         if (decoded == null) {
             setNowPlaying(item)
@@ -1045,114 +1208,60 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveAppUpdateToSupabase(versionCode: Long, url: String, adminToken: String? = null, callback: (Boolean, String) -> Unit) {
         viewModelScope.launch {
-            val sUrl = _supabaseUrl.value
-            val sKey = _supabaseKey.value
-            if (sUrl.isEmpty() || sKey.isEmpty()) {
-                callback(false, "خطأ: إعدادات Supabase غير مهيأة.")
+            val projectUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val publishableKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
+            val bearerToken = adminToken?.trim().orEmpty()
+            val cleanUpdateUrl = url.trim()
+
+            if (bearerToken.isBlank()) {
+                callback(false, "سجّل الدخول بحساب المدير قبل نشر التحديث.")
+                return@launch
+            }
+            if (versionCode < 1L || !cleanUpdateUrl.startsWith("https://", ignoreCase = true)) {
+                callback(false, "رقم الإصدار أو رابط APK غير صالح. يجب أن يبدأ الرابط بـ HTTPS.")
                 return@launch
             }
 
-            var restUrl = sUrl.removeSuffix("/")
-            if (!restUrl.contains("/rest/v1")) {
-                restUrl = "$restUrl/rest/v1"
-            }
-
+            val payload = org.json.JSONObject()
+                .put("latest_version_code", versionCode)
+                .put("update_url", cleanUpdateUrl)
             val client = okhttp3.OkHttpClient.Builder()
                 .addInterceptor(com.example.util.SecurityInterceptor())
                 .build()
-
-            val explicitToken = adminToken?.trim().orEmpty()
-            val bearerToken = when {
-                explicitToken.isNotBlank() -> explicitToken
-                isJwtToken(sKey) -> sKey
-                else -> ""
-            }
+            val request = okhttp3.Request.Builder()
+                .url("${projectUrl.removeSuffix("/")}/rest/v1/app_updates")
+                .post(
+                    payload.toString().toRequestBody(
+                        "application/json; charset=utf-8".toMediaType()
+                    )
+                )
+                .header("apikey", publishableKey)
+                .header("Authorization", "Bearer $bearerToken")
+                .header("Content-Type", "application/json")
+                .build()
 
             withContext(Dispatchers.IO) {
                 try {
-                    // Fetch to see if a row already exists in app_updates
-                    val checkBuilder = okhttp3.Request.Builder()
-                        .url("$restUrl/app_updates?select=id&limit=1")
-                        .get()
-                        .header("apikey", sKey)
-                    if (bearerToken.isNotBlank()) {
-                        checkBuilder.header("Authorization", "Bearer $bearerToken")
-                    }
-                    val checkRequest = checkBuilder.build()
-
-                    client.newCall(checkRequest).execute().use { checkResponse ->
-                        val payload = org.json.JSONObject().apply {
-                            put("latest_version_code", versionCode)
-                            put("update_url", url)
-                        }
-
-                        val mediaType = "application/json; charset=utf-8".toMediaType()
-                        val body = payload.toString().toRequestBody(mediaType)
-
-                        if (checkResponse.isSuccessful) {
-                            val responseBody = checkResponse.body?.string() ?: "[]"
-                            val array = org.json.JSONArray(responseBody)
-                            if (array.length() > 0) {
-                                // A row exists, update it! (PATCH)
-                                val existingId = array.getJSONObject(0).getLong("id")
-                                val patchBuilder = okhttp3.Request.Builder()
-                                    .url("$restUrl/app_updates?id=eq.$existingId")
-                                    .patch(body)
-                                    .header("apikey", sKey)
-                                    .header("Content-Type", "application/json")
-                                if (bearerToken.isNotBlank()) {
-                                    patchBuilder.header("Authorization", "Bearer $bearerToken")
-                                }
-                                val patchRequest = patchBuilder.build()
-
-                                client.newCall(patchRequest).execute().use { patchResponse ->
-                                    withContext(Dispatchers.Main) {
-                                        if (patchResponse.isSuccessful || patchResponse.code == 204) {
-                                            callback(true, "تم تحديث جدول app_updates بنجاح! ")
-                                        } else if (patchResponse.code == 401 || patchResponse.code == 403) {
-                                            callback(false, "رفض الخادم التعديل (HTTP ${patchResponse.code}): يلزم توكن مدير صالح أو سياسة RLS مناسبة.")
-                                        } else {
-                                            callback(false, "فشل التحديث: رمز خطأ ${patchResponse.code}")
-                                        }
-                                    }
-                                }
+                    client.newCall(request).execute().use { response ->
+                        val body = response.body?.string().orEmpty()
+                        withContext(Dispatchers.Main) {
+                            if (response.isSuccessful) {
+                                callback(true, "تم نشر تحديث التطبيق وتسجيل العملية في سجل الإدارة.")
                             } else {
-                                // No row exists, insert it! (POST)
-                                val postBuilder = okhttp3.Request.Builder()
-                                    .url("$restUrl/app_updates")
-                                    .post(body)
-                                    .header("apikey", sKey)
-                                    .header("Content-Type", "application/json")
-                                if (bearerToken.isNotBlank()) {
-                                    postBuilder.header("Authorization", "Bearer $bearerToken")
+                                val message = when (response.code) {
+                                    401 -> "انتهت جلسة المدير. سجّل الدخول مجدداً."
+                                    403 -> "الحساب لا يملك صلاحية نشر تحديث التطبيق."
+                                    429 -> "تم تجاوز حد النشر. انتظر دقيقة ثم أعد المحاولة."
+                                    else -> "تعذّر نشر التحديث (HTTP ${response.code})."
                                 }
-                                val postRequest = postBuilder.build()
-
-                                client.newCall(postRequest).execute().use { postResponse ->
-                                    withContext(Dispatchers.Main) {
-                                        if (postResponse.isSuccessful || postResponse.code == 201) {
-                                            callback(true, "تم إدراج التحديث الجديد في جدول app_updates بنجاح! ")
-                                        } else if (postResponse.code == 401 || postResponse.code == 403) {
-                                            callback(false, "رفض الخادم الإدراج (HTTP ${postResponse.code}): يلزم توكن مدير صالح أو سياسة RLS مناسبة.")
-                                        } else {
-                                            callback(false, "فشل الإدراج: رمز خطأ ${postResponse.code}")
-                                        }
-                                    }
-                                }
-                            }
-                        } else if (checkResponse.code == 401 || checkResponse.code == 403) {
-                            withContext(Dispatchers.Main) {
-                                callback(false, "رفض الخادم الوصول إلى app_updates (HTTP ${checkResponse.code}): تأكد من توكن المدير وصلاحيات RLS.")
-                            }
-                        } else {
-                            withContext(Dispatchers.Main) {
-                                callback(false, "فشل فحص الجدول: رمز خطأ ${checkResponse.code}")
+                                android.util.Log.w("IPTVViewModel", "App update publish rejected: HTTP ${response.code}, bodyLength=${body.length}")
+                                callback(false, message)
                             }
                         }
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        callback(false, "فشل الاتصال بـ Supabase: ${e.message}")
+                        callback(false, "تعذّر الاتصال بخدمة نشر التحديث.")
                     }
                 }
             }

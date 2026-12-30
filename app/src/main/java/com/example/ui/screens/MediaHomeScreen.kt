@@ -51,18 +51,16 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.example.data.AddonChannelLoadState
-import com.example.data.FreeMediaRepository
 import com.example.data.LiveAddonSection
 import com.example.data.MediaModel
 import com.example.data.PlaylistItem
 
-private val DarkBackgroundColor = Color(0xFF141414)
-private val NetflixRed = Color(0xFFE50914)
+private val DarkBackgroundColor = Color(0xFF020303)
+private val MediaAccent = Color(0xFFA66131)
 
 @Composable
 fun MediaHomeScreen(
     initialCategory: String = "ALL",
-    repository: FreeMediaRepository = remember { FreeMediaRepository() },
     onMediaClick: (MediaModel) -> Unit = {},
     onPlayMedia: (MediaModel) -> Unit = {},
     onSearchClick: () -> Unit = {},
@@ -81,19 +79,48 @@ fun MediaHomeScreen(
     var mediaList by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var myListIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    // Live TMDB Realtime Search States
+    // Live plugin-catalog search states
     var isSearchActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
 
-    LaunchedEffect(searchQuery, pluginItems) {
+    val completePluginCatalog = remember(pluginItems, addonSections) {
+        val extractedItems = addonSections.flatMap { section ->
+            (section.state as? AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
+                MediaModel(
+                    id = "cs3:${section.addon.id}:${item.id}",
+                    title = item.title,
+                    posterUrl = item.logoUrl,
+                    backdropUrl = item.logoUrl,
+                    overview = item.groupName,
+                    streamVideoUrl = item.url,
+                    type = if (item.category.equals("SERIES", ignoreCase = true)) "series" else "movie",
+                    rating = 0.0,
+                    releaseDate = "",
+                    tmdbId = 0
+                )
+            }
+        }
+        (pluginItems + extractedItems).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
+    }
+
+    // Loaded server-approved addon items are part of the complete Movies/Series catalog.
+    // Keep only loading/error/pending cards separate so content is not duplicated.
+    val pendingAddonSections = remember(addonSections) {
+        addonSections.filter { section ->
+            val loaded = section.state as? AddonChannelLoadState.Loaded
+            loaded == null || loaded.items.isEmpty()
+        }
+    }
+
+    LaunchedEffect(searchQuery, completePluginCatalog) {
         if (searchQuery.isBlank()) {
             searchResults = emptyList()
             isSearching = false
         } else {
             isSearching = true
-            searchResults = pluginItems.filter {
+            searchResults = completePluginCatalog.filter {
                 it.title.contains(searchQuery.trim(), ignoreCase = true) ||
                     it.overview.contains(searchQuery.trim(), ignoreCase = true)
             }
@@ -111,9 +138,10 @@ fun MediaHomeScreen(
 
     val listState = rememberLazyListState()
 
-    // Drive Movies & Series strictly from enabled CS3 plugins (zero static/demo/mock seeds).
-    LaunchedEffect(initialCategory, pluginItems) {
-        mediaList = pluginItems
+    // Drive Movies & Series from the full approved catalog returned by enabled plugins.
+    // This includes server-extracted addon items as well as locally loaded CS3 items.
+    LaunchedEffect(initialCategory, completePluginCatalog) {
+        mediaList = completePluginCatalog
         isLoading = false
         currentPage = 1
         canLoadMore = false
@@ -201,10 +229,10 @@ fun MediaHomeScreen(
                     }
                 }
 
-                // 1b. Independent Extracted Addon Sections (from Supabase addon-extractor)
-                if (addonSections.isNotEmpty()) {
+                // 1b. Keep loading/error/pending addon cards visible; loaded content is in the unified catalog below.
+                if (pendingAddonSections.isNotEmpty()) {
                     items(
-                        items = addonSections,
+                        items = pendingAddonSections,
                         key = { "addon_sec_${it.addon.id}" }
                     ) { section ->
                         AddonMediaSectionRow(
@@ -287,7 +315,7 @@ fun MediaHomeScreen(
                         }
                     }
 
-                    // 3. Complete Infinite Grid of All TMDB Items
+                    // 3. Complete grid of all approved plugin catalog items
                     item(key = "grid_header_title") {
                         Text(
                             text = if (isMovieCategory) "🎬 جميع الأفلام" else if (isSeriesCategory) "📺 جميع المسلسلات" else "🎥 جميع الأعمال السينمائية",
@@ -328,7 +356,7 @@ fun MediaHomeScreen(
                         }
                     }
 
-                } else if (addonSections.isEmpty()) {
+                } else if (pendingAddonSections.isEmpty()) {
                     item(key = "empty_media_notice") {
                         Box(
                             modifier = Modifier
@@ -344,7 +372,7 @@ fun MediaHomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Extension,
                                     contentDescription = null,
-                                    tint = Color(0xFFFFD700),
+                                    tint = Color(0xFFB30201),
                                     modifier = Modifier.size(52.dp)
                                 )
                                 Text(
@@ -356,7 +384,7 @@ fun MediaHomeScreen(
                                 )
                                 Text(
                                     text = "يرجى تفعيل إضافة CS3 تحتوي على هذا القسم من غرفة المدير.",
-                                    color = Color(0xFFA7AEC0),
+                                    color = Color(0xFFA6A3A4),
                                     fontSize = 13.sp,
                                     textAlign = TextAlign.Center
                                 )
@@ -376,13 +404,13 @@ fun MediaHomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CircularProgressIndicator(
-                                color = NetflixRed,
+                                color = MediaAccent,
                                 modifier = Modifier.size(24.dp),
                                 strokeWidth = 2.5.dp
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "جاري جلب المزيد من TMDB...",
+                                text = "جاري تحميل المزيد من الإضافات...",
                                 color = Color.LightGray,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
@@ -413,7 +441,7 @@ fun MediaHomeScreen(
             onBackClick = onBackClick
         )
 
-        // Live Realtime TMDB Search Overlay
+        // Live plugin-catalog search overlay
         if (isSearchActive) {
             val categoryFilter = when {
                 isMovieCategory -> "MOVIE"
@@ -425,7 +453,7 @@ fun MediaHomeScreen(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 searchResults = searchResults,
-                allCatalog = mediaList,
+                allCatalog = completePluginCatalog,
                 isSearching = isSearching,
                 onItemClick = { item ->
                     isSearchActive = false
@@ -507,7 +535,7 @@ fun TmdbSearchOverlay(
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = null,
-                        tint = NetflixRed,
+                        tint = MediaAccent,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -523,7 +551,7 @@ fun TmdbSearchOverlay(
                     onClick = onClose,
                     modifier = Modifier
                         .size(36.dp)
-                        .background(Color(0xFF222222), CircleShape)
+                        .background(Color(0xFF17110D), CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -547,7 +575,7 @@ fun TmdbSearchOverlay(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF111111))
+                        .background(Color(0xFF020303))
                         .padding(12.dp)
                 ) {
                     if (activeList.isEmpty()) {
@@ -600,7 +628,7 @@ fun TmdbSearchOverlay(
                         .width(320.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF111111))
+                        .background(Color(0xFF020303))
                         .padding(10.dp)
                 ) {
                     // Realtime Query Display Input Field at Top
@@ -609,7 +637,7 @@ fun TmdbSearchOverlay(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color(0xFF1A1A1A))
-                            .border(1.dp, Color(0xFF333333), RoundedCornerShape(8.dp))
+                            .border(1.dp, Color(0xFF58544B), RoundedCornerShape(8.dp))
                             .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Row(
@@ -619,7 +647,7 @@ fun TmdbSearchOverlay(
                         ) {
                             Text(
                                 text = if (query.isBlank()) "ابحث عن عنوان..." else "$query |",
-                                color = if (query.isBlank()) Color.Gray else Color(0xFFFFD700),
+                                color = if (query.isBlank()) Color.Gray else Color(0xFFB30201),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -628,7 +656,7 @@ fun TmdbSearchOverlay(
                             )
                             if (isSearching) {
                                 CircularProgressIndicator(
-                                    color = NetflixRed,
+                                    color = MediaAccent,
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp
                                 )
@@ -733,7 +761,7 @@ private fun TvKeyboardGrid(
                     .weight(0.9f)
                     .height(34.dp),
                 onClick = { isNumbersMode = !isNumbersMode },
-                bgColor = Color(0xFF222222)
+                bgColor = Color(0xFF17110D)
             )
 
             // Spacebar
@@ -743,7 +771,7 @@ private fun TvKeyboardGrid(
                     .weight(2.1f)
                     .height(34.dp),
                 onClick = onSpace,
-                bgColor = Color(0xFF1E1E1E)
+                bgColor = Color(0xFF17110D)
             )
         }
 
@@ -762,7 +790,7 @@ private fun TvKeyboardGrid(
                     onToggleLang()
                     isNumbersMode = false
                 },
-                bgColor = NetflixRed
+                bgColor = MediaAccent
             )
 
             // Backspace
@@ -772,7 +800,7 @@ private fun TvKeyboardGrid(
                     .weight(1f)
                     .height(34.dp),
                 onClick = onBackspace,
-                bgColor = Color(0xFF222222)
+                bgColor = Color(0xFF17110D)
             )
 
             // Clear All
@@ -782,7 +810,7 @@ private fun TvKeyboardGrid(
                     .weight(1f)
                     .height(34.dp),
                 onClick = onClear,
-                bgColor = Color(0xFF222222)
+                bgColor = Color(0xFF17110D)
             )
         }
     }
@@ -798,9 +826,9 @@ private fun TvKeyButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val currentBg = if (isFocused) NetflixRed else bgColor
+    val currentBg = if (isFocused) MediaAccent else bgColor
     val currentBorderWidth = if (isFocused) 2.dp else if (bgColor != Color.Transparent) 0.5.dp else 0.dp
-    val currentBorderColor = if (isFocused) Color(0xFFFFD700) else if (bgColor != Color.Transparent) Color(0xFF2C2C2C) else Color.Transparent
+    val currentBorderColor = if (isFocused) Color(0xFFB30201) else if (bgColor != Color.Transparent) Color(0xFF58544B) else Color.Transparent
 
     Box(
         modifier = modifier
@@ -818,7 +846,7 @@ private fun TvKeyButton(
     ) {
         Text(
             text = text,
-            color = if (isFocused) Color.White else (if (bgColor == Color.Transparent) Color(0xFFEEEEEE) else Color.White),
+            color = if (isFocused) Color.White else (if (bgColor == Color.Transparent) Color(0xFFE8E8E8) else Color.White),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
@@ -855,7 +883,7 @@ private fun TransparentAppBar(
             ) {
                 Text(
                     text = title,
-                    color = NetflixRed,
+                    color = MediaAccent,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 1.sp
@@ -871,7 +899,7 @@ private fun TransparentAppBar(
                         .tvFocus(
                             shape = RoundedCornerShape(8.dp),
                             scaleFactor = 1.10f,
-                            focusedBorderColor = Color(0xFFFFD700),
+                            focusedBorderColor = Color(0xFFB30201),
                             focusedBorderWidth = 3.dp
                         )
                 ) {
@@ -908,7 +936,7 @@ private fun TransparentAppBar(
                             .tvFocus(
                                 shape = CircleShape,
                                 scaleFactor = 1.15f,
-                                focusedBorderColor = Color(0xFFFFD700),
+                                focusedBorderColor = Color(0xFFB30201),
                                 focusedBorderWidth = 2.5.dp
                             )
                     ) {
@@ -925,7 +953,7 @@ private fun TransparentAppBar(
                     modifier = Modifier.tvFocus(
                         shape = CircleShape,
                         scaleFactor = 1.15f,
-                        focusedBorderColor = Color(0xFFFFD700),
+                        focusedBorderColor = Color(0xFFB30201),
                         focusedBorderWidth = 2.5.dp
                     )
                 ) {
@@ -945,7 +973,7 @@ private fun TransparentAppBar(
                         .tvFocus(
                             shape = CircleShape,
                             scaleFactor = 1.15f,
-                            focusedBorderColor = Color(0xFFFFD700),
+                            focusedBorderColor = Color(0xFFB30201),
                             focusedBorderWidth = 2.5.dp
                         )
                 ) {
@@ -984,7 +1012,7 @@ fun HeroBannerWidget(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF1E1E1E)),
+                        .background(Color(0xFF17110D)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1034,7 +1062,7 @@ fun HeroBannerWidget(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
-                color = NetflixRed,
+                color = MediaAccent,
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Text(
@@ -1084,7 +1112,7 @@ fun HeroBannerWidget(
                     modifier = Modifier.tvFocus(
                         shape = RoundedCornerShape(8.dp),
                         scaleFactor = 1.10f,
-                        focusedBorderColor = Color(0xFFFFD700),
+                        focusedBorderColor = Color(0xFFB30201),
                         focusedBorderWidth = 3.dp
                     )
                 ) {
@@ -1114,7 +1142,7 @@ fun HeroBannerWidget(
                     modifier = Modifier.tvFocus(
                         shape = RoundedCornerShape(8.dp),
                         scaleFactor = 1.10f,
-                        focusedBorderColor = Color(0xFFFFD700),
+                        focusedBorderColor = Color(0xFFB30201),
                         focusedBorderWidth = 3.dp
                     )
                 ) {
@@ -1177,7 +1205,7 @@ fun MovieCardItem(
             .tvFocus(
                 shape = RoundedCornerShape(12.dp),
                 scaleFactor = 1.16f,
-                focusedBorderColor = Color(0xFFFFD700),
+                focusedBorderColor = Color(0xFFB30201),
                 focusedBorderWidth = 3.5.dp,
                 elevationDp = 18.dp
             )
@@ -1188,12 +1216,12 @@ fun MovieCardItem(
                 onClick()
             },
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E28))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF151520))
+                .background(Color(0xFF17110D))
         ) {
             AsyncImage(
                 model = media.posterUrl,
@@ -1230,7 +1258,7 @@ fun MovieCardItem(
                     if (media.rating > 0.0) {
                         Text(
                             text = "★ ${media.rating}",
-                            color = Color(0xFFFFD700),
+                            color = Color(0xFFB30201),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1317,12 +1345,12 @@ private fun ShimmerCategoryRow(shimmerBrush: Brush) {
 }
 
 @Composable
-private fun AddonMediaSectionRow(
+fun AddonMediaSectionRow(
     section: LiveAddonSection,
     onRetryAddon: ((String) -> Unit)?,
     onPlayAddonItem: ((PlaylistItem) -> Unit)?
 ) {
-    val accentGold = Color(0xFFFFD700)
+    val accentGold = Color(0xFFB30201)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1368,7 +1396,7 @@ private fun AddonMediaSectionRow(
             is AddonChannelLoadState.Loading -> {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1F1F24),
+                    color = Color(0xFF17110D),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1395,7 +1423,7 @@ private fun AddonMediaSectionRow(
             is AddonChannelLoadState.PendingSource -> {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1C1E26),
+                    color = Color(0xFF17110D),
                     border = BorderStroke(1.dp, accentGold.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1427,7 +1455,7 @@ private fun AddonMediaSectionRow(
                                 if (state.message.isNotBlank() && state.message != "بانتظار ربط مصدر الإضافة") {
                                     Text(
                                         text = state.message,
-                                        color = Color(0xFF9CA3AF),
+                                        color = Color(0xFFA6A3A4),
                                         fontSize = 11.sp,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
@@ -1441,7 +1469,7 @@ private fun AddonMediaSectionRow(
                                 onClick = { onRetryAddon(section.addon.id) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = accentGold,
-                                    contentColor = Color(0xFF111111)
+                                    contentColor = Color(0xFF020303)
                                 ),
                                 shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -1475,8 +1503,8 @@ private fun AddonMediaSectionRow(
             is AddonChannelLoadState.Error -> {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF28191B),
-                    border = BorderStroke(1.dp, NetflixRed.copy(alpha = 0.45f)),
+                    color = Color(0xFF512D1B),
+                    border = BorderStroke(1.dp, MediaAccent.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -1511,7 +1539,7 @@ private fun AddonMediaSectionRow(
                                 onClick = { onRetryAddon(section.addon.id) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = accentGold,
-                                    contentColor = Color(0xFF111111)
+                                    contentColor = Color(0xFF020303)
                                 ),
                                 shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -1537,19 +1565,35 @@ private fun AddonMediaSectionRow(
             }
 
             is AddonChannelLoadState.Loaded -> {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(
-                        items = state.items,
-                        key = { "${section.addon.id}_${it.id}_${it.url.hashCode()}" }
-                    ) { item ->
-                        AddonMediaPosterCard(
-                            item = item,
-                            sectionTitle = section.displayTitle,
-                            onClick = { onPlayAddonItem?.invoke(item) }
+                if (state.items.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF17110D),
+                        border = BorderStroke(1.dp, accentGold.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "لا يوجد محتوى متاح في هذا القسم حالياً",
+                            color = Color.LightGray,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                         )
+                    }
+                } else {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(
+                            items = state.items,
+                            key = { "${section.addon.id}_${it.id}_${it.url.hashCode()}" }
+                        ) { item ->
+                            AddonMediaPosterCard(
+                                item = item,
+                                sectionTitle = section.displayTitle,
+                                onClick = { onPlayAddonItem?.invoke(item) }
+                            )
+                        }
                     }
                 }
             }
@@ -1566,7 +1610,7 @@ private fun AddonMediaPosterCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF202026),
+        color = Color(0xFF17110D),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         modifier = Modifier
             .width(136.dp)
@@ -1574,7 +1618,7 @@ private fun AddonMediaPosterCard(
             .tvFocus(
                 shape = RoundedCornerShape(10.dp),
                 scaleFactor = 1.06f,
-                focusedBorderColor = Color(0xFFFFD700),
+                focusedBorderColor = Color(0xFFB30201),
                 focusedBorderWidth = 2.5.dp
             )
     ) {
@@ -1583,7 +1627,7 @@ private fun AddonMediaPosterCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(110.dp)
-                    .background(Color(0xFF15151A)),
+                    .background(Color(0xFF17110D)),
                 contentAlignment = Alignment.Center
             ) {
                 if (item.logoUrl.isNotBlank()) {
@@ -1617,7 +1661,7 @@ private fun AddonMediaPosterCard(
                 if (item.groupName.isNotBlank() && !item.groupName.equals(sectionTitle, true)) {
                     Text(
                         text = item.groupName,
-                        color = Color(0xFF9CA3AF),
+                        color = Color(0xFFA6A3A4),
                         fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

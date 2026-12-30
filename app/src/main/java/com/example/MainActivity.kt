@@ -7,8 +7,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
@@ -357,6 +364,7 @@ class MainActivity : ComponentActivity() {
                 var isAdLoading by remember { mutableStateOf(false) }
                 var pendingCategoryToNavigate by remember { mutableStateOf<String?>(null) }
                 val isUserLoggedIn by viewModel.isLoggedIn.collectAsState()
+                val isAdminAuthenticated by viewModel.isAdminAuthenticated.collectAsState()
 
                 // In-memory navigation backstack manager using atomic state transitions
                 val activeUsername by viewModel.username.collectAsState()
@@ -364,7 +372,7 @@ class MainActivity : ComponentActivity() {
                 var navigationStack by remember {
                     mutableStateOf<List<AppScreen>>(
                         if (isUserLoggedIn) {
-                            if (activeUsername.trim().equals("hama", ignoreCase = true) || activeUsername.trim().equals("admin", ignoreCase = true)) {
+                            if (isAdminAuthenticated) {
                                 listOf(AppScreen.Dashboard, AppScreen.AdminPanel)
                             } else {
                                 listOf(AppScreen.Dashboard)
@@ -376,10 +384,9 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Automatically synchronize navigation flow with login status securely
-                androidx.compose.runtime.LaunchedEffect(isUserLoggedIn, activeUsername) {
+                androidx.compose.runtime.LaunchedEffect(isUserLoggedIn, isAdminAuthenticated, activeUsername) {
                     if (isUserLoggedIn) {
-                        val cleanName = activeUsername.trim()
-                        if (cleanName.equals("hama", ignoreCase = true) || cleanName.equals("admin", ignoreCase = true)) {
+                        if (isAdminAuthenticated) {
                             if (!navigationStack.contains(AppScreen.AdminPanel)) {
                                 navigationStack = listOf(AppScreen.Dashboard, AppScreen.AdminPanel)
                             }
@@ -613,7 +620,8 @@ class MainActivity : ComponentActivity() {
                     } else {
                         // 1. Core Screen Workspace Routing
                         val isPlayingActive = nowPlaying != null
-                        Box(
+                        AnimatedContent(
+                            targetState = currentScreen,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(
@@ -624,9 +632,24 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         Modifier
                                     }
-                                )
-                        ) {
-                            when (currentScreen) {
+                                ),
+                            transitionSpec = {
+                                (slideInHorizontally(
+                                    animationSpec = tween(durationMillis = 2200)
+                                ) { fullWidth -> fullWidth / 5 } +
+                                    fadeIn(animationSpec = tween(durationMillis = 2200)) +
+                                    scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 2200)))
+                                    .togetherWith(
+                                        slideOutHorizontally(
+                                            animationSpec = tween(durationMillis = 2200)
+                                        ) { fullWidth -> -fullWidth / 5 } +
+                                            fadeOut(animationSpec = tween(durationMillis = 2200)) +
+                                            scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 2200))
+                                    )
+                            },
+                            label = "64tv_screen_transition"
+                        ) { screen ->
+                            when (screen) {
                                 is AppScreen.Dashboard -> {
                                     DashboardScreen(
                                         viewModel = viewModel,
@@ -650,10 +673,10 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 is AppScreen.MediaHome -> {
-                                    val isSeriesRoute = currentScreen.category.equals("SERIES", ignoreCase = true) ||
-                                        currentScreen.category.equals("TV", ignoreCase = true)
-                                    val isMovieRoute = currentScreen.category.equals("MOVIE", ignoreCase = true) ||
-                                        currentScreen.category.equals("MOVIES", ignoreCase = true)
+                                    val isSeriesRoute = screen.category.equals("SERIES", ignoreCase = true) ||
+                                        screen.category.equals("TV", ignoreCase = true)
+                                    val isMovieRoute = screen.category.equals("MOVIE", ignoreCase = true) ||
+                                        screen.category.equals("MOVIES", ignoreCase = true)
                                     val addonSectionKey = if (isSeriesRoute) "series" else "movies"
                                     val movieAddons by viewModel.movieAddonSections.collectAsState()
                                     val seriesAddons by viewModel.seriesAddonSections.collectAsState()
@@ -669,7 +692,7 @@ class MainActivity : ComponentActivity() {
                                         isMovieRoute -> pluginMovies
                                         else -> (pluginMovies + pluginSeries).distinctBy { it.id }
                                     }
-                                    LaunchedEffect(currentScreen.category) {
+                                    LaunchedEffect(screen.category) {
                                         if (isSeriesRoute || !isMovieRoute) {
                                             viewModel.loadAddonsForSection("series", forceRefresh = false)
                                         }
@@ -678,7 +701,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     MediaHomeScreen(
-                                        initialCategory = currentScreen.category,
+                                        initialCategory = screen.category,
                                         onMediaClick = { media ->
                                             navigationStack = navigationStack + AppScreen.MediaDetails(media)
                                         },
@@ -740,13 +763,26 @@ class MainActivity : ComponentActivity() {
                                 }
                                 is AppScreen.MediaDetails -> {
                                     com.example.ui.screens.MediaDetailsScreen(
-                                        media = currentScreen.media,
+                                        media = screen.media,
                                         onWatchNow = { media, streamUrl, title ->
-                                            viewModel.setNowPlaying(null)
-                                            navigationStack = navigationStack + AppScreen.Player(
-                                                title = if (title.isNotBlank()) title else media.title,
-                                                streamUrl = if (streamUrl.isNotBlank()) streamUrl else media.streamVideoUrl
-                                            )
+                                            val selectedUrl = if (streamUrl.isNotBlank()) streamUrl else media.streamVideoUrl
+                                            if (selectedUrl.startsWith("64tv://content/")) {
+                                                viewModel.playPluginItem(
+                                                    PlaylistItem(
+                                                        id = media.id.hashCode(),
+                                                        title = if (title.isNotBlank()) title else media.title,
+                                                        url = selectedUrl,
+                                                        logoUrl = media.posterUrl,
+                                                        category = if (media.type.equals("series", true)) "SERIES" else "MOVIE"
+                                                    )
+                                                )
+                                            } else {
+                                                viewModel.setNowPlaying(null)
+                                                navigationStack = navigationStack + AppScreen.Player(
+                                                    title = if (title.isNotBlank()) title else media.title,
+                                                    streamUrl = selectedUrl
+                                                )
+                                            }
                                         },
                                         onBack = performBackNavigation,
                                         loadPluginSeriesDetails = { refUrl ->
@@ -760,7 +796,7 @@ class MainActivity : ComponentActivity() {
                                 is AppScreen.CategoryList -> {
                                     CategoryListScreen(
                                         viewModel = viewModel,
-                                        categoryName = currentScreen.category,
+                                        categoryName = screen.category,
                                         onBack = performBackNavigation
                                     )
                                 }
@@ -788,8 +824,8 @@ class MainActivity : ComponentActivity() {
 
                                 is AppScreen.PlatformWebView -> {
                                     PlatformWebViewScreen(
-                                        platformName = currentScreen.platformName,
-                                        url = currentScreen.url,
+                                        platformName = screen.platformName,
+                                        url = screen.url,
                                         viewModel = viewModel,
                                         onBack = performBackNavigation
                                     )
@@ -797,8 +833,8 @@ class MainActivity : ComponentActivity() {
 
                                  is AppScreen.Player -> {
                                     com.example.ui.screens.PlayerScreen(
-                                        title = currentScreen.title,
-                                        streamUrl = currentScreen.streamUrl,
+                                        title = screen.title,
+                                        streamUrl = screen.streamUrl,
                                         onBack = performBackNavigation
                                     )
                                 }
@@ -809,8 +845,22 @@ class MainActivity : ComponentActivity() {
                         // Seamlessly slides onto the screen whenever 'nowPlaying' has active media item
                         AnimatedVisibility(
                             visible = nowPlaying != null,
-                            enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-                            exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+                            enter = fadeIn(animationSpec = tween(durationMillis = 2200)) +
+                                slideInVertically(
+                                    animationSpec = tween(durationMillis = 2200)
+                                ) { fullHeight -> fullHeight / 8 } +
+                                scaleIn(
+                                    initialScale = 0.97f,
+                                    animationSpec = tween(durationMillis = 2200)
+                                ),
+                            exit = fadeOut(animationSpec = tween(durationMillis = 2200)) +
+                                slideOutVertically(
+                                    animationSpec = tween(durationMillis = 2200)
+                                ) { fullHeight -> fullHeight / 8 } +
+                                scaleOut(
+                                    targetScale = 1.02f,
+                                    animationSpec = tween(durationMillis = 2200)
+                                ),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             lastActiveChannel?.let { activeChannel ->
@@ -1138,9 +1188,9 @@ fun SplashScreen(onDismiss: () -> Unit) {
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF030A21),
-                        Color(0xFF0B1B4A),
-                        Color(0xFF020719)
+                        Color(0xFF211B32),
+                        Color(0xFF110F1B),
+                        Color(0xFF07070B)
                     )
                 )
             ),
@@ -1156,7 +1206,7 @@ fun SplashScreen(onDismiss: () -> Unit) {
                 modifier = Modifier
                     .size(160.dp)
                     .clip(CircleShape)
-                    .border(2.5.dp, Brush.sweepGradient(listOf(Color(0xFFFFD700), Color(0xFFFF8800), Color(0xFFFFD700))), CircleShape),
+                    .border(2.5.dp, Brush.sweepGradient(listOf(Color(0xFFA78BFA), Color(0xFFC4B5FD), Color(0xFFA78BFA))), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -1193,7 +1243,7 @@ fun SplashScreen(onDismiss: () -> Unit) {
             
             // Premium loader indicator
             androidx.compose.material3.CircularProgressIndicator(
-                color = Color(0xFFE50914),
+                color = Color(0xFFA78BFA),
                 strokeWidth = 3.dp,
                 modifier = Modifier.size(24.dp)
             )
@@ -1216,9 +1266,9 @@ fun OfflineScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF0D0202),
+                        Color(0xFF211B32),
                         Color(0xFF030718),
-                        Color(0xFF0F0404)
+                        Color(0xFF07070B)
                     )
                 )
             )
@@ -1229,21 +1279,21 @@ fun OfflineScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .widthIn(max = 500.dp)
-                .background(Color(0xFF0C163C).copy(alpha = 0.96f), RoundedCornerShape(20.dp))
-                .border(2.dp, Color(0xFFE50914), RoundedCornerShape(20.dp))
+                .background(Color(0xFF181522).copy(alpha = 0.96f), RoundedCornerShape(20.dp))
+                .border(2.dp, Color(0xFFA78BFA), RoundedCornerShape(20.dp))
                 .padding(28.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFE50914).copy(alpha = 0.15f)),
+                    .background(Color(0xFFA78BFA).copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Warning,
                     contentDescription = null,
-                    tint = Color(0xFFE50914),
+                    tint = Color(0xFFA78BFA),
                     modifier = Modifier.size(42.dp)
                 )
             }
@@ -1274,8 +1324,8 @@ fun OfflineScreen(
                 onClick = onRetry,
                 enabled = !isChecking,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFE50914),
-                    disabledContainerColor = Color(0xFF602020)
+                    containerColor = Color(0xFFA78BFA),
+                    disabledContainerColor = Color(0xFF34234D)
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
