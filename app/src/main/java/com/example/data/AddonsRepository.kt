@@ -90,17 +90,16 @@ class AddonsRepository(private val playlistRepository: PlaylistRepository) {
             return@withContext Result.failure(Exception("إعدادات Supabase غير مكتملة"))
         }
         val baseUrl = cleanBaseUrl(supabaseUrl)
-        val encodedSection = URLEncoder.encode(section.trim().lowercase(), "UTF-8")
-        val endpoint = "$baseUrl/rest/v1/addons" +
-            "?select=id,slug,name,description,icon_url,target_section,group_title,source_type,is_approved,is_active,is_enabled_global,sort_order" +
-            "&is_approved=eq.true&is_active=eq.true&is_enabled_global=eq.true&target_section=eq.$encodedSection&order=sort_order.asc"
+        val endpoint = "$baseUrl/rest/v1/rpc/get_public_addon_metadata"
+        val payload = JSONObject().put("p_section", section.trim().lowercase())
 
         try {
             val reqBuilder = Request.Builder()
                 .url(endpoint)
-                .get()
+                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .header("Accept", "application/json")
                 .header("Accept-Charset", "utf-8")
+                .header("Content-Type", "application/json; charset=utf-8")
                 .header("apikey", supabaseKey)
             if (supabaseKey.startsWith("eyJ") && supabaseKey.count { it == '.' } == 2) {
                 reqBuilder.header("Authorization", "Bearer $supabaseKey")
