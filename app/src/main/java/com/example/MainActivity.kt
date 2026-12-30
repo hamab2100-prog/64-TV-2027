@@ -635,16 +635,16 @@ class MainActivity : ComponentActivity() {
                                 ),
                             transitionSpec = {
                                 (slideInHorizontally(
-                                    animationSpec = tween(durationMillis = 2200)
+                                    animationSpec = tween(durationMillis = 320)
                                 ) { fullWidth -> fullWidth / 5 } +
-                                    fadeIn(animationSpec = tween(durationMillis = 2200)) +
-                                    scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 2200)))
+                                    fadeIn(animationSpec = tween(durationMillis = 320)) +
+                                    scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 320)))
                                     .togetherWith(
                                         slideOutHorizontally(
-                                            animationSpec = tween(durationMillis = 2200)
+                                            animationSpec = tween(durationMillis = 320)
                                         ) { fullWidth -> -fullWidth / 5 } +
-                                            fadeOut(animationSpec = tween(durationMillis = 2200)) +
-                                            scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 2200))
+                                            fadeOut(animationSpec = tween(durationMillis = 320)) +
+                                            scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 320))
                                     )
                             },
                             label = "64tv_screen_transition"
@@ -845,21 +845,21 @@ class MainActivity : ComponentActivity() {
                         // Seamlessly slides onto the screen whenever 'nowPlaying' has active media item
                         AnimatedVisibility(
                             visible = nowPlaying != null,
-                            enter = fadeIn(animationSpec = tween(durationMillis = 2200)) +
+                            enter = fadeIn(animationSpec = tween(durationMillis = 380)) +
                                 slideInVertically(
-                                    animationSpec = tween(durationMillis = 2200)
+                                    animationSpec = tween(durationMillis = 380)
                                 ) { fullHeight -> fullHeight / 8 } +
                                 scaleIn(
                                     initialScale = 0.97f,
-                                    animationSpec = tween(durationMillis = 2200)
+                                    animationSpec = tween(durationMillis = 380)
                                 ),
-                            exit = fadeOut(animationSpec = tween(durationMillis = 2200)) +
+                            exit = fadeOut(animationSpec = tween(durationMillis = 380)) +
                                 slideOutVertically(
-                                    animationSpec = tween(durationMillis = 2200)
+                                    animationSpec = tween(durationMillis = 380)
                                 ) { fullHeight -> fullHeight / 8 } +
                                 scaleOut(
                                     targetScale = 1.02f,
-                                    animationSpec = tween(durationMillis = 2200)
+                                    animationSpec = tween(durationMillis = 380)
                                 ),
                             modifier = Modifier.fillMaxSize()
                         ) {
