@@ -3,9 +3,16 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -452,7 +459,19 @@ fun AdminPanelScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                when (activeTab) {
+                AnimatedContent(
+                    targetState = activeTab,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(durationMillis = 2200)) +
+                            slideInVertically(animationSpec = tween(durationMillis = 2200)) { height -> height / 10 })
+                            .togetherWith(
+                                fadeOut(animationSpec = tween(durationMillis = 2200)) +
+                                    slideOutVertically(animationSpec = tween(durationMillis = 2200)) { height -> -height / 10 }
+                            )
+                    },
+                    label = "admin_section_cinematic_transition"
+                ) { selectedTab ->
+                    when (selectedTab) {
                     AdminSectionTab.UPDATES -> {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -676,6 +695,7 @@ fun AdminPanelScreen(
                             onDeletePlugin = { id -> viewModel.deletePlugin(id) },
                             onOpenSupabaseAddons = { showAddonsScreen = true }
                         )
+                    }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
