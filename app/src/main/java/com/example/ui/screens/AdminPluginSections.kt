@@ -911,13 +911,21 @@ internal fun AdminLiveChannelsSection(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        onClick = {\n                            ChannelVisibilityStore.setAllVisible(context, channels.map { it.title }, true)\n                            visibilityByTitle.keys.toList().forEach { visibilityByTitle[it] = true }\n                        },
+                        onClick = {
+                            ChannelVisibilityStore.setAllVisible(context, channels.map { it.title }, true)
+                            visibilityByTitle.keys.toList().forEach { visibilityByTitle[it] = true }
+                            visibleCount = channels.size
+                        },
                         enabled = !isBusy && channels.isNotEmpty(),
                         modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.7f))
                     ) { Text("إظهار الكل", color = AdminGold, fontWeight = FontWeight.Bold) }
                     OutlinedButton(
-                        onClick = {\n                            ChannelVisibilityStore.setAllVisible(context, channels.map { it.title }, false)\n                            visibilityByTitle.keys.toList().forEach { visibilityByTitle[it] = false }\n                        },
+                        onClick = {
+                            ChannelVisibilityStore.setAllVisible(context, channels.map { it.title }, false)
+                            visibilityByTitle.keys.toList().forEach { visibilityByTitle[it] = false }
+                            visibleCount = 0
+                        },
                         enabled = !isBusy && channels.isNotEmpty(),
                         modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminDangerRed.copy(alpha = 0.7f))
@@ -962,7 +970,12 @@ internal fun AdminLiveChannelsSection(
                                 color = if (visible) AdminSuccessGreen else AdminTextMuted, fontSize = 10.sp)
                             Switch(
                                 checked = visible,
-                                onCheckedChange = {\n                                    ChannelVisibilityStore.setVisible(context, channel.title, it)\n                                    visibilityByTitle[channel.title] = it\n                                },
+                                onCheckedChange = {
+                                    val wasVisible = visibilityByTitle[channel.title] ?: true
+                                    if (wasVisible != it) visibleCount += if (it) 1 else -1
+                                    ChannelVisibilityStore.setVisible(context, channel.title, it)
+                                    visibilityByTitle[channel.title] = it
+                                },
                                 enabled = !isBusy,
                                 modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp)).testTag("admin_channel_visibility_${channel.id}")
                             )
