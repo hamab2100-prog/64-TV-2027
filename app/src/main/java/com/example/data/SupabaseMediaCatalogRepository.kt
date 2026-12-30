@@ -27,7 +27,7 @@ class SupabaseMediaCatalogRepository {
         .followRedirects(false)
         .build()
 
-    suspend fun resolveContent(item: PlaylistItem): Result<PlaylistItem> = withContext(Dispatchers.IO) {
+    suspend fun resolveContent(item: PlaylistItem, accessToken: String): Result<PlaylistItem> = withContext(Dispatchers.IO) {
         try {
             val contentId = item.url.removePrefix("64tv://content/").substringBefore('?')
             require(item.url.startsWith("64tv://content/") &&
