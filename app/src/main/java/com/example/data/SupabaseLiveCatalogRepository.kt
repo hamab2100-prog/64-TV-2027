@@ -35,8 +35,8 @@ data class SupabasePlaybackServer(
 
 /**
  * The Supabase catalog is the source of truth for Live TV.
- * Stream URLs are never fetched from the public catalog; they are resolved
- * only after the viewer selects a channel, through a short-lived opaque token.
+ * The public catalog contains no source URLs. A selected channel is resolved
+ * through a short-lived opaque token; CS3 references are then executed locally.
  */
 class SupabaseLiveCatalogRepository {
 
@@ -223,7 +223,6 @@ class SupabaseLiveCatalogRepository {
     private fun postPlayback(payload: JSONObject): JSONObject {
         val request = Request.Builder()
             .url("$baseUrl/functions/v1/playback-api")
-            .header("apikey", apiKey)
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("apikey", apiKey)
             .header("Content-Type", "application/json")
