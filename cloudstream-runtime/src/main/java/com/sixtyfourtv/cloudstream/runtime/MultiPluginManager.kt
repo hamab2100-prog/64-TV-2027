@@ -134,6 +134,11 @@ class AndroidCs3ProviderLoader(
                 val instance = clazz.getDeclaredConstructor().newInstance()
                 val plugin = instance as? BasePlugin
                     ?: throw IllegalStateException("$pluginClassName does not extend BasePlugin")
+                if (manifest.requiresResources && plugin !is Plugin) {
+                    throw IllegalStateException(
+                        "هذه الإضافة تعلن requiresResources=true لكنها لا تطبق واجهة CloudStream Plugin اللازمة لربط موارد Android."
+                    )
+                }
                 plugin.filename = record.pluginId
                 loadedPlugins[record.pluginId] = plugin
 
