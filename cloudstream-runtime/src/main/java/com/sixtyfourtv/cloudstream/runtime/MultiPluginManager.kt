@@ -611,27 +611,36 @@ class MultiPluginManager(
                     syncComplete = true
                 )
 
-                // Persist non-empty sections atomically to cache (metadata only).
                 val nowMs = System.currentTimeMillis()
-                for ((section, items) in sectionBuckets) {
-                    if (items.isNotEmpty()) {
+                runtimeDetectedSections.addAll(sectionBuckets.keys)
+                val previousSnapshots = _states.value[record.pluginId]?.sections.orEmpty()
+                // A partial refresh must not replace a previously complete catalog with only
+                // the subset fetched before one provider/page failed.
+                val snapshotsToPersist = if (partialErrors > 0) {
+                    mergeSnapshotsPreservingPartial(previousSnapshots, finalSnapshots)
+                } else {
+                    finalSnapshots
+                }
+
+                // Persist the merged snapshot so successful partial results do not erase cache.
+                for ((section, snapshot) in snapshotsToPersist) {
+                    if (snapshot.items.isNotEmpty()) {
                         cacheStore.write(
                             PluginCacheEnvelope(
                                 pluginId = record.pluginId,
                                 sha256 = record.sha256,
                                 section = section,
                                 updatedAtMs = nowMs,
-                                syncComplete = true,
-                                pagesFetched = sectionPages[section] ?: 1,
-                                items = items.toList()
+                                syncComplete = snapshot.syncComplete,
+                                pagesFetched = snapshot.pagesFetched,
+                                items = snapshot.items
                             )
                         )
                     }
                 }
 
-                runtimeDetectedSections.addAll(sectionBuckets.keys)
                 updateState(record) { prev ->
-                    val merged = if (finalSnapshots.isNotEmpty()) finalSnapshots else prev.sections
+                    val merged = if (snapshotsToPersist.isNotEmpty()) snapshotsToPersist else prev.sections
                     prev.copy(
                         stage = if (finalCount == 0 && partialErrors > 0) PluginLoadStage.ERROR else PluginLoadStage.READY,
                         sections = merged,
@@ -1137,6 +1146,36 @@ class MultiPluginManager(
         }
     }
 
+    private fun mergeSnapshotsPreservingPartial(
+        previous: Map<PluginSectionKey, PluginSectionSnapshot>,
+        incoming: Map<PluginSectionKey, PluginSectionSnapshot>
+    ): Map<PluginSectionKey, PluginSectionSnapshot> {
+        if (incoming.isEmpty()) return previous
+        val merged = previous.toMutableMap()
+        incoming.forEach { (section, fresh) ->
+            val cached = previous[section]
+            if (cached == null) {
+                merged[section] = fresh
+            } else {
+                val uniqueItems = linkedMapOf<String, PluginCatalogItem>()
+                fresh.items.forEach { item ->
+                    uniqueItems[canonicalDedupeKey(section, item.itemUrl, item.title, item.categoryName)] = item
+                }
+                cached.items.forEach { item ->
+                    uniqueItems.putIfAbsent(
+                        canonicalDedupeKey(section, item.itemUrl, item.title, item.categoryName),
+                        item
+                    )
+                }
+                merged[section] = fresh.copy(
+                    items = uniqueItems.values.toList(),
+                    syncComplete = false,
+                    pagesFetched = maxOf(fresh.pagesFetched, cached.pagesFetched)
+                )
+            }
+        }
+        return merged
+    }
     private fun mergeSnapshotsPreservingFallback(
         previous: Map<PluginSectionKey, PluginSectionSnapshot>,
         incoming: Map<PluginSectionKey, PluginSectionSnapshot>
