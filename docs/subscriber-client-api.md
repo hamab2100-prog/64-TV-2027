@@ -84,4 +84,4 @@ Only the existing Admin Room session may call `POST /functions/v1/subscriber-adm
 - `accounts.set_content`
 - `accounts.reset_password`
 
-The account creation flow stores credentials in Supabase Auth; the application database stores only the username, plan, status, expiry, and selected content IDs. The administrator must communicate the chosen username and password to the subscriber through a separate trusted channel.
+The administrator API stores a salted PBKDF2-SHA256 password hash (310,000 iterations) and salt, never the original password. Subscriber sessions are random opaque tokens; only their SHA-256 hashes are stored. The administrator must communicate the chosen username and initial password to the subscriber through a separate trusted channel.
