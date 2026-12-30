@@ -28,8 +28,25 @@ function key(envName: string, legacyName: string): string {
 const normalizeUsername = (value: unknown) => String(value ?? "").trim().toLowerCase();
 const usernamePattern = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 const plans = new Set(["month_1", "months_3", "months_6", "year_1", "lifetime"]);
-function syntheticEmail(username: string) {
-  return username + "@subscriber.64tv.invalid";
+const PASSWORD_ITERATIONS = 310000;
+function randomHex(bytes: number) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)))
+    .map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+function fromHex(value: string) {
+  const out = new Uint8Array(value.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(value.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+async function derivePasswordHash(password: string, saltHex: string, iterations = PASSWORD_ITERATIONS) {
+  const material = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: fromHex(saltHex), iterations, hash: "SHA-256" },
+    material, 256,
+  );
+  return Array.from(new Uint8Array(bits)).map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 function expiryFor(plan: string): string | null {
   if (plan === "lifetime") return null;
@@ -176,18 +193,16 @@ Deno.serve(async (req: Request) => {
       const { data: existing } = await db.from("subscriber_accounts").select("user_id").eq("username", username).maybeSingle();
       if (existing) return reply(409, { ok: false, error: "username_already_exists" });
 
-      const { data: created, error: createError } = await db.auth.admin.createUser({
-        email: syntheticEmail(username),
-        password,
-        email_confirm: true,
-        user_metadata: { display_name: username },
-      });
-      if (createError || !created.user) return reply(409, { ok: false, error: "account_creation_failed" });
-
-      const userId = created.user.id;
+      const userId = crypto.randomUUID();
+      const passwordSalt = randomHex(16);
+      const passwordIterations = PASSWORD_ITERATIONS;
+      const passwordHash = await derivePasswordHash(password, passwordSalt, passwordIterations);
       const { data: account, error: accountError } = await db.from("subscriber_accounts").insert({
         user_id: userId,
         username,
+        password_hash: passwordHash,
+        password_salt: passwordSalt,
+        password_iterations: passwordIterations,
         subscription_plan: plan,
         status: "active",
         expires_at: expiryFor(plan),
@@ -195,7 +210,6 @@ Deno.serve(async (req: Request) => {
       }).select("user_id,username,subscription_plan,status,starts_at,expires_at,created_at,updated_at,last_login_at").single();
 
       if (accountError || !account) {
-        await db.auth.admin.deleteUser(userId);
         return reply(409, { ok: false, error: "account_creation_failed" });
       }
       const { data: entitlements, error: entitlementError } = await db.rpc("replace_subscriber_entitlements", {
@@ -204,7 +218,7 @@ Deno.serve(async (req: Request) => {
         p_media_content_ids: mediaIds,
       });
       if (entitlementError) {
-        await db.auth.admin.deleteUser(userId);
+        await db.from("subscriber_accounts").delete().eq("user_id", userId);
         return reply(400, { ok: false, error: "invalid_content_selection" });
       }
       await db.rpc("log_64tv_security_event", {
@@ -256,8 +270,18 @@ Deno.serve(async (req: Request) => {
       const userId = String(payload.user_id ?? "");
       const password = String(payload.password ?? "");
       if (password.length < 8 || password.length > 128) return reply(400, { ok: false, error: "invalid_password" });
-      const { error } = await db.auth.admin.updateUserById(userId, { password });
+      const passwordSalt = randomHex(16);
+      const passwordIterations = PASSWORD_ITERATIONS;
+      const passwordHash = await derivePasswordHash(password, passwordSalt, passwordIterations);
+      const { error } = await db.from("subscriber_accounts").update({
+        password_hash: passwordHash,
+        password_salt: passwordSalt,
+        password_iterations: passwordIterations,
+        updated_at: new Date().toISOString(),
+      }).eq("user_id", userId);
       if (error) return reply(400, { ok: false, error: "password_update_failed" });
+      await db.from("subscriber_sessions").update({ revoked_at: new Date().toISOString() })
+        .eq("user_id", userId).is("revoked_at", null);
       return reply(200, { ok: true });
     }
 
