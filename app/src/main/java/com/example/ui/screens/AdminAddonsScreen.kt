@@ -100,7 +100,7 @@ fun AdminAddonsScreen(
 ) {
     BackHandler { onBack() }
     val scope = rememberCoroutineScope()
-    val gold = Color(0xFFFFD700)
+    val gold = Color(0xFFB66DFF)
     val client = remember(adminAccessToken, supabaseAnonKey) {
         adminAccessToken?.takeIf { it.isNotBlank() }?.let { SupabaseAdminCatalogClient(supabaseAnonKey, it) }
     }
@@ -170,7 +170,7 @@ fun AdminAddonsScreen(
         isLoading = false
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF050505)).padding(14.dp),
+    Column(Modifier.fillMaxSize().background(Color(0xFF07030F)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = onBack) {
@@ -193,8 +193,8 @@ fun AdminAddonsScreen(
         }
 
         if (!showChannelCatalog) {
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111111)),
-            shape = RoundedCornerShape(14.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF160D25)),
+            shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("إضافة مستودع JSON", color = gold, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = repositoryName, onValueChange = { repositoryName = it },
@@ -228,8 +228,8 @@ fun AdminAddonsScreen(
         status?.let { Text(it, color = Color(0xFF8FE3A1), fontSize = 12.sp) }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111111)),
-            shape = RoundedCornerShape(14.dp)
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF160D25)),
+            shape = RoundedCornerShape(18.dp)
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(12.dp),
@@ -272,7 +272,7 @@ fun AdminAddonsScreen(
             ) {
                 items(liveChannels, key = { it.id }) { channel ->
                     var categoryMenu by remember(channel.id) { mutableStateOf(false) }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151515))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230))) {
                         Column(
                             Modifier.fillMaxWidth().padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -290,7 +290,7 @@ fun AdminAddonsScreen(
                                 Button(
                                     onClick = { categoryMenu = true },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF242424), contentColor = gold
+                                        containerColor = Color(0xFF2A1940), contentColor = gold
                                     )
                                 ) { Text("تغيير التصنيف") }
                                 DropdownMenu(
@@ -337,7 +337,7 @@ fun AdminAddonsScreen(
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFF242424), contentColor = Color.LightGray
+                                            containerColor = Color(0xFF2A1940), contentColor = Color.LightGray
                                         )
                                     ) { Text("إعادة تلقائي") }
                                 }
@@ -350,7 +350,7 @@ fun AdminAddonsScreen(
         Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold)
         LazyColumn(Modifier.weight(0.8f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(repositories, key = { it.id }) { repository ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151515))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230))) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Storage, contentDescription = null, tint = gold)
@@ -383,7 +383,7 @@ fun AdminAddonsScreen(
                                 busyId = null
                             }
                         }, enabled = repository.enabled && busyId != repository.id,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = gold)) {
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A1940), contentColor = gold)) {
                             Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
                             Text("مزامنة من المستودع", modifier = Modifier.padding(start = 6.dp))
                         }
@@ -396,7 +396,7 @@ fun AdminAddonsScreen(
         LazyColumn(Modifier.weight(1.2f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(addons, key = { it.id }) { addon ->
                 var sectionMenu by remember(addon.id) { mutableStateOf(false) }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151515))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230))) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(addon.name, color = Color.White, fontWeight = FontWeight.Bold)
 
@@ -419,7 +419,7 @@ fun AdminAddonsScreen(
                                 },
                                 enabled = busyId != "install_${addon.id}",
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF242424), contentColor = gold
+                                    containerColor = Color(0xFF2A1940), contentColor = gold
                                 )
                             ) {
                                 Text(if (busyId == "install_${addon.id}") "جاري التحميل..." else "تحميل الإضافة على هذا الجهاز")
@@ -432,7 +432,7 @@ fun AdminAddonsScreen(
                                 color = if (addon.approved) Color(0xFF8FE3A1) else Color(0xFFFFB36B),
                                 fontSize = 11.sp, modifier = Modifier.weight(1f))
                             Button(onClick = { sectionMenu = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = gold)
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A1940), contentColor = gold)
                             ) { Text("تغيير القسم") }
                             DropdownMenu(expanded = sectionMenu, onDismissRequest = { sectionMenu = false }) {
                                 listOf("live_tv", "movies", "series", "mixed").forEach { section ->
