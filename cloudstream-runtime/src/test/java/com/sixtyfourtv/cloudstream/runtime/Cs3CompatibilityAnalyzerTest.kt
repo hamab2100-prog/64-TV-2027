@@ -182,7 +182,7 @@ class Cs3CompatibilityAnalyzerTest {
     }
 
     @Test
-    fun corruptMissingDexAndRequiresResourcesReportIncompatible() {
+    fun corruptAndMissingDexAreIncompatibleButResourcePluginsRemainEligible() {
         val corrupt = Cs3CompatibilityAnalyzer.analyzeBytes("not-a-zip".toByteArray())
         assertEquals(PluginCompatibilityStatus.INCOMPATIBLE, corrupt.status)
 
@@ -197,8 +197,8 @@ class Cs3CompatibilityAnalyzerTest {
             dexBytes = buildMinimalDexWithStrings(listOf("Lokhttp3/OkHttpClient;"))
         )
         val resReport = Cs3CompatibilityAnalyzer.analyzeBytes(resDex)
-        assertEquals(PluginCompatibilityStatus.INCOMPATIBLE, resReport.status)
-        assertTrue(resReport.summaryReason.contains("requiresResources"))
+        assertEquals(PluginCompatibilityStatus.PENDING_APPROVAL, resReport.status)
+        assertTrue(resReport.summaryReason.contains("resources.arsc"))
     }
 
     @Test

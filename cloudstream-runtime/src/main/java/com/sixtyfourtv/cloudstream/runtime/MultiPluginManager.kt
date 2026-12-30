@@ -1,6 +1,8 @@
 package com.sixtyfourtv.cloudstream.runtime
 
 import android.content.Context
+import android.content.res.AssetManager
+import android.content.res.Resources
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.LoadResponse
@@ -61,6 +63,7 @@ class AndroidCs3ProviderLoader(
 
     private val registrationMutex = Mutex()
     private val loadedPlugins = ConcurrentHashMap<String, BasePlugin>()
+    private val pluginAssetManagers = ConcurrentHashMap<String, AssetManager>()
 
     override suspend fun loadProviders(record: RegisteredPluginRecord): List<MainAPI> =
         withContext(Dispatchers.IO) {
@@ -77,8 +80,12 @@ class AndroidCs3ProviderLoader(
             }
             val manifest = inspection.manifest
                 ?: throw IllegalStateException("Missing or invalid manifest.json")
-            if (manifest.requiresResources) {
-                throw IllegalStateException("Plugin requires Android resources (not supported)")
+            if (manifest.requiresResources &&
+                inspection.entries.none { it.removePrefix("./") == "resources.arsc" }
+            ) {
+                throw IllegalStateException(
+                    "Plugin declares requiresResources=true but resources.arsc is missing from the CS3 archive"
+                )
             }
             if (!inspection.hasSignature &&
                 (!record.userApprovedUnsigned || !record.approvedSha256.equals(inspection.sha256, ignoreCase = true))
@@ -127,8 +134,25 @@ class AndroidCs3ProviderLoader(
                 val instance = clazz.getDeclaredConstructor().newInstance()
                 val plugin = instance as? BasePlugin
                     ?: throw IllegalStateException("$pluginClassName does not extend BasePlugin")
+                if (manifest.requiresResources && plugin !is Plugin) {
+                    throw IllegalStateException(
+                        "هذه الإضافة تعلن requiresResources=true لكنها لا تطبق واجهة CloudStream Plugin اللازمة لربط موارد Android."
+                    )
+                }
                 plugin.filename = record.pluginId
                 loadedPlugins[record.pluginId] = plugin
+
+                if (plugin is Plugin && manifest.requiresResources) {
+                    val assets = createPluginAssetManager(readonlyArchive)
+                    plugin.resources = Resources(
+                        assets,
+                        context.resources.displayMetrics,
+                        context.resources.configuration
+                    )
+                    pluginAssetManagers.put(record.pluginId, assets)?.let { old ->
+                        runCatching { old.close() }
+                    }
+                }
 
                 if (plugin is Plugin) {
                     plugin.load(context.applicationContext)
@@ -151,10 +175,38 @@ class AndroidCs3ProviderLoader(
             }
         }
 
+    /**
+     * Attach the CS3 archive as an Android resource package. The plugin still runs
+     * in the host process; this only supplies its packaged Android resources.
+     */
+    private fun createPluginAssetManager(archive: File): AssetManager {
+        val assets = AssetManager::class.java
+            .getDeclaredConstructor()
+            .apply { isAccessible = true }
+            .newInstance()
+        try {
+            val addAssetPath = AssetManager::class.java
+                .getDeclaredMethod("addAssetPath", String::class.java)
+                .apply { isAccessible = true }
+            val cookie = addAssetPath.invoke(assets, archive.absolutePath) as? Int ?: 0
+            if (cookie == 0) {
+                throw IllegalStateException("Android rejected the plugin resource archive")
+            }
+            return assets
+        } catch (error: Throwable) {
+            runCatching { assets.close() }
+            throw IllegalStateException(
+                "تعذر إرفاق موارد Android الخاصة بالإضافة: ${error.cause?.message ?: error.message}",
+                error
+            )
+        }
+    }
+
     suspend fun unload(pluginId: String) {
         registrationMutex.withLock {
             val removed = loadedPlugins.remove(pluginId)
             runCatching { removed?.beforeUnload() }
+            pluginAssetManagers.remove(pluginId)?.let { assets -> runCatching { assets.close() } }
             APIHolder.unregisterByPlugin(pluginId)
         }
     }
@@ -334,7 +386,7 @@ class MultiPluginManager(
                     val urlKey = item.itemUrl.trim()
                     if (urlKey.isEmpty()) return false
                     val seen = sectionSeenUrls.getOrPut(item.section) { linkedSetOf() }
-                    val dedupKey = "${item.categoryName.trim().lowercase()}|$urlKey"
+                    val dedupKey = "${item.categoryName.trim().lowercase()}|$urlKey|${item.title.trim().lowercase()}"
                     if (!seen.add(dedupKey)) {
                         totalDuplicatesDropped++
                         return false
@@ -484,7 +536,11 @@ class MultiPluginManager(
                                 stopped = true
                                 continue
                             }
-                            val added = ingestHomePageResponse(
+                            // A page containing only overlapping/duplicate entries is not proof
+                            // that the provider has reached its end. Some CS3 providers overlap
+                            // adjacent pages; later pages can still contain new channels.
+                            // The hard maxPagesPerSection bound below is the loop safety guard.
+                            ingestHomePageResponse(
                                 record = record,
                                 api = cursor.api,
                                 fallbackSection = cursor.defaultSection,
@@ -504,10 +560,6 @@ class MultiPluginManager(
                             when {
                                 !resp.hasNext -> {
                                     stopReasons.add("hasNext=false")
-                                    stopped = true
-                                }
-                                added == 0 -> {
-                                    stopReasons.add("no_new_unique_items")
                                     stopped = true
                                 }
                                 else -> page++
@@ -562,27 +614,36 @@ class MultiPluginManager(
                     syncComplete = true
                 )
 
-                // Persist non-empty sections atomically to cache (metadata only).
                 val nowMs = System.currentTimeMillis()
-                for ((section, items) in sectionBuckets) {
-                    if (items.isNotEmpty()) {
+                runtimeDetectedSections.addAll(sectionBuckets.keys)
+                val previousSnapshots = if (hadAnyCache) cachedSections.toMap() else emptyMap()
+                // A partial refresh must not replace a previously complete catalog with only
+                // the subset fetched before one provider/page failed.
+                val snapshotsToPersist = if (partialErrors > 0) {
+                    mergeSnapshotsPreservingPartial(previousSnapshots, finalSnapshots)
+                } else {
+                    finalSnapshots
+                }
+
+                // Persist the merged snapshot so successful partial results do not erase cache.
+                for ((section, snapshot) in snapshotsToPersist) {
+                    if (snapshot.items.isNotEmpty()) {
                         cacheStore.write(
                             PluginCacheEnvelope(
                                 pluginId = record.pluginId,
                                 sha256 = record.sha256,
                                 section = section,
                                 updatedAtMs = nowMs,
-                                syncComplete = true,
-                                pagesFetched = sectionPages[section] ?: 1,
-                                items = items.toList()
+                                syncComplete = snapshot.syncComplete,
+                                pagesFetched = snapshot.pagesFetched,
+                                items = snapshot.items
                             )
                         )
                     }
                 }
 
-                runtimeDetectedSections.addAll(sectionBuckets.keys)
                 updateState(record) { prev ->
-                    val merged = if (finalSnapshots.isNotEmpty()) finalSnapshots else prev.sections
+                    val merged = if (snapshotsToPersist.isNotEmpty()) snapshotsToPersist else prev.sections
                     prev.copy(
                         stage = if (finalCount == 0 && partialErrors > 0) PluginLoadStage.ERROR else PluginLoadStage.READY,
                         sections = merged,
@@ -598,7 +659,7 @@ class MultiPluginManager(
                             page1CompleteMs = page1CompleteMs,
                             fullSyncDurationMs = totalDuration,
                             pagesFetched = sectionPages.values.sum(),
-                            uniqueItemsCount = finalCount,
+                            uniqueItemsCount = snapshotsToPersist.values.sumOf { it.items.size },
                             duplicatesDropped = totalDuplicatesDropped,
                             servedFromCache = hadAnyCache,
                             partialErrors = partialErrors,
@@ -847,20 +908,27 @@ class MultiPluginManager(
     }
 
     /**
-     * Builds a canonical cross-plugin deduplication key for a catalog item in [section].
+     * Builds a canonical cross-plugin deduplication key using normalized URL and title.
+     * Keeping the title prevents distinct channel aliases that share one endpoint from collapsing.
      */
     fun canonicalDedupeKey(section: PluginSectionKey, itemUrl: String, title: String = "", categoryName: String = ""): String {
         val normalizedUrl = canonicalizeDedupeUrl(itemUrl)
+        val normalizedTitle = title.trim().lowercase()
         return if (normalizedUrl.isNotBlank()) {
-            "${section.wireValue}|$normalizedUrl"
+            when (section) {
+                // Different live channel names may intentionally share one stream endpoint.
+                PluginSectionKey.LIVE -> "${section.wireValue}|$normalizedUrl|title:$normalizedTitle"
+                // For VOD, the same content URL from multiple providers is one catalog item.
+                PluginSectionKey.MOVIE, PluginSectionKey.SERIES -> "${section.wireValue}|$normalizedUrl"
+            }
         } else {
-            "${section.wireValue}|title:${title.trim().lowercase()}|${categoryName.trim().lowercase()}"
+            "${section.wireValue}|title:$normalizedTitle|${categoryName.trim().lowercase()}"
         }
     }
 
     /**
      * Merges items across all enabled plugins routed to [section],
-     * deduplicating by canonical URL while keeping the winning plugin's identity intact.
+     * deduplicating equivalent URL+title entries while keeping distinct channel names intact.
      */
     fun getMergedSectionItems(section: PluginSectionKey): List<PluginCatalogItem> {
         val seen = linkedSetOf<String>()
@@ -869,8 +937,20 @@ class MultiPluginManager(
             .filter { it.stage != PluginLoadStage.DISABLED }
             .forEach { state ->
                 val record = activeRecords[state.pluginId]
-                if (record != null && !record.allowsSection(section)) {
-                    return@forEach
+                if (record != null) {
+                    // Profile routing and explicit Admin Room assignments isolate sections.
+                    // Only plugins using automatic routing may expand into sections discovered
+                    // from runtime provider types and fetched catalog items.
+                    val configuredSections = record.effectiveSections()
+                    val runtimeSections = state.detectedSections + state.sections.keys
+                    val allowedSections = if (record.isManualRouting || record.isProfileRouting) {
+                        configuredSections
+                    } else {
+                        configuredSections + runtimeSections
+                    }
+                    if ((record.isManualRouting || allowedSections.isNotEmpty()) &&
+                        section !in allowedSections
+                    ) return@forEach
                 }
                 val items = state.sections[section]?.items.orEmpty()
                 items.forEach { item ->
@@ -1076,6 +1156,36 @@ class MultiPluginManager(
         }
     }
 
+    private fun mergeSnapshotsPreservingPartial(
+        previous: Map<PluginSectionKey, PluginSectionSnapshot>,
+        incoming: Map<PluginSectionKey, PluginSectionSnapshot>
+    ): Map<PluginSectionKey, PluginSectionSnapshot> {
+        if (incoming.isEmpty()) return previous
+        val merged = previous.toMutableMap()
+        incoming.forEach { (section, fresh) ->
+            val cached = previous[section]
+            if (cached == null) {
+                merged[section] = fresh
+            } else {
+                val uniqueItems = linkedMapOf<String, PluginCatalogItem>()
+                fresh.items.forEach { item ->
+                    uniqueItems[canonicalDedupeKey(section, item.itemUrl, item.title, item.categoryName)] = item
+                }
+                cached.items.forEach { item ->
+                    uniqueItems.putIfAbsent(
+                        canonicalDedupeKey(section, item.itemUrl, item.title, item.categoryName),
+                        item
+                    )
+                }
+                merged[section] = fresh.copy(
+                    items = uniqueItems.values.toList(),
+                    syncComplete = false,
+                    pagesFetched = maxOf(fresh.pagesFetched, cached.pagesFetched)
+                )
+            }
+        }
+        return merged
+    }
     private fun mergeSnapshotsPreservingFallback(
         previous: Map<PluginSectionKey, PluginSectionSnapshot>,
         incoming: Map<PluginSectionKey, PluginSectionSnapshot>

@@ -133,14 +133,14 @@ fun LiveTvThreeColumnView(
     val allLoadedAddonItems = remember(addonSections) {
         ChannelAutoClassifier.classifyAll(
             addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
-                .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+                .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
         )
     }
 
     val context = LocalContext.current
     val unifiedLiveItems = remember(liveItems, allLoadedAddonItems, com.example.data.ChannelVisibilityStore.revision) {
         (liveItems + allLoadedAddonItems)
-            .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+            .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
             .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
     }
 
@@ -154,22 +154,7 @@ fun LiveTvThreeColumnView(
         activeGroup?.let { ChannelAutoClassifier.classifyGroup("", it) }
     }
 
-    // Automatically select the first CS3 addon section when Room liveItems is empty so enabled Live TV plugins appear immediately.
-    LaunchedEffect(liveItems.isEmpty(), addonSections) {
-        if (liveItems.isEmpty() && selectedSpecialTab == "NONE" && activeGroup == null) {
-            val currentStillExists = selectedAddonId != null && addonSections.any { it.addon.id == selectedAddonId }
-            if (!currentStillExists) {
-                val firstLoaded = addonSections.firstOrNull {
-                    val st = it.state
-                    st is AddonChannelLoadState.Loaded && st.items.isNotEmpty()
-                }
-                val fallbackAddon = firstLoaded ?: addonSections.firstOrNull()
-                if (fallbackAddon != null) {
-                    selectedAddonId = fallbackAddon.addon.id
-                }
-            }
-        }
-    }
+    
 
     val selectedAddonSection = remember(addonSections, selectedAddonId) {
         selectedAddonId?.let { id -> addonSections.firstOrNull { it.addon.id == id } }
@@ -264,8 +249,8 @@ fun LiveTvThreeColumnView(
         // TOP NAVIGATION BAR (Animated visibility - hides in fullscreen)
         AnimatedVisibility(
             visible = !isFullscreenPlayer,
-            enter = fadeIn(tween(2200)) + slideInVertically(tween(2200)),
-            exit = fadeOut(tween(2200)) + slideOutVertically(tween(2200))
+            enter = fadeIn(tween(260)) + slideInVertically(tween(260)),
+            exit = fadeOut(tween(260)) + slideOutVertically(tween(260))
         ) {
             Box(
                 modifier = Modifier
@@ -279,7 +264,7 @@ fun LiveTvThreeColumnView(
                             .align(Alignment.CenterStart)
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF17110D))
+                            .background(Color(0xFF111417))
                             .tvFocus(shape = CircleShape, scaleFactor = 1.15f)
                     ) {
                         Icon(
@@ -305,14 +290,14 @@ fun LiveTvThreeColumnView(
                             .border(
                                 1.5.dp,
                                 androidx.compose.ui.graphics.Brush.sweepGradient(
-                                    listOf(Color(0xFFA66131), Color(0xFFB30201), Color(0xFFA66131))
+                                    listOf(Color(0xFFD6B25E), Color(0xFFD6B25E), Color(0xFFD6B25E))
                                 ),
                                 CircleShape
                             ),
                         contentScale = ContentScale.Crop
                     )
                     Text(
-                        text = "Live TV",
+                        text = "البث المباشر",
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -338,12 +323,12 @@ fun LiveTvThreeColumnView(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF17110D)),
+                                            .background(Color(0xFF111417)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (isLoading) {
                                             CircularProgressIndicator(
-                                                color = Color(0xFFB30201),
+                                                color = Color(0xFFD6B25E),
                                                 strokeWidth = 2.dp,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -368,7 +353,7 @@ fun LiveTvThreeColumnView(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF17110D)),
+                                        .background(Color(0xFF111417)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -387,14 +372,14 @@ fun LiveTvThreeColumnView(
                                 .width(260.dp)
                                 .height(40.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xFF17110D))
-                                .border(1.dp, Color(0xFFA66131), RoundedCornerShape(20.dp))
+                                .background(Color(0xFF111417))
+                                .border(1.dp, Color(0xFFD6B25E), RoundedCornerShape(20.dp))
                                 .padding(horizontal = 10.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = null,
-                                tint = Color(0xFFA66131),
+                                tint = Color(0xFFD6B25E),
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -405,7 +390,7 @@ fun LiveTvThreeColumnView(
                                 },
                                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
                                 singleLine = true,
-                                cursorBrush = SolidColor(Color(0xFFA66131)),
+                                cursorBrush = SolidColor(Color(0xFFD6B25E)),
                                 modifier = Modifier
                                     .weight(1f)
                                     .focusRequester(searchFocusRequester),
@@ -444,8 +429,8 @@ fun LiveTvThreeColumnView(
                             onDismissRequest = { },
                             modifier = Modifier
                                 .width(280.dp)
-                                .background(Color(0xFF17110D))
-                                .border(1.dp, Color(0xFF58544B), RoundedCornerShape(12.dp))
+                                .background(Color(0xFF111417))
+                                .border(1.dp, Color(0xFF3B4148), RoundedCornerShape(12.dp))
                         ) {
                             if (topSearchResults.isNotEmpty()) {
                                 topSearchResults.forEach { channel ->
@@ -472,7 +457,7 @@ fun LiveTvThreeColumnView(
                                                         modifier = Modifier
                                                             .size(28.dp)
                                                             .clip(RoundedCornerShape(6.dp))
-                                                            .background(Color(0xFF17110D)),
+                                                            .background(Color(0xFF111417)),
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         Icon(
@@ -529,16 +514,16 @@ fun LiveTvThreeColumnView(
             // =====================================
             AnimatedVisibility(
                 visible = !isFullscreenPlayer,
-                enter = fadeIn(tween(2200)) + expandHorizontally(tween(2200)),
-                exit = fadeOut(tween(2200)) + shrinkHorizontally(tween(2200))
+                enter = fadeIn(tween(260)) + expandHorizontally(tween(260)),
+                exit = fadeOut(tween(260)) + shrinkHorizontally(tween(260))
             ) {
                 Card(
                     modifier = Modifier
                         .width(if (isPortrait) 180.dp else 240.dp)
                         .fillMaxHeight(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111417)),
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color(0xFF58544B))
+                    border = BorderStroke(1.dp, Color(0xFF3B4148))
                 ) {
                     Column(
                         modifier = Modifier
@@ -585,267 +570,23 @@ fun LiveTvThreeColumnView(
                                     }
                                 )
                             }
-                            if (addonSections.isNotEmpty()) {
-                                itemsIndexed(addonSections, key = { _, s -> "addon_${s.addon.id}" }) { _, section ->
-                                    val badge = when (val st = section.state) {
-                                        is AddonChannelLoadState.Loading -> "..."
-                                        is AddonChannelLoadState.Loaded -> "${st.items.size}"
-                                        is AddonChannelLoadState.PendingSource -> "!"
-                                        is AddonChannelLoadState.Error -> "!"
-                                    }
-                                    CategoryRowItem(
-                                        title = section.displayTitle,
-                                        badgeText = badge,
-                                        isSelected = selectedAddonId == section.addon.id,
-                                        onClick = {
-                                            selectedSpecialTab = "NONE"
-                                            onSelectGroup(null)
-                                            selectedAddonId = section.addon.id
-                                        }
-                                    )
-                                }
-                            }
+
                         }
                     }
                 }
             }
 
             // =====================================
-            // COLUMN 2: CHANNELS LIST (Animated Hide)
-            // =====================================
-            AnimatedVisibility(
-                visible = !isFullscreenPlayer,
-                enter = fadeIn(tween(2200)) + expandHorizontally(tween(2200)),
-                exit = fadeOut(tween(2200)) + shrinkHorizontally(tween(2200))
-            ) {
-                Card(
-                    modifier = Modifier
-                        .width(if (isPortrait) 220.dp else 300.dp)
-                        .fillMaxHeight(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D)),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color(0xFF58544B))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(12.dp)
-                    ) {
-                        if (currentChannelsList.isEmpty()) {
-                            val addonState = selectedAddonSection?.state
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.padding(12.dp)
-                                ) {
-                                    when {
-                                        selectedAddonSection != null && addonState is AddonChannelLoadState.Loading -> {
-                                            CircularProgressIndicator(
-                                                color = Color(0xFFA66131),
-                                                modifier = Modifier.size(32.dp),
-                                                strokeWidth = 3.dp
-                                            )
-                                            Text(
-                                                text = "جاري تحميل قنوات ${selectedAddonSection.displayTitle}...",
-                                                color = Color(0xFFE8E8E8),
-                                                fontSize = 13.sp
-                                            )
-                                        }
-
-                                        selectedAddonSection != null && addonState is AddonChannelLoadState.PendingSource -> {
-                                            Icon(
-                                                imageVector = Icons.Default.CloudOff,
-                                                contentDescription = null,
-                                                tint = Color(0xFFA66131),
-                                                modifier = Modifier.size(30.dp)
-                                            )
-                                            Text(
-                                                text = "بانتظار ربط مصدر الإضافة",
-                                                color = Color.White,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            if (addonState.message.isNotBlank()) {
-                                                Text(
-                                                    text = addonState.message,
-                                                    color = Color(0xFFA6A3A4),
-                                                    fontSize = 11.sp,
-                                                    maxLines = 4,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            if (onRetryAddon != null) {
-                                                Button(
-                                                    onClick = { onRetryAddon(selectedAddonSection.addon.id) },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA66131)),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.heightIn(min = 48.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Refresh,
-                                                        contentDescription = "إعادة محاولة تحميل الإضافة",
-                                                        tint = Color(0xFF17110D),
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text(
-                                                        text = "إعادة المحاولة",
-                                                        color = Color(0xFF020303),
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        selectedAddonSection != null && addonState is AddonChannelLoadState.Error -> {
-                                            Icon(
-                                                imageVector = Icons.Default.ErrorOutline,
-                                                contentDescription = null,
-                                                tint = Color(0xFFB30201),
-                                                modifier = Modifier.size(30.dp)
-                                            )
-                                            Text(
-                                                text = "تعذر تحميل ${selectedAddonSection.displayTitle}",
-                                                color = Color.White,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                text = addonState.message,
-                                                color = Color(0xFFA6A3A4),
-                                                fontSize = 11.sp,
-                                                maxLines = 5,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (onRetryAddon != null) {
-                                                Button(
-                                                    onClick = { onRetryAddon(selectedAddonSection.addon.id) },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA66131)),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.heightIn(min = 48.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Refresh,
-                                                        contentDescription = "إعادة محاولة تحميل الإضافة",
-                                                        tint = Color(0xFF020303),
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text(
-                                                        text = "إعادة المحاولة",
-                                                        color = Color(0xFF020303),
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        isLoading -> {
-                                            CircularProgressIndicator(
-                                                color = Color(0xFFA66131),
-                                                modifier = Modifier.size(32.dp),
-                                                strokeWidth = 3.dp
-                                            )
-                                            Text(
-                                                text = "جاري تحميل القنوات...",
-                                                color = Color(0xFFE8E8E8),
-                                                fontSize = 13.sp
-                                            )
-                                        }
-
-                                        else -> {
-                                            Text(
-                                                text = "لا توجد قنوات متاحة",
-                                                color = Color(0xFFE8E8E8),
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            if (syncStatus.isNotBlank()) {
-                                                Text(
-                                                    text = syncStatus,
-                                                    color = Color(0xFFA6A3A4),
-                                                    fontSize = 11.sp,
-                                                    maxLines = 4,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            if (onRetry != null) {
-                                                Button(
-                                                    onClick = onRetry,
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA66131)),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.heightIn(min = 48.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Refresh,
-                                                        contentDescription = "إعادة المحاولة",
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text(
-                                                        text = "إعادة المحاولة",
-                                                        color = Color.White,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                itemsIndexed(currentChannelsList, key = { _, item -> item.id }) { index, channel ->
-                                    val isSelected = selectedChannelForPreview?.id == channel.id
-                                    ChannelRowCard(
-                                        index = index,
-                                        channel = channel,
-                                        isPlayingInPreview = isSelected,
-                                        onClick = {
-                                            val now = System.currentTimeMillis()
-                                            // Clicked a 2nd time on already playing channel -> Smoothly Expand to Fullscreen!
-                                            if (selectedChannelForPreview?.id == channel.id && (now - previewSelectedTime > 250L)) {
-                                                isFullscreenPlayer = true
-                                            } else {
-                                                selectedChannelForPreview = channel
-                                                previewSelectedTime = now
-                                            }
-                                        },
-                                        onDoubleClick = {
-                                            selectedChannelForPreview = channel
-                                            isFullscreenPlayer = true
-                                        },
-                                        onToggleFav = { onToggleFav(channel) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // =====================================
-            // COLUMN 3: CHANNEL PREVIEW & FULLSCREEN EXPANSION
+            // COLUMN 2: CENTRAL PLAYER PREVIEW & FULLSCREEN EXPANSION
             // When isFullscreenPlayer is true, this Card expands to take 100% of screen width & height!
             // =====================================
             Card(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
-                colors = CardDefaults.cardColors(containerColor = if (isFullscreenPlayer) Color.Black else Color(0xFF17110D)),
+                colors = CardDefaults.cardColors(containerColor = if (isFullscreenPlayer) Color.Black else Color(0xFF111417)),
                 shape = if (isFullscreenPlayer) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
-                border = if (isFullscreenPlayer) null else BorderStroke(1.dp, Color(0xFF58544B))
+                border = if (isFullscreenPlayer) null else BorderStroke(1.dp, Color(0xFF3B4148))
             ) {
                 val previewChannel = selectedChannelForPreview
                 if (previewChannel == null) {
@@ -876,8 +617,8 @@ fun LiveTvThreeColumnView(
                     ) {
                         if (!isFullscreenPlayer) {
                             Text(
-                                text = "معاينة البث المباشر",
-                                color = Color(0xFFB30201),
+                                text = "البث المباشر",
+                                color = Color(0xFFD6B25E),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -920,7 +661,7 @@ fun LiveTvThreeColumnView(
                             if (isResolvingPreview) {
                                 Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        CircularProgressIndicator(color = Color(0xFFA66131), strokeWidth = 3.dp)
+                                        CircularProgressIndicator(color = Color(0xFFD6B25E), strokeWidth = 3.dp)
                                         Text("جاري استخراج رابط البث...", color = Color.White, fontSize = 12.sp)
                                     }
                                 }
@@ -967,19 +708,19 @@ fun LiveTvThreeColumnView(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF17110D))
+                                    .background(Color(0xFF111417))
                                     .clickable { isFullscreenPlayer = true }
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Fullscreen,
                                     contentDescription = null,
-                                    tint = Color(0xFFA66131),
+                                    tint = Color(0xFFD6B25E),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = "اضغط على القناة مرة ثانية لتكبير الشاشة",
-                                    color = Color(0xFFA66131),
+                                    color = Color(0xFFD6B25E),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -988,6 +729,260 @@ fun LiveTvThreeColumnView(
                     }
                 }
             }
+
+            // =====================================
+            // COLUMN 3: CHANNELS LIST (Animated Hide)
+            // =====================================
+            AnimatedVisibility(
+                visible = !isFullscreenPlayer,
+                enter = fadeIn(tween(260)) + expandHorizontally(tween(260)),
+                exit = fadeOut(tween(260)) + shrinkHorizontally(tween(260))
+            ) {
+                Card(
+                    modifier = Modifier
+                        .width(if (isPortrait) 180.dp else 240.dp)
+                        .fillMaxHeight(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111417)),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color(0xFF3B4148))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = effectiveActiveGroup ?: "القنوات",
+                                    color = Color.White,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "عدد القنوات: ${currentChannelsList.size}",
+                                    color = Color(0xFFA6A3A4),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.Tv,
+                                contentDescription = null,
+                                tint = Color(0xFFD6B25E),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        if (currentChannelsList.isEmpty()) {
+                            val addonState = selectedAddonSection?.state
+                            Box(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(12.dp)
+                                ) {
+                                    when {
+                                        selectedAddonSection != null && addonState is AddonChannelLoadState.Loading -> {
+                                            CircularProgressIndicator(
+                                                color = Color(0xFFD6B25E),
+                                                modifier = Modifier.size(32.dp),
+                                                strokeWidth = 3.dp
+                                            )
+                                            Text(
+                                                text = "جاري تجهيز القنوات المباشرة...",
+                                                color = Color(0xFFE8E8E8),
+                                                fontSize = 13.sp
+                                            )
+                                        }
+
+                                        selectedAddonSection != null && addonState is AddonChannelLoadState.PendingSource -> {
+                                            Icon(
+                                                imageVector = Icons.Default.CloudOff,
+                                                contentDescription = null,
+                                                tint = Color(0xFFD6B25E),
+                                                modifier = Modifier.size(30.dp)
+                                            )
+                                            Text(
+                                                text = "القنوات قيد التجهيز",
+                                                color = Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            if (addonState.message.isNotBlank()) {
+                                                Text(
+                                                    text = "تعذر تجهيز القنوات حالياً. حاول التحديث.",
+                                                    color = Color(0xFFA6A3A4),
+                                                    fontSize = 11.sp,
+                                                    maxLines = 4,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            if (onRetryAddon != null) {
+                                                Button(
+                                                    onClick = { onRetryAddon(selectedAddonSection.addon.id) },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6B25E)),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Refresh,
+                                                        contentDescription = "إعادة تحميل القنوات",
+                                                        tint = Color(0xFF111417),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = "إعادة المحاولة",
+                                                        color = Color(0xFF020303),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        selectedAddonSection != null && addonState is AddonChannelLoadState.Error -> {
+                                            Icon(
+                                                imageVector = Icons.Default.ErrorOutline,
+                                                contentDescription = null,
+                                                tint = Color(0xFFD6B25E),
+                                                modifier = Modifier.size(30.dp)
+                                            )
+                                            Text(
+                                                text = "تعذر تحميل القنوات",
+                                                color = Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = "تعذر تجهيز القنوات حالياً. حاول التحديث.",
+                                                color = Color(0xFFA6A3A4),
+                                                fontSize = 11.sp,
+                                                maxLines = 5,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (onRetryAddon != null) {
+                                                Button(
+                                                    onClick = { onRetryAddon(selectedAddonSection.addon.id) },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6B25E)),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Refresh,
+                                                        contentDescription = "إعادة تحميل القنوات",
+                                                        tint = Color(0xFF020303),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = "إعادة المحاولة",
+                                                        color = Color(0xFF020303),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        isLoading -> {
+                                            CircularProgressIndicator(
+                                                color = Color(0xFFD6B25E),
+                                                modifier = Modifier.size(32.dp),
+                                                strokeWidth = 3.dp
+                                            )
+                                            Text(
+                                                text = "جاري تحميل القنوات...",
+                                                color = Color(0xFFE8E8E8),
+                                                fontSize = 13.sp
+                                            )
+                                        }
+
+                                        else -> {
+                                            Text(
+                                                text = "لا توجد قنوات متاحة",
+                                                color = Color(0xFFE8E8E8),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            if (syncStatus.isNotBlank()) {
+                                                Text(
+                                                    text = syncStatus,
+                                                    color = Color(0xFFA6A3A4),
+                                                    fontSize = 11.sp,
+                                                    maxLines = 4,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            if (onRetry != null) {
+                                                Button(
+                                                    onClick = onRetry,
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6B25E)),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Refresh,
+                                                        contentDescription = "إعادة المحاولة",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = "إعادة المحاولة",
+                                                        color = Color.White,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                itemsIndexed(currentChannelsList, key = { _, item -> item.id }) { index, channel ->
+                                    val isSelected = selectedChannelForPreview?.id == channel.id
+                                    ChannelRowCard(
+                                        index = index,
+                                        channel = channel,
+                                        isPlayingInPreview = isSelected,
+                                        onClick = {
+                                            val now = System.currentTimeMillis()
+                                            // Clicked a 2nd time on already playing channel -> Smoothly Expand to Fullscreen!
+                                            if (selectedChannelForPreview?.id == channel.id && (now - previewSelectedTime > 250L)) {
+                                                isFullscreenPlayer = true
+                                            } else {
+                                                selectedChannelForPreview = channel
+                                                previewSelectedTime = now
+                                            }
+                                        },
+                                        onDoubleClick = {
+                                            selectedChannelForPreview = channel
+                                            isFullscreenPlayer = true
+                                        },
+                                        onToggleFav = { onToggleFav(channel) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+
         }
     }
 }
@@ -1006,12 +1001,12 @@ private fun CategoryRowItem(
     val bg = if (isFocused) {
         Color(0xFF512D1B)
     } else if (isSelected) {
-        Color(0xFF17110D)
+        Color(0xFF111417)
     } else {
         Color.Transparent
     }
 
-    val textColor = if (isSelected) Color(0xFFB30201) else if (isFocused) Color.White else Color(0xFFE8E8E8)
+    val textColor = if (isSelected) Color(0xFFD6B25E) else if (isFocused) Color.White else Color(0xFFE8E8E8)
     val badgeColor = if (active) Color(0xFFA6A3A4) else Color(0xFFA6A3A4)
 
     Row(
@@ -1027,7 +1022,7 @@ private fun CategoryRowItem(
             .tvFocus(
                 shape = RoundedCornerShape(10.dp),
                 scaleFactor = 1.06f,
-                focusedBorderColor = Color(0xFFA66131),
+                focusedBorderColor = Color(0xFFD6B25E),
                 focusedBorderWidth = 2.5.dp
             )
             .onFocusChanged { state ->
@@ -1078,14 +1073,14 @@ private fun ChannelRowCard(
     val activeBg = when {
         isFocused && isPlayingInPreview -> Color(0xFF512D1B)
         isFocused -> Color(0xFF512D1B)
-        isPlayingInPreview -> Color(0xFF17110D)
-        else -> Color(0xFF17110D)
+        isPlayingInPreview -> Color(0xFF111417)
+        else -> Color(0xFF111417)
     }
 
     val borderStroke = when {
-        isFocused -> BorderStroke(2.5.dp, Color(0xFFA66131))
-        isPlayingInPreview -> BorderStroke(1.5.dp, Color(0xFFA66131))
-        else -> BorderStroke(1.dp, Color(0xFF58544B))
+        isFocused -> BorderStroke(2.5.dp, Color(0xFFD6B25E))
+        isPlayingInPreview -> BorderStroke(1.5.dp, Color(0xFFD6B25E))
+        else -> BorderStroke(1.dp, Color(0xFF3B4148))
     }
 
     Card(
@@ -1094,7 +1089,7 @@ private fun ChannelRowCard(
             .tvFocus(
                 shape = RoundedCornerShape(14.dp),
                 scaleFactor = 1.06f,
-                focusedBorderColor = Color(0xFFA66131),
+                focusedBorderColor = Color(0xFFD6B25E),
                 focusedBorderWidth = 2.5.dp
             )
             .onFocusChanged { state ->
@@ -1133,7 +1128,7 @@ private fun ChannelRowCard(
                     Icon(
                         imageVector = Icons.Default.Tv,
                         contentDescription = null,
-                        tint = if (isPlayingInPreview) Color(0xFFB30201) else Color(0xFFA6A3A4),
+                        tint = if (isPlayingInPreview) Color(0xFFD6B25E) else Color(0xFFA6A3A4),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1151,7 +1146,7 @@ private fun ChannelRowCard(
                 ) {
                     Text(
                         text = "$channelNumStr  ${channel.title}",
-                        color = if (isPlayingInPreview) Color(0xFFB30201) else Color.White,
+                        color = if (isPlayingInPreview) Color(0xFFD6B25E) else Color.White,
                         fontSize = 13.sp,
                         fontWeight = if (isPlayingInPreview || isFocused) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
@@ -1163,7 +1158,7 @@ private fun ChannelRowCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFFA66131).copy(alpha = 0.2f))
+                                .background(Color(0xFFD6B25E).copy(alpha = 0.2f))
                                 .padding(horizontal = 5.dp, vertical = 2.dp)
                         ) {
                             Text(

@@ -97,8 +97,8 @@ class PluginHostController(private val appContext: Context) {
 
         fun isPluginRef(raw: String?): Boolean = raw?.startsWith(CS3_REF_SCHEME) == true
 
-        fun deterministicNegativeId(pluginId: String, section: String, itemUrl: String): Int {
-            val hash = "cs3|$pluginId|$section|$itemUrl".hashCode()
+        fun deterministicNegativeId(pluginId: String, section: String, itemUrl: String, title: String = "", categoryName: String = ""): Int {
+            val hash = "cs3|$pluginId|$section|$itemUrl|${title.trim().lowercase()}|${categoryName.trim().lowercase()}".hashCode()
             val pos = if (hash == Int.MIN_VALUE) 1 else abs(hash)
             return -(pos.coerceAtLeast(1))
         }
@@ -154,17 +154,36 @@ class PluginHostController(private val appContext: Context) {
         var changed = raw.defaultRoutingProfiles.isEmpty()
         val migratedPlugins = raw.plugins.map { plugin ->
             var next = plugin
-            if (!next.isManualRouting && next.assignedSections.isEmpty()) {
+            if (!next.isManualRouting) {
+                val internalName = next.pluginClassName.substringAfterLast('.')
+                    .removeSuffix("Plugin").removeSuffix("Provider")
                 val (detected, assigned) = PluginRoutingResolver.resolveInitialRouting(
                     displayName = next.displayName,
-                    internalName = next.pluginClassName.substringAfterLast('.').removeSuffix("Plugin").removeSuffix("Provider"),
+                    internalName = internalName,
                     tvTypes = next.tvTypes,
                     profiles = profiles
                 )
+                val profileRouting = PluginRoutingResolver.hasMatchingProfile(
+                    displayName = next.displayName,
+                    internalName = internalName,
+                    profiles = profiles
+                )
                 val mergedDetected = next.detectedSections + detected
-                if (mergedDetected != next.detectedSections || assigned != next.assignedSections) {
+                val resolvedAssigned = if (profileRouting || next.assignedSections.isEmpty()) {
+                    assigned
+                } else {
+                    next.assignedSections
+                }
+                if (mergedDetected != next.detectedSections ||
+                    resolvedAssigned != next.assignedSections ||
+                    profileRouting != next.isProfileRouting
+                ) {
                     changed = true
-                    next = next.copy(detectedSections = mergedDetected, assignedSections = assigned)
+                    next = next.copy(
+                        detectedSections = mergedDetected,
+                        assignedSections = resolvedAssigned,
+                        isProfileRouting = profileRouting
+                    )
                 }
             }
             if (next.localFilePath.isNotBlank()) {
@@ -285,12 +304,6 @@ class PluginHostController(private val appContext: Context) {
                         IllegalArgumentException("manifest.json لا يحتوي على pluginClassName صالح")
                     )
                 }
-                if (report.requiresResources) {
-                    return@withContext Result.failure(
-                        IllegalArgumentException("هذه الإضافة تتطلب موارد Android داخلية غير مدعومة حالياً")
-                    )
-                }
-
                 val pluginId = "local_${report.sha256.take(16)}"
                 val storedFile = File(pluginsDir, "$pluginId.cs3")
                 storedFile.writeBytes(bytes)
@@ -329,6 +342,11 @@ class PluginHostController(private val appContext: Context) {
                     detectedSections = (existing?.detectedSections.orEmpty()) + detectedSecs,
                     assignedSections = if (keepManual) existing!!.assignedSections else assignedSecs,
                     isManualRouting = keepManual,
+                    isProfileRouting = !keepManual && PluginRoutingResolver.hasMatchingProfile(
+                        displayName = displayName,
+                        internalName = report.pluginClassName.substringAfterLast('.').removeSuffix("Plugin").removeSuffix("Provider"),
+                        profiles = _registry.value.defaultRoutingProfiles
+                    ),
                     compatibilityStatus = compat.status,
                     missingDependencies = compat.missingDependencies,
                     optionalMissingDependencies = compat.optionalMissingDependencies,
@@ -543,6 +561,11 @@ class PluginHostController(private val appContext: Context) {
                 detectedSections = (existing?.detectedSections.orEmpty()) + detectedSecs,
                 assignedSections = if (keepManual) existing!!.assignedSections else assignedSecs,
                 isManualRouting = keepManual,
+                isProfileRouting = !keepManual && PluginRoutingResolver.hasMatchingProfile(
+                    displayName = discovered.displayName,
+                    internalName = discovered.internalName,
+                    profiles = currentSnapshot.defaultRoutingProfiles
+                ),
                 compatibilityStatus = existing?.compatibilityStatus ?: PluginCompatibilityStatus.UNKNOWN,
                 missingDependencies = existing?.missingDependencies.orEmpty(),
                 optionalMissingDependencies = existing?.optionalMissingDependencies.orEmpty(),
@@ -697,6 +720,7 @@ class PluginHostController(private val appContext: Context) {
                 detectedSections = combinedDetected,
                 assignedSections = sections,
                 isManualRouting = true,
+                isProfileRouting = false,
                 updatedAtMs = System.currentTimeMillis()
             )
         } else {
@@ -712,6 +736,11 @@ class PluginHostController(private val appContext: Context) {
                 detectedSections = allDetected,
                 assignedSections = resolvedAuto,
                 isManualRouting = false,
+                isProfileRouting = PluginRoutingResolver.hasMatchingProfile(
+                    displayName = current.displayName,
+                    internalName = current.pluginClassName.substringAfterLast('.').removeSuffix("Plugin").removeSuffix("Provider"),
+                    profiles = _registry.value.defaultRoutingProfiles
+                ),
                 updatedAtMs = System.currentTimeMillis()
             )
         }
@@ -829,9 +858,23 @@ class PluginHostController(private val appContext: Context) {
         val statesMap = runtimeStates.value
         val seenLiveKeys = linkedSetOf<String>()
         return _registry.value.plugins
-            .filter { it.enabled && it.allowsSection(PluginSectionKey.LIVE) }
             .mapNotNull { record ->
                 val state = statesMap[record.pluginId]
+                if (!record.enabled) return@mapNotNull null
+                // Auto-routing must include provider types discovered only after DEX loading.
+                // Explicit Admin Room routing remains authoritative.
+                val configuredSections = record.effectiveSections()
+                val runtimeSections = state?.let { it.detectedSections + it.sections.keys }.orEmpty()
+                // Explicit Admin Room routing is strict. Automatic routing unions manifest hints
+                // with actual provider types and fetched sections; manifests are often partial.
+                val allowedSections = if (record.isManualRouting || record.isProfileRouting) {
+                    configuredSections
+                } else {
+                    configuredSections + runtimeSections
+                }
+                if ((record.isManualRouting || allowedSections.isNotEmpty()) &&
+                    PluginSectionKey.LIVE !in allowedSections
+                ) return@mapNotNull null
                 val liveSnap = state?.sections?.get(PluginSectionKey.LIVE)
                 val rawItems = liveSnap?.items.orEmpty()
                 val items = rawItems.filter { item ->
@@ -846,11 +889,11 @@ class PluginHostController(private val appContext: Context) {
                 val addonMeta = SupabaseAddon(
                     id = record.pluginId,
                     slug = record.pluginId,
-                    name = record.displayName,
-                    description = record.description,
-                    iconUrl = record.iconUrl,
+                    name = "القنوات المباشرة",
+                    description = "",
+                    iconUrl = "",
                     targetSection = "live_tv",
-                    groupTitle = record.displayName,
+                    groupTitle = "القنوات المباشرة",
                     sourceType = "cs3",
                     sourceUrl = record.sourceUrl,
                     headersJson = emptyMap(),
@@ -874,7 +917,7 @@ class PluginHostController(private val appContext: Context) {
 
                 LiveAddonSection(
                     addon = addonMeta,
-                    displayTitle = record.displayName,
+                    displayTitle = "القنوات المباشرة",
                     state = loadState
                 )
             }
@@ -887,7 +930,12 @@ class PluginHostController(private val appContext: Context) {
     fun buildMediaSections(section: PluginSectionKey): List<LiveAddonSection> {
         val statesMap = runtimeStates.value
         return _registry.value.plugins
-            .filter { it.enabled && it.allowsSection(section) }
+            .filter { record ->
+                if (!record.enabled) return@filter false
+                val configured = record.effectiveSections()
+                val runtime = statesMap[record.pluginId]?.let { it.detectedSections + it.sections.keys }.orEmpty()
+                if (record.isManualRouting || record.isProfileRouting) section in configured else section in configured || section in runtime
+            }
             .mapNotNull { record ->
                 val state = statesMap[record.pluginId]
                 val snap = state?.sections?.get(section)
@@ -935,12 +983,12 @@ class PluginHostController(private val appContext: Context) {
             PluginSectionKey.SERIES -> "SERIES"
         }
         return PlaylistItem(
-            id = deterministicNegativeId(pluginId, cat, itemUrl),
+            id = deterministicNegativeId(pluginId, cat, itemUrl, title, categoryName),
             title = title,
             url = encodeRef(pluginId, itemUrl, isEpisode = false),
             logoUrl = posterUrl,
             category = cat,
-            groupName = categoryName.ifBlank { pluginName }
+            groupName = categoryName.ifBlank { "قنوات أخرى" }
         )
     }
 
@@ -948,15 +996,14 @@ class PluginHostController(private val appContext: Context) {
         val typeStr = if (section == PluginSectionKey.MOVIE) "movie" else "series"
         val refUrl = encodeRef(pluginId, itemUrl, isEpisode = false)
         return MediaModel(
-            id = "$CS3_MEDIA_ID_PREFIX$pluginId|${itemUrl.hashCode()}",
+            id = "$CS3_MEDIA_ID_PREFIX$pluginId|${itemUrl.hashCode()}|${title.trim().lowercase().hashCode()}",
             title = title,
             posterUrl = posterUrl,
             backdropUrl = posterUrl,
             overview = buildString {
-                if (isAnime) append("أنمي • ")
-                append(pluginName)
-                if (categoryName.isNotBlank() && categoryName != pluginName) {
-                    append(" • ")
+                if (isAnime) append("أنمي")
+                if (categoryName.isNotBlank()) {
+                    if (isNotEmpty()) append(" • ")
                     append(categoryName)
                 }
             },
@@ -993,12 +1040,6 @@ class PluginHostController(private val appContext: Context) {
                     )
                 )
             }
-            if (report.requiresResources) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("هذه الإضافة تتطلب موارد Android داخلية غير مدعومة حالياً")
-                )
-            }
-
             val pluginId = fixedPluginId ?: "remote_${report.sha256.take(16)}"
             val storedFile = File(pluginsDir, "$pluginId.cs3")
             storedFile.writeBytes(bytes)
@@ -1043,6 +1084,11 @@ class PluginHostController(private val appContext: Context) {
                 detectedSections = (existing?.detectedSections.orEmpty()) + detectedSecs,
                 assignedSections = if (keepManual) existing!!.assignedSections else assignedSecs,
                 isManualRouting = keepManual,
+                isProfileRouting = !keepManual && PluginRoutingResolver.hasMatchingProfile(
+                    displayName = displayName,
+                    internalName = report.pluginClassName.substringAfterLast('.').removeSuffix("Plugin").removeSuffix("Provider"),
+                    profiles = _registry.value.defaultRoutingProfiles
+                ),
                 compatibilityStatus = compat.status,
                 missingDependencies = compat.missingDependencies,
                 optionalMissingDependencies = compat.optionalMissingDependencies,

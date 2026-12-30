@@ -223,7 +223,7 @@ class MultiPluginManagerTest {
                                 "Movies",
                                 listOf(
                                     newMovieSearchResponse("M1", "https://example.invalid/m/1", TvType.Movie, fix = false),
-                                    newMovieSearchResponse("M1 dup", "https://example.invalid/m/1", TvType.Movie, fix = false)
+                                    newMovieSearchResponse("M1", "https://example.invalid/m/1", TvType.Movie, fix = false)
                                 )
                             )
                         ),
@@ -231,28 +231,40 @@ class MultiPluginManagerTest {
                     )
                     2 -> {
                         delay(120)
+                        // Page 2 overlaps page 1 completely; page 3 still has a new item.
                         HomePageResponse(
                             items = listOf(
                                 HomePageList(
                                     "Movies",
                                     listOf(
-                                        newMovieSearchResponse("M2", "https://example.invalid/m/2", TvType.Movie, fix = false)
+                                        newMovieSearchResponse("M1", "https://example.invalid/m/1", TvType.Movie, fix = false)
                                     )
                                 )
                             ),
                             hasNext = true
                         )
                     }
+                    3 -> HomePageResponse(
+                        items = listOf(
+                            HomePageList(
+                                "Movies",
+                                listOf(
+                                    newMovieSearchResponse("M2", "https://example.invalid/m/2", TvType.Movie, fix = false)
+                                )
+                            )
+                        ),
+                        hasNext = true
+                    )
                     else -> HomePageResponse(
                         items = listOf(
                             HomePageList(
                                 "Movies",
                                 listOf(
-                                    newMovieSearchResponse("M2 dup", "https://example.invalid/m/2", TvType.Movie, fix = false)
+                                    newMovieSearchResponse("M2", "https://example.invalid/m/2", TvType.Movie, fix = false)
                                 )
                             )
                         ),
-                        hasNext = true
+                        hasNext = false
                     )
                 }
             }
@@ -287,7 +299,8 @@ class MultiPluginManagerTest {
         assertTrue("Expected page 1 emission before page 2+ completed", observedPage1BeforeComplete.get())
         assertEquals(2, manager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
         assertTrue(telemetry.duplicatesDropped >= 2)
-        assertTrue(telemetry.stopReason.contains("no_new_unique_items"))
+        assertTrue("Expected page 2+ requests after an overlapping page", telemetry.pagesFetched >= 4)
+        assertTrue(telemetry.stopReason.contains("hasNext=false"))
         manager.shutdown()
     }
 
@@ -414,6 +427,113 @@ class MultiPluginManagerTest {
         assertFalse(clean.contains("sess=abc"))
         assertFalse(clean.contains("eyJhbGciOiJIUzI1NiJ9"))
         assertTrue(clean.contains("[REDACTED"))
+    }
+
+    @Test
+    fun paginationHasHardPageLimitWhenProviderNeverClearsHasNext() = runBlocking {
+        val calls = AtomicInteger(0)
+        val fake = FakeProvider(
+            name = "InfinitePageSource",
+            supportedTypes = setOf(TvType.Live),
+            pageHandler = { _, _ ->
+                calls.incrementAndGet()
+                HomePageResponse(
+                    listOf(HomePageList("Live", listOf(
+                        newLiveSearchResponse("Stable", "https://infinite.example/live/1", TvType.Live, fix = false)
+                    ))),
+                    hasNext = true
+                )
+            }
+        )
+        val manager = MultiPluginManager(providerLoader = { listOf(fake) }, maxPagesPerSection = 3)
+        manager.syncPlugin(record("p_infinite", "Infinite"))
+        assertEquals(3, calls.get())
+        assertTrue(manager.states.value["p_infinite"]!!.telemetry.stopReason.contains("max_pages_reached"))
+        manager.shutdown()
+    }
+
+    @Test
+    fun sameStreamUrlWithDifferentLiveChannelNamesKeepsBothChannels() = runBlocking {
+        val fake = FakeProvider(
+            name = "SharedStreamChannels",
+            supportedTypes = setOf(TvType.Live),
+            pageHandler = { _, _ ->
+                HomePageResponse(
+                    items = listOf(
+                        HomePageList(
+                            "Live",
+                            listOf(
+                                newLiveSearchResponse("News", "https://example.invalid/live/shared", TvType.Live, fix = false),
+                                newLiveSearchResponse("Sports", "https://example.invalid/live/shared", TvType.Live, fix = false)
+                            )
+                        )
+                    ),
+                    hasNext = false
+                )
+            }
+        )
+        val manager = MultiPluginManager(providerLoader = { listOf(fake) })
+        manager.syncPlugin(record("p_shared", "Shared"))
+        val channels = manager.getMergedSectionItems(PluginSectionKey.LIVE)
+        assertEquals(2, channels.size)
+        assertTrue(channels.any { it.title == "News" })
+        assertTrue(channels.any { it.title == "Sports" })
+        manager.shutdown()
+    }
+
+    @Test
+    fun automaticRoutingIncludesRuntimeLiveTypesButManualRoutingStaysStrict() = runBlocking {
+        val fake = FakeProvider(
+            name = "RuntimeLive",
+            supportedTypes = setOf(TvType.Live),
+            pageHandler = { _, _ ->
+                HomePageResponse(
+                    items = listOf(
+                        HomePageList("Live", listOf(
+                            newLiveSearchResponse("Runtime Channel", "https://example.invalid/live/runtime", TvType.Live, fix = false)
+                        )),
+                        HomePageList("Movies", listOf(
+                            newMovieSearchResponse("Runtime Movie", "https://example.invalid/movie/runtime", TvType.Movie, fix = false)
+                        ))
+                    ),
+                    hasNext = false
+                )
+            }
+        )
+        val autoRecord = record("p_auto", "Auto").copy(
+            tvTypes = listOf("Movie"),
+            detectedSections = setOf(PluginSectionKey.MOVIE),
+            assignedSections = setOf(PluginSectionKey.MOVIE),
+            isManualRouting = false
+        )
+        val autoManager = MultiPluginManager(providerLoader = { listOf(fake) })
+        autoManager.syncPlugin(autoRecord)
+        assertEquals(1, autoManager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertEquals(1, autoManager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
+        autoManager.shutdown()
+
+        // A selected routing profile isolates the plugin to its assigned sections.
+        // Runtime expansion applies only to automatic routing with no profile/manual override.
+        val profileRecord = autoRecord.copy(
+            pluginId = "p_profile",
+            isProfileRouting = true,
+            isManualRouting = false
+        )
+        val profileManager = MultiPluginManager(providerLoader = { listOf(fake) })
+        profileManager.syncPlugin(profileRecord)
+        assertTrue(profileManager.getMergedSectionItems(PluginSectionKey.LIVE).isEmpty())
+        assertEquals(1, profileManager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
+        profileManager.shutdown()
+
+        val manualRecord = autoRecord.copy(
+            pluginId = "p_manual",
+            isManualRouting = true,
+            assignedSections = setOf(PluginSectionKey.MOVIE)
+        )
+        val manualManager = MultiPluginManager(providerLoader = { listOf(fake) })
+        manualManager.syncPlugin(manualRecord)
+        assertTrue(manualManager.getMergedSectionItems(PluginSectionKey.LIVE).isEmpty())
+        manualManager.shutdown()
     }
 
     @Test
@@ -680,6 +800,37 @@ class MultiPluginManagerTest {
         assertTrue(manager.getMergedSectionItems(PluginSectionKey.LIVE).isEmpty())
         assertTrue(manager.getMergedSectionItems(PluginSectionKey.MOVIE).isEmpty())
         assertTrue(manager.getMergedSectionItems(PluginSectionKey.SERIES).isEmpty())
+        manager.shutdown()
+    }
+
+    @Test
+    fun partialRefreshKeepsPreviouslyCachedSectionsWhenAnotherCategoryFails() = runBlocking {
+        val shouldFailMovies = AtomicBoolean(false)
+        val fake = FakeProvider(
+            name = "MixedFlaky",
+            supportedTypes = setOf(TvType.Live, TvType.Movie),
+            mainPage = listOf(MainPageData("Live", "live"), MainPageData("Movies", "movies")),
+            pageHandler = { _, request ->
+                if (request.name == "Movies" && shouldFailMovies.get()) {
+                    throw RuntimeException("movies endpoint temporarily unavailable")
+                }
+                val item = if (request.name == "Live") {
+                    newLiveSearchResponse("Live Channel", "https://mixed.example/live/1", TvType.Live, fix = false)
+                } else {
+                    newMovieSearchResponse("Cached Movie", "https://mixed.example/movie/1", TvType.Movie, fix = false)
+                }
+                HomePageResponse(listOf(HomePageList(request.name, listOf(item))), hasNext = false)
+            }
+        )
+        val manager = MultiPluginManager(providerLoader = { listOf(fake) }, cacheStore = InMemoryPluginCacheStore())
+        manager.syncPlugin(record("p_mixed_flaky", "Mixed"))
+        assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
+
+        shouldFailMovies.set(true)
+        manager.syncPlugin(record("p_mixed_flaky", "Mixed"))
+        assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertEquals("Cached Movie", manager.getMergedSectionItems(PluginSectionKey.MOVIE).single().title)
+        assertTrue(manager.states.value["p_mixed_flaky"]!!.telemetry.partialErrors > 0)
         manager.shutdown()
     }
 

@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -9,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,6 +86,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -273,6 +277,7 @@ fun DashboardScreen(
 
     var searchTempQuery by remember { mutableStateOf("") }
     var showMenuDrawer by remember { mutableStateOf(false) }
+    var isNavigationExpanded by remember { mutableStateOf(false) }
     var showMatchesOverlay by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
@@ -295,23 +300,55 @@ fun DashboardScreen(
             .testTag("dashboard_root")
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
-            if (!isPortrait) {
-                HomeSideNavigationRail(
-                    isArabic = isArabic,
-                    currentCategory = "HOME",
-                    onSearchClick = { viewModel.setSearchActive(true) },
-                    onHomeClick = { scope.launch { homeListState.animateScrollToItem(0) } },
-                    onLiveClick = { onNavigateToCategory("LIVE") },
-                    onMoviesClick = { onNavigateToCategory("MOVIE") },
-                    onSeriesClick = { onNavigateToCategory("SERIES") },
-                    onFavoritesClick = { onNavigateToCategory("FAVORITES") },
-                    onQuranClick = { showMatchesOverlay = true }
+            val navigationRailWidth by animateDpAsState(
+                targetValue = if (isNavigationExpanded) 184.dp else 64.dp,
+                animationSpec = tween(durationMillis = 220),
+                label = "home_navigation_rail_width"
+            )
+            Column(
+                modifier = Modifier
+                    .width(navigationRailWidth)
+                    .fillMaxHeight()
+                    .padding(start = 8.dp, top = 86.dp, bottom = 22.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xD907080B))
+                    .border(1.dp, AppBorder.copy(alpha = if (isNavigationExpanded) 0.72f else 0.30f), RoundedCornerShape(20.dp))
+                    .onFocusChanged { isNavigationExpanded = it.hasFocus }
+                    .focusGroup()
+                    .padding(horizontal = 7.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                HomeNavAction(
+                    Icons.Default.LiveTv, if (isArabic) "البث المباشر" else "Live TV",
+                    isNavigationExpanded, currentCategory.equals("LIVE", true),
+                    onExpand = { isNavigationExpanded = true },
+                    onClick = { onNavigateToCategory("LIVE") }
+                )
+                HomeNavAction(
+                    Icons.Default.Movie, if (isArabic) "الأفلام" else "Movies",
+                    isNavigationExpanded, currentCategory.equals("MOVIE", true),
+                    onExpand = { isNavigationExpanded = true },
+                    onClick = { onNavigateToCategory("MOVIE") }
+                )
+                HomeNavAction(
+                    Icons.Default.Theaters, if (isArabic) "المسلسلات" else "Series",
+                    isNavigationExpanded, currentCategory.equals("SERIES", true),
+                    onExpand = { isNavigationExpanded = true },
+                    onClick = { onNavigateToCategory("SERIES") }
+                )
+                HomeNavAction(
+                    Icons.Default.MenuBook, if (isArabic) "القرآن الكريم" else "Quran",
+                    isNavigationExpanded, currentCategory.equals("QURAN", true),
+                    onExpand = { isNavigationExpanded = true },
+                    onClick = { showMatchesOverlay = true }
                 )
             }
             Column(modifier = Modifier.fillMaxSize().weight(1f)) {
             // Scrollable Hero + Horizontal Poster Carousels
             LazyColumn(
                 state = homeListState,
+                userScrollEnabled = false,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -319,11 +356,10 @@ fun DashboardScreen(
             ) {
                 // 1. FULL-BLEED HERO BANNER WITH OVERLAY TOP BAR
                 item(key = "hero_section") {
-                    val heroHeight = if (isPortrait) 440.dp else 500.dp
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(heroHeight)
+                            .fillParentMaxHeight()
                     ) {
                         // Backdrop image with crossfade
                         Crossfade(
@@ -466,6 +502,19 @@ fun DashboardScreen(
                                     )
                                 }
                                 IconButton(
+                                    onClick = onNavigateToSettings,
+                                    modifier = Modifier
+                                        .tvFocus(shape = CircleShape, scaleOnFocus = true)
+                                        .testTag("home_settings_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = strings.settings_btn,
+                                        tint = AppTextPrimary,
+                                        modifier = Modifier.size(25.dp)
+                                    )
+                                }
+                                IconButton(
                                     onClick = { showMenuDrawer = true },
                                     modifier = Modifier
                                         .tvFocus(shape = CircleShape, scaleOnFocus = true)
@@ -480,6 +529,8 @@ fun DashboardScreen(
                                 }
                             }
                         }
+
+
 
                         // CINEMATIC HERO DETAILS: left aligned like the approved OTT mockup.
                         Column(
@@ -588,180 +639,14 @@ fun DashboardScreen(
                                 )
                             }
 
-                            if (heroItems.size > 1) {
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    heroItems.take(5).forEachIndexed { idx, item ->
-                                        val poster = item.posterUrl.ifBlank { item.backdropUrl }
-                                        if (poster.isNotBlank()) {
-                                            AsyncImage(
-                                                model = ImageRequest.Builder(context)
-                                                    .data(poster)
-                                                    .crossfade(true)
-                                                    .build(),
-                                                contentDescription = item.title,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .width(58.dp)
-                                                    .height(76.dp)
-                                                    .clip(RoundedCornerShape(5.dp))
-                                                    .border(
-                                                        width = if (idx == heroIndex) 1.5.dp else 0.5.dp,
-                                                        color = if (idx == heroIndex) Color.White else Color.White.copy(alpha = 0.18f),
-                                                        shape = RoundedCornerShape(5.dp)
-                                                    )
-                                                    .clickable { heroIndex = idx }
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    heroItems.forEachIndexed { idx, _ ->
-                                        val isActive = idx == heroIndex
-                                        Box(
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .clickable(
-                                                    indication = null,
-                                                    interactionSource = remember { MutableInteractionSource() }
-                                                ) { heroIndex = idx },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(if (isActive) 22.dp else 6.dp)
-                                                    .height(6.dp)
-                                                    .clip(CircleShape)
-                                                    .background(
-                                                        if (isActive) AppAccentGold
-                                                        else AppTextMuted.copy(alpha = 0.45f)
-                                                    )
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+
                         }
                     }
                 }
 
-                // 2. ROW 1: All approved Movies add-on catalogs.
-                if (movieAddonSections.isEmpty()) {
-                    item(key = "row_movies_empty_or_local") {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        HomeCarouselSection(
-                            title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
-                            seeAllLabel = if (isArabic) "عرض الكل" else "See all",
-                            emptyLabel = if (isArabic) "لا توجد أفلام من الإضافات المفعّلة حالياً" else "No movies from enabled plugins yet",
-                            emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
-                            items = displayedMovies,
-                            isPortrait = isPortrait,
-                            onSeeAll = { onNavigateToCategory("MOVIE") },
-                            onItemClick = { onOpenMediaDetails(it) }
-                        )
-                    }
-                } else {
-                    itemsIndexed(movieAddonSections, key = { index, section -> "home_movie_addon_${section.addon.id}_$index" }) { _, section ->
-                        Spacer(modifier = Modifier.height(6.dp))
-                        AddonMediaSectionRow(
-                            section = section,
-                            onRetryAddon = { addonId -> viewModel.retryAddonForSection("movies", addonId) },
-                            onPlayAddonItem = { item ->
-                                onOpenMediaDetails(
-                                    MediaModel(
-                                        id = "cs3:${section.addon.id}:${item.id}",
-                                        title = item.title,
-                                        posterUrl = item.logoUrl,
-                                        backdropUrl = item.logoUrl,
-                                        overview = item.groupName,
-                                        streamVideoUrl = item.url,
-                                        type = "movie",
-                                        rating = 0.0,
-                                        releaseDate = "",
-                                        tmdbId = 0
-                                    )
-                                )
-                            }
-                        )
-                    }
-                }
-
-                // 3. ROW 2: Most Watched Live TV Channels (directly under Movies Collection)
-                item(key = "row_most_watched_channels") {
-                    Spacer(modifier = Modifier.height(18.dp))
-                    MostWatchedChannelsSection(
-                        title = if (isArabic) "القنوات الأكثر مشاهدة" else "Most Watched Channels",
-                        seeAllLabel = if (isArabic) "عرض الكل" else "See all",
-                        emptyLabel = if (isArabic) "اضغط لعرض القنوات المباشرة" else "Tap to browse live channels",
-                        channels = mostWatchedChannels,
-                        isPortrait = isPortrait,
-                        onSeeAll = { onNavigateToCategory("LIVE") },
-                        onChannelClick = { channel -> viewModel.setNowPlaying(channel) }
-                    )
-                }
-
-                // 4. ROW 3: All approved Series add-on catalogs.
-                if (seriesAddonSections.isEmpty()) {
-                    item(key = "row_series_empty_or_local") {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        HomeCarouselSection(
-                            title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
-                            seeAllLabel = if (isArabic) "عرض الكل" else "See all",
-                            emptyLabel = if (isArabic) "لا توجد مسلسلات من الإضافات المفعّلة حالياً" else "No series from enabled plugins yet",
-                            emptyHint = if (isArabic) "فعّل إضافة معتمدة من غرفة المدير لعرض محتواها هنا." else "Enable an approved plugin in Admin Room to show its catalog here.",
-                            items = displayedSeries,
-                            isPortrait = isPortrait,
-                            onSeeAll = { onNavigateToCategory("SERIES") },
-                            onItemClick = { onOpenMediaDetails(it) }
-                        )
-                    }
-                } else {
-                    itemsIndexed(seriesAddonSections, key = { index, section -> "home_series_addon_${section.addon.id}_$index" }) { _, section ->
-                        Spacer(modifier = Modifier.height(18.dp))
-                        AddonMediaSectionRow(
-                            section = section,
-                            onRetryAddon = { addonId -> viewModel.retryAddonForSection("series", addonId) },
-                            onPlayAddonItem = { item ->
-                                onOpenMediaDetails(
-                                    MediaModel(
-                                        id = "cs3:${section.addon.id}:${item.id}",
-                                        title = item.title,
-                                        posterUrl = item.logoUrl,
-                                        backdropUrl = item.logoUrl,
-                                        overview = item.groupName,
-                                        streamVideoUrl = item.url,
-                                        type = "series",
-                                        rating = 0.0,
-                                        releaseDate = "",
-                                        tmdbId = 0
-                                    )
-                                )
-                            }
-                        )
-                    }
-                }
             }
 
             // Portrait devices retain a compact bottom bar; TV/landscape uses the persistent text rail.
-            if (isPortrait) {
-                HomeBottomNavigationBar(
-                    isArabic = isArabic,
-                    onHomeClick = {
-                        scope.launch { homeListState.animateScrollToItem(0) }
-                    },
-                    onSeriesClick = { onNavigateToCategory("SERIES") },
-                    onMoviesClick = { onNavigateToCategory("MOVIE") },
-                    onChannelsClick = { onNavigateToCategory("LIVE") },
-                    onQuranClick = { showMatchesOverlay = true }
-                )
-            }
             }
         }
 
@@ -1457,6 +1342,58 @@ private fun LiveChannelPreviewCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@Composable
+private fun HomeNavAction(
+    icon: ImageVector,
+    label: String,
+    expanded: Boolean,
+    selected: Boolean,
+    onExpand: () -> Unit,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(13.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .clip(shape)
+            .background(if (selected) AppAccentGold.copy(alpha = 0.16f) else Color.Transparent)
+            .onFocusChanged { if (it.isFocused) onExpand() }
+            .clickable {
+                // A touch or remote OK must navigate immediately; focus already expands labels.
+                onExpand()
+                onClick()
+            }
+            .tvFocus(shape = shape, scaleFactor = 1.035f, focusedBorderColor = AppAccentGold)
+            .animateContentSize(animationSpec = tween(durationMillis = 150))
+            .padding(horizontal = if (expanded) 12.dp else 0.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = AppAccentGold,
+            modifier = Modifier.size(23.dp)
+        )
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(90))
+        ) {
+            Text(
+                text = label,
+                color = AppTextPrimary,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp)
+            )
+        }
     }
 }
 

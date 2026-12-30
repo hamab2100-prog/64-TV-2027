@@ -230,19 +230,7 @@ fun MediaHomeScreen(
                 }
 
                 // 1b. Keep loading/error/pending addon cards visible; loaded content is in the unified catalog below.
-                if (pendingAddonSections.isNotEmpty()) {
-                    items(
-                        items = pendingAddonSections,
-                        key = { "addon_sec_${it.addon.id}" }
-                    ) { section ->
-                        AddonMediaSectionRow(
-                            section = section,
-                            onRetryAddon = onRetryAddon,
-                            onPlayAddonItem = onPlayAddonItem
-                        )
-                        Spacer(modifier = Modifier.height(18.dp))
-                    }
-                }
+
 
                 // 2. Horizontal Carousels per Section
                 if (mediaList.isNotEmpty()) {
@@ -356,7 +344,7 @@ fun MediaHomeScreen(
                         }
                     }
 
-                } else if (pendingAddonSections.isEmpty()) {
+                } else {
                     item(key = "empty_media_notice") {
                         Box(
                             modifier = Modifier
@@ -372,7 +360,7 @@ fun MediaHomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Extension,
                                     contentDescription = null,
-                                    tint = Color(0xFFB30201),
+                                    tint = Color(0xFFD6B25E),
                                     modifier = Modifier.size(52.dp)
                                 )
                                 Text(
@@ -383,7 +371,7 @@ fun MediaHomeScreen(
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
-                                    text = "يرجى تفعيل إضافة CS3 تحتوي على هذا القسم من غرفة المدير.",
+                                    text = "المحتوى سيظهر هنا عند توفره.",
                                     color = Color(0xFFA6A3A4),
                                     fontSize = 13.sp,
                                     textAlign = TextAlign.Center
@@ -410,7 +398,7 @@ fun MediaHomeScreen(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "جاري تحميل المزيد من الإضافات...",
+                                text = "جاري تحميل المزيد...",
                                 color = Color.LightGray,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
@@ -647,7 +635,7 @@ fun TmdbSearchOverlay(
                         ) {
                             Text(
                                 text = if (query.isBlank()) "ابحث عن عنوان..." else "$query |",
-                                color = if (query.isBlank()) Color.Gray else Color(0xFFB30201),
+                                color = if (query.isBlank()) Color.Gray else Color(0xFFD6B25E),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -828,7 +816,7 @@ private fun TvKeyButton(
 
     val currentBg = if (isFocused) MediaAccent else bgColor
     val currentBorderWidth = if (isFocused) 2.dp else if (bgColor != Color.Transparent) 0.5.dp else 0.dp
-    val currentBorderColor = if (isFocused) Color(0xFFB30201) else if (bgColor != Color.Transparent) Color(0xFF58544B) else Color.Transparent
+    val currentBorderColor = if (isFocused) Color(0xFFD6B25E) else if (bgColor != Color.Transparent) Color(0xFF58544B) else Color.Transparent
 
     Box(
         modifier = modifier
@@ -878,6 +866,24 @@ private fun TransparentAppBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(
+                onClick = { onBackClick?.invoke() },
+                modifier = Modifier
+                    .size(42.dp)
+                    .tvFocus(
+                        shape = CircleShape,
+                        scaleFactor = 1.12f,
+                        focusedBorderColor = Color(0xFFD6B25E),
+                        focusedBorderWidth = 2.dp
+                    )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "رجوع",
+                    tint = Color(0xFFD6B25E)
+                )
+            }
+
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -889,39 +895,6 @@ private fun TransparentAppBar(
                     letterSpacing = 1.sp
                 )
 
-                // Dedicated, prominent Back Button placed directly below the section title
-                Surface(
-                    onClick = { onBackClick?.invoke() },
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFB91C1C),
-                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.8f)),
-                    modifier = Modifier
-                        .tvFocus(
-                            shape = RoundedCornerShape(8.dp),
-                            scaleFactor = 1.10f,
-                            focusedBorderColor = Color(0xFFB30201),
-                            focusedBorderWidth = 3.dp
-                        )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "رجوع",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "الرجوع للقائمة الرئيسية ⬅",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
             }
 
             Row(
@@ -936,13 +909,13 @@ private fun TransparentAppBar(
                             .tvFocus(
                                 shape = CircleShape,
                                 scaleFactor = 1.15f,
-                                focusedBorderColor = Color(0xFFB30201),
+                                focusedBorderColor = Color(0xFFD6B25E),
                                 focusedBorderWidth = 2.5.dp
                             )
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "تحديث الإضافات",
+                            contentDescription = "تحديث المحتوى",
                             tint = Color.White
                         )
                     }
@@ -953,7 +926,7 @@ private fun TransparentAppBar(
                     modifier = Modifier.tvFocus(
                         shape = CircleShape,
                         scaleFactor = 1.15f,
-                        focusedBorderColor = Color(0xFFB30201),
+                        focusedBorderColor = Color(0xFFD6B25E),
                         focusedBorderWidth = 2.5.dp
                     )
                 ) {
@@ -973,7 +946,7 @@ private fun TransparentAppBar(
                         .tvFocus(
                             shape = CircleShape,
                             scaleFactor = 1.15f,
-                            focusedBorderColor = Color(0xFFB30201),
+                            focusedBorderColor = Color(0xFFD6B25E),
                             focusedBorderWidth = 2.5.dp
                         )
                 ) {
@@ -1112,7 +1085,7 @@ fun HeroBannerWidget(
                     modifier = Modifier.tvFocus(
                         shape = RoundedCornerShape(8.dp),
                         scaleFactor = 1.10f,
-                        focusedBorderColor = Color(0xFFB30201),
+                        focusedBorderColor = Color(0xFFD6B25E),
                         focusedBorderWidth = 3.dp
                     )
                 ) {
@@ -1142,7 +1115,7 @@ fun HeroBannerWidget(
                     modifier = Modifier.tvFocus(
                         shape = RoundedCornerShape(8.dp),
                         scaleFactor = 1.10f,
-                        focusedBorderColor = Color(0xFFB30201),
+                        focusedBorderColor = Color(0xFFD6B25E),
                         focusedBorderWidth = 3.dp
                     )
                 ) {
@@ -1205,7 +1178,7 @@ fun MovieCardItem(
             .tvFocus(
                 shape = RoundedCornerShape(12.dp),
                 scaleFactor = 1.16f,
-                focusedBorderColor = Color(0xFFB30201),
+                focusedBorderColor = Color(0xFFD6B25E),
                 focusedBorderWidth = 3.5.dp,
                 elevationDp = 18.dp
             )
@@ -1258,7 +1231,7 @@ fun MovieCardItem(
                     if (media.rating > 0.0) {
                         Text(
                             text = "★ ${media.rating}",
-                            color = Color(0xFFB30201),
+                            color = Color(0xFFD6B25E),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1350,7 +1323,7 @@ fun AddonMediaSectionRow(
     onRetryAddon: ((String) -> Unit)?,
     onPlayAddonItem: ((PlaylistItem) -> Unit)?
 ) {
-    val accentGold = Color(0xFFB30201)
+    val accentGold = Color(0xFFD6B25E)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1618,7 +1591,7 @@ private fun AddonMediaPosterCard(
             .tvFocus(
                 shape = RoundedCornerShape(10.dp),
                 scaleFactor = 1.06f,
-                focusedBorderColor = Color(0xFFB30201),
+                focusedBorderColor = Color(0xFFD6B25E),
                 focusedBorderWidth = 2.5.dp
             )
     ) {

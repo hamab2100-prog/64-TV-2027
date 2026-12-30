@@ -27,13 +27,13 @@ data class Cs3InspectionResult(
     val manifest: BasePlugin.Manifest?,
     val hasValidDex: Boolean,
     val dexMagic: String?,
+    val dexSizeBytes: Long,
     // True only when a cryptographic verifier has validated the signature. No verifier is enabled yet.
     val hasSignature: Boolean,
     // Presence of META-INF signature-shaped files is informational and is NOT proof of a valid signature.
     val hasSignatureEntries: Boolean,
     val signatureEntries: List<String>,
-    val error: String? = null,
-    val dexSizeBytes: Long = 0L
+    val error: String? = null
 )
 
 object Cs3StaticInspector {

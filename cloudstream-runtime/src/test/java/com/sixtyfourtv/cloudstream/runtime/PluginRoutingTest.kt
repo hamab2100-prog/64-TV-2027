@@ -72,6 +72,7 @@ class PluginRoutingTest {
             tvTypes = listOf("Live", "Movie", "TvSeries"),
             detectedSections = liveDetected,
             assignedSections = liveAssigned,
+            isProfileRouting = true,
             enabled = true
         )
         val recVod = RegisteredPluginRecord(
@@ -81,6 +82,7 @@ class PluginRoutingTest {
             tvTypes = listOf("Movie", "TvSeries"),
             detectedSections = vodDetected,
             assignedSections = vodAssigned,
+            isProfileRouting = true,
             enabled = true
         )
 
@@ -207,7 +209,7 @@ class PluginRoutingTest {
         manager.syncAll(listOf(p1, broken, p3))
 
         assertEquals(PluginLoadStage.ERROR, manager.states.value["p_broken"]?.stage)
-        assertEquals(2, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertEquals(3, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
         assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
         assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.SERIES).size)
         assertTrue(
@@ -219,12 +221,34 @@ class PluginRoutingTest {
         // Manual override hides p3 from SERIES immediately without re-sync
         manager.updateRecordRouting(p3.copy(assignedSections = setOf(PluginSectionKey.LIVE), isManualRouting = true))
         assertEquals(0, manager.getMergedSectionItems(PluginSectionKey.SERIES).size)
-        assertEquals(2, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertEquals(3, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
 
         // Manual override with empty set hides p3 from all sections cleanly
         manager.updateRecordRouting(p3.copy(assignedSections = emptySet(), isManualRouting = true))
         assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
 
+        manager.shutdown()
+    }
+
+    @Test
+    fun canonicalDeduplicationPreservesLiveAliasesButCollapsesVodAliases() {
+        val manager = MultiPluginManager(
+            providerLoader = { emptyList() },
+            cacheStore = InMemoryPluginCacheStore()
+        )
+        val url = "https://example.invalid/shared/item/"
+        assertTrue(
+            manager.canonicalDedupeKey(PluginSectionKey.LIVE, url, "Channel One") !=
+                manager.canonicalDedupeKey(PluginSectionKey.LIVE, url, "Channel Two")
+        )
+        assertEquals(
+            manager.canonicalDedupeKey(PluginSectionKey.MOVIE, url, "Film One"),
+            manager.canonicalDedupeKey(PluginSectionKey.MOVIE, url, "Film Two")
+        )
+        assertEquals(
+            manager.canonicalDedupeKey(PluginSectionKey.SERIES, url, "Series One"),
+            manager.canonicalDedupeKey(PluginSectionKey.SERIES, url, "Series Two")
+        )
         manager.shutdown()
     }
 

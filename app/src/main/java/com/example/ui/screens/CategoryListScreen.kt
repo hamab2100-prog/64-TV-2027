@@ -217,13 +217,32 @@ fun CategoryListScreen(
         if (categoryName == "LIVE" && !isSearchActive) {
             val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
             val supabaseLiveGroups by viewModel.supabaseLiveGroups.collectAsState()
+            val localLiveSections by viewModel.liveAddonSections.collectAsState()
+            val localLiveChannels = remember(localLiveSections) {
+                localLiveSections.flatMap { section ->
+                    (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
+                }
+            }
+            // Show locally loaded CS3 channels immediately; Supabase publication is optional
+            // and must not be a prerequisite for the main Live TV screen.
+            val mergedLiveChannels = remember(supabaseLiveChannels, localLiveChannels) {
+                (localLiveChannels + supabaseLiveChannels).distinctBy {
+                    "${it.title.trim().lowercase()}|${it.groupName.trim().lowercase()}"
+                }
+            }
+            val mergedLiveGroups = remember(supabaseLiveGroups, localLiveChannels) {
+                (supabaseLiveGroups + localLiveChannels.map { it.groupName })
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+            }
             val favoritesList by viewModel.favoriteItems.collectAsState()
             val syncStatus by viewModel.syncStatus.collectAsState()
             val catalogLoading by viewModel.isSupabaseLiveLoading.collectAsState()
 
             LiveTvThreeColumnView(
-                allItems = supabaseLiveChannels,
-                groupsList = supabaseLiveGroups,
+                allItems = mergedLiveChannels,
+                groupsList = mergedLiveGroups,
                 activeGroup = activeGroup,
                 favorites = favoritesList,
                 onSelectGroup = { group -> viewModel.selectGroup(group) },
@@ -233,7 +252,7 @@ fun CategoryListScreen(
                 onBack = onBack,
                 isPortrait = isPortrait,
                 isFullPlayerActive = (nowPlaying != null),
-                isLoading = catalogLoading,
+                isLoading = catalogLoading && mergedLiveChannels.isEmpty(),
                 syncStatus = syncStatus,
                 onRetry = {
                     viewModel.loadSupabaseLiveCatalog(forceRefresh = true)

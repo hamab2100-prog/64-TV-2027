@@ -70,6 +70,16 @@ enum class SearchQuality {
     WebRip
 }
 
+/**
+ * CloudStream provider VPN requirement. Kept in the public package and with the
+ * original enum entry names so existing CS3 bytecode can resolve its DEX references.
+ */
+enum class VPNStatus {
+    None,
+    MightBeNeeded,
+    Torrent
+}
+
 enum class ActorRole {
     Main,
     Supporting,
@@ -555,6 +565,7 @@ abstract class MainAPI {
     open var hasMainPage: Boolean = false
     open var hasQuickSearch: Boolean = false
     open var supportedTypes: Set<TvType> = setOf(TvType.Live, TvType.Movie, TvType.TvSeries)
+    open val vpnStatus: VPNStatus = VPNStatus.None
     open val mainPage: List<MainPageData> = emptyList()
     var sourcePlugin: String? = null
 

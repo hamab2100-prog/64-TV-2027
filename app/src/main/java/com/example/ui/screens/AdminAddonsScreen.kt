@@ -121,6 +121,8 @@ fun AdminAddonsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    // Keep per-channel visibility changes separate from the large catalog list.
+    var channelVisibilityOverrides by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
 
     suspend fun reload() {
         val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
@@ -367,10 +369,11 @@ fun AdminAddonsScreen(
                                     modifier = Modifier.weight(1f))
                                 Text("${channel.servers} سيرفر", color = gold, fontSize = 11.sp)
                                 Switch(
-                                    checked = channel.visible,
+                                    checked = channelVisibilityOverrides[channel.id] ?: channel.visible,
                                     onCheckedChange = { visible ->
+                                        // O(1) override update: do not copy/rebuild thousands of catalog rows per toggle.
+                                        channelVisibilityOverrides = channelVisibilityOverrides + (channel.id to visible)
                                         com.example.data.ChannelVisibilityStore.setVisible(context, channel.title, visible)
-                                        liveChannels = liveChannels.map { if (it.id == channel.id) it.copy(visible = visible) else it }
                                         status = if (visible) "تم إظهار ${channel.title} في قائمة القنوات على هذا الجهاز." else "تم إخفاء ${channel.title} من قائمة القنوات على هذا الجهاز."
                                     },
                                     modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp)),
@@ -406,7 +409,11 @@ fun AdminAddonsScreen(
                                                                 .put("category_id", category.id)
                                                         )
                                                         status = "تم تغيير تصنيف ${channel.title}."
-                                                        refreshKey++
+                                                        // Update only the affected row; avoid reloading every repository, add-on and channel.
+                                                        liveChannels = liveChannels.map { row ->
+                                                            if (row.id == channel.id) row.copy(categoryId = category.id, categoryName = category.name, isManual = true)
+                                                            else row
+                                                        }
                                                     } catch (e: Exception) {
                                                         error = e.message
                                                     }

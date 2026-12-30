@@ -115,14 +115,6 @@ object Cs3CompatibilityAnalyzer {
                 summaryReason = "manifest.json مفقود أو لا يحتوي على pluginClassName صالح"
             )
         }
-        if (manifest.requiresResources) {
-            return Cs3CompatibilityReport(
-                inspection = inspection,
-                status = PluginCompatibilityStatus.INCOMPATIBLE,
-                summaryReason = "الإضافة تتطلب موارد Android داخلية (requiresResources=true) غير مدعومة حالياً"
-            )
-        }
-
         // DEX versions were introduced progressively by Android releases.
         // Reject a package before DexClassLoader when the installed ART cannot parse its DEX format.
         val dexVersion = inspection.dexMagic?.takeLast(3)
@@ -197,6 +189,7 @@ object Cs3CompatibilityAnalyzer {
 
         val summary = when {
             notes.isNotEmpty() -> notes.joinToString(" • ")
+            manifest.requiresResources -> "تتطلب موارد Android؛ سيحاول المحمّل إرفاق resources.arsc وملفات res/ قبل التشغيل"
             inspection.hasSignature -> "فحص ساكن ناجح — تم التحقق من التوقيع تشفيرياً"
             inspection.hasSignatureEntries -> "فحص ساكن ناجح — توجد ملفات توقيع لكن لم يتم التحقق منها تشفيرياً؛ يلزم اعتماد SHA-256 وموافقة المدير"
             else -> "فحص ساكن ناجح — الإضافة غير موقّعة؛ يلزم اعتماد SHA-256 وموافقة المدير"

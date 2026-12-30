@@ -5,25 +5,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,47 +31,40 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.BuildConfig
-import com.example.R
-import com.example.data.AddonChannelLoadState
-import com.example.data.SupabaseAdminAuthRepository
 import com.example.ui.IPTVViewModel
-import com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus
-import com.sixtyfourtv.cloudstream.runtime.PluginLoadStage
+import com.example.ui.theme.tvFocus
 import com.sixtyfourtv.cloudstream.runtime.PluginSourceType
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONArray
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun AdminPanelScreen(
     viewModel: IPTVViewModel,
     onBack: () -> Unit
 ) {
+    val adminGold = Color(0xFFD6B25E)
+    val adminBgBlack = Color(0xFF050607)
+    val adminSurfaceDark = Color(0xFF11151B)
+    val adminSurfaceElevated = Color(0xFF1B2028)
+    val adminBorderDark = Color(0xFF343B45)
+    val adminTextMuted = Color(0xFFAAB2BE)
+
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -81,60 +72,36 @@ fun AdminPanelScreen(
     val isUserAdmin by viewModel.isAdminAuthenticated.collectAsState()
     val isSyncingLiveCatalog by viewModel.isSyncingLiveCatalog.collectAsState()
     val liveCatalogSyncMessage by viewModel.liveCatalogSyncMessage.collectAsState()
-    val isSupabaseLiveLoading by viewModel.isSupabaseLiveLoading.collectAsState()
-    val supabaseLiveError by viewModel.supabaseLiveError.collectAsState()
-    val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
-
-    val liveAddonSections by viewModel.liveAddonSections.collectAsState()
-    val movieAddonSections by viewModel.movieAddonSections.collectAsState()
-    val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
-    val pluginMovies by viewModel.pluginMovies.collectAsState()
-    val pluginSeries by viewModel.pluginSeries.collectAsState()
-
-    val isUpdateRequired by viewModel.isUpdateRequired.collectAsState()
-    val updateDownloadUrl by viewModel.updateDownloadUrl.collectAsState()
-    val isDownloadingUpdate by viewModel.isDownloadingUpdate.collectAsState()
-    val downloadProgress by viewModel.downloadProgress.collectAsState()
-    val downloadStatusText by viewModel.downloadStatusText.collectAsState()
-    val downloadError by viewModel.downloadError.collectAsState()
-
-    var adminUsernameInput by remember { mutableStateOf("") }
-    var adminPasswordInput by remember { mutableStateOf("") }
-    var adminLoginMessage by remember { mutableStateOf("") }
 
     val savedAdminToken by viewModel.supabaseAdminToken.collectAsState()
     var adminTokenInput by remember { mutableStateOf("") }
     var versionCodeInput by remember { mutableStateOf("") }
-    var availableVersionCode by remember { mutableStateOf<Long?>(null) }
     var apkUrlInput by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
 
-    var activeTab by remember { mutableStateOf(AdminSectionTab.OVERVIEW) }
+    var activeTab by remember { mutableStateOf<AdminSectionTab?>(null) }
     var showAddonsScreen by remember { mutableStateOf(false) }
     var isAddonsLeaving by remember { mutableStateOf(false) }
 
     val pluginRegistry by viewModel.pluginRegistry.collectAsState()
     val pluginRuntimeStates by viewModel.pluginRuntimeStates.collectAsState()
     val pluginBusy by viewModel.pluginBusy.collectAsState()
+    val pluginMovies by viewModel.pluginMovies.collectAsState()
+    val pluginSeries by viewModel.pluginSeries.collectAsState()
+    val localContext = LocalContext.current
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
-
-    val classpathReport = remember(isUserAdmin) {
-        if (isUserAdmin) viewModel.pluginHost.runtimeClasspathReport() else emptyMap()
-    }
-
-    // Live system clock & date for Top Bar
-    var currentTimeText by remember { mutableStateOf("") }
-    var currentDateText by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
-        val timeFmt = SimpleDateFormat("HH:mm", Locale.US)
-        val dateFmt = SimpleDateFormat("yyyy/MM/dd", Locale.US)
-        while (true) {
-            val now = Date()
-            currentTimeText = timeFmt.format(now)
-            currentDateText = dateFmt.format(now)
-            delay(15_000L)
+    val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
+    val liveAddonSections by viewModel.liveAddonSections.collectAsState()
+    val managedLiveChannels = remember(supabaseLiveChannels, liveAddonSections) {
+        // liveAddonSections is built from the CS3 runtime registry and already contains the
+        // encoded playback references; do not add raw runtime items a second time.
+        val loadedAddonChannels = liveAddonSections.flatMap { section ->
+            (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
         }
+        (supabaseLiveChannels + loadedAddonChannels)
+            .filter { it.url.isNotBlank() }
+            .distinctBy { "${it.url.trim()}|${it.title.trim().lowercase()}" }
     }
 
     val cs3PickerLauncher = rememberLauncherForActivityResult(
@@ -152,7 +119,7 @@ fun AdminPanelScreen(
     }
 
     val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(AdminPalette.Background, Color(0xFF0E0907), AdminPalette.Background)
+        colors = listOf(Color(0xFF050607), Color(0xFF11151B), Color(0xFF050607))
     )
 
     // Pre-fill existing app update data from Supabase
@@ -160,14 +127,14 @@ fun AdminPanelScreen(
         if (!isUserAdmin) return@LaunchedEffect
         viewModel.loadSupabaseLiveCatalog(forceRefresh = false)
         statusMessage = "جاري جلب بيانات التحديث الحالية..."
-        val url = SupabaseAdminAuthRepository.PROJECT_URL
-        val key = SupabaseAdminAuthRepository.PUBLISHABLE_KEY
+        val url = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+        val key = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
         if (url.isNotEmpty() && key.isNotEmpty()) {
             val restUrl = if (url.contains("/rest/v1")) url.removeSuffix("/") else "${url.removeSuffix("/")}/rest/v1"
-            val client = OkHttpClient.Builder()
+            val client = okhttp3.OkHttpClient.Builder()
                 .addInterceptor(com.example.util.SecurityInterceptor())
                 .build()
-            val requestBuilder = Request.Builder()
+            val requestBuilder = okhttp3.Request.Builder()
                 .url("$restUrl/app_updates?select=*&order=id.desc&limit=1")
                 .get()
                 .header("apikey", key)
@@ -176,22 +143,21 @@ fun AdminPanelScreen(
             }
             val request = requestBuilder.build()
 
-            withContext(Dispatchers.IO) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 try {
                     client.newCall(request).execute().use { response ->
                         if (response.isSuccessful) {
                             val body = response.body?.string() ?: "[]"
-                            val array = JSONArray(body)
+                            val array = org.json.JSONArray(body)
                             if (array.length() > 0) {
                                 val obj = array.getJSONObject(0)
                                 val code = obj.optLong("latest_version_code", 1L)
                                 val downloadUrl = obj.optString("update_url", "")
-                                availableVersionCode = code
                                 versionCodeInput = code.toString()
                                 apkUrlInput = downloadUrl
                                 statusMessage = "تم تحميل بيانات التحديث الحالية بنجاح"
                             } else {
-                                versionCodeInput = (BuildConfig.VERSION_CODE + 1).toString()
+                                versionCodeInput = (com.example.BuildConfig.VERSION_CODE + 1).toString()
                                 statusMessage = "لم يتم العثور على سجل تحديث مسبق."
                             }
                         } else if (response.code == 401 || response.code == 403) {
@@ -210,129 +176,62 @@ fun AdminPanelScreen(
     }
 
     BackHandler(enabled = !showAddonsScreen) {
-        if (isUserAdmin && activeTab != AdminSectionTab.OVERVIEW) {
-            activeTab = AdminSectionTab.OVERVIEW
-        } else {
-            onBack()
-        }
+        if (activeTab != null) activeTab = null else onBack()
     }
 
     if (!isUserAdmin) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(backgroundBrush)
-                    .safeDrawingPadding()
-                    .testTag("admin_lock_root"),
-                contentAlignment = Alignment.Center
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(backgroundBrush)
+                .padding(24.dp)
+                .testTag("admin_lock_root"),
+            contentAlignment = Alignment.Center
+        ) {
+            Card(
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
+                border = BorderStroke(1.dp, adminGold.copy(alpha = 0.4f)),
+                shape = RoundedCornerShape(20.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
             ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(AdminPalette.AccentCopper.copy(alpha = 0.22f), Color.Transparent),
-                                radius = 900f
-                            )
-                        )
-                )
                 Column(
-                    modifier = Modifier
-                        .widthIn(max = 460.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(AdminPalette.SurfaceElevated)
-                            .border(1.dp, AdminPalette.AccentCopper.copy(alpha = 0.55f), RoundedCornerShape(20.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Lock,
-                            contentDescription = "مغلق",
-                            tint = AdminPalette.AccentCopper,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text("غرفة المدير المغلقة", color = AdminPalette.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
+                    Icon(
+                        Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = adminGold,
+                        modifier = Modifier.size(52.dp)
+                    )
                     Text(
-                        "يرجى تسجيل الدخول بحساب Supabase المعتمد لإدارة التحديثات وإضافات CS3.",
-                        color = AdminPalette.TextMuted,
+                        "الجلسة الإدارية غير متاحة",
+                        color = Color.White,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "انتهت صلاحية جلسة المدير أو لم يتم تسجيل الدخول بحساب إداري. ارجع إلى شاشة تسجيل الدخول ثم افتح غرفة المدير مجدداً.",
+                        color = adminTextMuted,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(22.dp))
-                    AdminDashboardCard(
-                        containerBrush = Brush.verticalGradient(
-                            colors = listOf(AdminPalette.SurfaceElevated, AdminPalette.Surface)
+                    Button(
+                        onClick = onBack,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = adminGold,
+                            contentColor = Color.Black
                         ),
-                        borderColor = AdminPalette.AccentCopper.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(20.dp),
-                        contentPadding = PaddingValues(22.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .tvFocus(shape = RoundedCornerShape(12.dp))
+                            .testTag("admin_return_to_login")
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            OutlinedTextField(
-                                value = adminUsernameInput,
-                                onValueChange = { adminUsernameInput = it },
-                                label = { Text("البريد الإلكتروني للمدير") },
-                                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = AdminPalette.AccentCopper) },
-                                modifier = Modifier.fillMaxWidth().testTag("admin_lock_username"),
-                                singleLine = true,
-                                colors = adminTextFieldColors()
-                            )
-                            OutlinedTextField(
-                                value = adminPasswordInput,
-                                onValueChange = { adminPasswordInput = it },
-                                label = { Text("كلمة المرور") },
-                                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = AdminPalette.AccentCopper) },
-                                modifier = Modifier.fillMaxWidth().testTag("admin_lock_password"),
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                colors = adminTextFieldColors()
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = onBack,
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, AdminPalette.Border),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
-                                ) {
-                                    Text("رجوع", color = AdminPalette.TextPrimary, fontWeight = FontWeight.Bold)
-                                }
-                                Button(
-                                    onClick = {
-                                        adminLoginMessage = "سجّل الدخول أولاً ببريد Supabase المعتمد من شاشة الدخول الرئيسية."
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = AdminPalette.AccentRed,
-                                        contentColor = AdminPalette.TextPrimary
-                                    ),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier
-                                        .weight(1.4f)
-                                        .heightIn(min = 48.dp)
-                                        .tvDashboardFocus(shape = RoundedCornerShape(10.dp), focusedBorderColor = AdminPalette.AccentRed)
-                                ) {
-                                    Text("دخول", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            if (adminLoginMessage.isNotEmpty()) {
-                                StatusBanner(adminLoginMessage)
-                            }
-                        }
+                        Text("العودة إلى تسجيل الدخول", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -344,16 +243,16 @@ fun AdminPanelScreen(
         AnimatedVisibility(
             visible = !isAddonsLeaving,
             enter = fadeIn(animationSpec = tween(durationMillis = 260)) +
-                slideInVertically(animationSpec = tween(durationMillis = 260)) { height -> height / 14 } +
-                scaleIn(initialScale = 0.98f, animationSpec = tween(durationMillis = 260)),
-            exit = fadeOut(animationSpec = tween(durationMillis = 220)) +
-                slideOutVertically(animationSpec = tween(durationMillis = 220)) { height -> height / 14 } +
-                scaleOut(targetScale = 1.01f, animationSpec = tween(durationMillis = 220)),
+                slideInVertically(animationSpec = tween(durationMillis = 260)) { height -> height / 8 } +
+                scaleIn(initialScale = 0.97f, animationSpec = tween(durationMillis = 260)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 260)) +
+                slideOutVertically(animationSpec = tween(durationMillis = 260)) { height -> height / 8 } +
+                scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 260)),
             modifier = Modifier.fillMaxSize()
         ) {
             AdminAddonsScreen(
-                supabaseUrl = SupabaseAdminAuthRepository.PROJECT_URL,
-                supabaseAnonKey = SupabaseAdminAuthRepository.PUBLISHABLE_KEY,
+                supabaseUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL,
+                supabaseAnonKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY,
                 adminAccessToken = viewModel.adminAccessToken(),
                 isLiveCatalogSyncing = isSyncingLiveCatalog,
                 liveCatalogSyncMessage = liveCatalogSyncMessage,
@@ -372,7 +271,7 @@ fun AdminPanelScreen(
                     if (!isAddonsLeaving) {
                         isAddonsLeaving = true
                         coroutineScope.launch {
-                            delay(220)
+                            delay(260)
                             showAddonsScreen = false
                             isAddonsLeaving = false
                         }
@@ -389,835 +288,483 @@ fun AdminPanelScreen(
     val remotePlugins = remember(pluginRegistry) {
         pluginRegistry.plugins.filter { it.sourceType != PluginSourceType.LOCAL_CS3 }
     }
-    val errorPluginCount = remember(pluginRegistry, pluginRuntimeStates) {
-        pluginRegistry.plugins.count { p ->
-            val st = pluginRuntimeStates[p.pluginId]?.stage
-            st == PluginLoadStage.ERROR ||
-                p.compatibilityStatus == PluginCompatibilityStatus.INCOMPATIBLE ||
-                p.compatibilityStatus == PluginCompatibilityStatus.LOAD_FAILED
-        }
-    }
-    val liveAddonItemsCount = remember(liveAddonSections) {
-        liveAddonSections.sumOf { (it.state as? AddonChannelLoadState.Loaded)?.items?.size ?: 0 }
-    }
-    val supabaseConfigured = SupabaseAdminAuthRepository.PROJECT_URL.isNotBlank() &&
-        SupabaseAdminAuthRepository.PUBLISHABLE_KEY.isNotBlank()
-    val systemOnlineLabel = when {
-        !supabaseConfigured -> "غير مهيأ"
-        isSupabaseLiveLoading || isSyncingLiveCatalog -> "مزامنة..."
-        !supabaseLiveError.isNullOrBlank() -> "خطأ اتصال"
-        else -> "متصل"
-    }
-    val systemOnlineTint = when {
-        !supabaseConfigured -> AdminPalette.TextMuted
-        isSupabaseLiveLoading || isSyncingLiveCatalog -> AdminPalette.AccentCopper
-        !supabaseLiveError.isNullOrBlank() -> AdminPalette.AccentRed
-        else -> AdminPalette.Sage
-    }
 
-    val refreshAllAction: () -> Unit = {
-        viewModel.refreshAllActiveAddons()
-        viewModel.loadSupabaseLiveCatalog(forceRefresh = true)
-    }
-
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundBrush)
+            .safeDrawingPadding()
+            .testTag("admin_panel_root")
+    ) {
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(
+            colors = listOf(Color(0x44D6B25E), Color(0x181B2028), Color.Transparent),
+            radius = 1050f
+        )))
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(backgroundBrush)
-                .safeDrawingPadding()
-                .testTag("admin_panel_root")
+                .widthIn(max = 1200.dp)
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // Subtle atmospheric warm copper cinema glow
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                AdminPalette.AccentCopper.copy(alpha = 0.20f),
-                                AdminPalette.SurfaceWarm.copy(alpha = 0.08f),
-                                Color.Transparent
-                            ),
-                            radius = 1200f
-                        )
-                    )
-            )
-
-            Column(modifier = Modifier.fillMaxSize()) {
-                // A. Premium Top Command Bar
-                AdminDashboardTopBar(
-                    systemStatusLabel = systemOnlineLabel,
-                    systemStatusTint = systemOnlineTint,
-                    currentTime = currentTimeText,
-                    currentDate = currentDateText,
-                    isRefreshing = isSyncingLiveCatalog || isSupabaseLiveLoading,
-                    onBack = {
+            // Top bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                IconButton(
+                    onClick = {
                         focusManager.clearFocus()
                         keyboardController?.hide()
-                        if (activeTab != AdminSectionTab.OVERVIEW) {
-                            activeTab = AdminSectionTab.OVERVIEW
-                        } else {
-                            onBack()
-                        }
+                        if (activeTab != null) activeTab = null else onBack()
                     },
-                    onRefresh = refreshAllAction,
-                    onOpenSettings = { activeTab = AdminSectionTab.SETTINGS }
-                )
-
-                HorizontalDivider(color = AdminPalette.BorderSubtle, thickness = 1.dp)
-
-                // B. Adaptive Dashboard Body (Sidebar + Main Area on Landscape/Tablet, Rail + Content on Compact)
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    val useSidebar = maxWidth >= 600.dp
-
-                    val contentBlock: @Composable (Modifier) -> Unit = { mod ->
-                        Column(
-                            modifier = mod
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = if (useSidebar) 20.dp else 14.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            AnimatedContent(
-                                targetState = activeTab,
-                                transitionSpec = {
-                                    (fadeIn(tween(240)) +
-                                        slideInVertically(tween(240)) { it / 18 })
-                                        .togetherWith(
-                                            fadeOut(tween(180)) +
-                                                slideOutVertically(tween(180)) { -it / 18 }
-                                        )
-                                },
-                                label = "admin_dashboard_section_transition"
-                            ) { selectedTab ->
-                                when (selectedTab) {
-                                    AdminSectionTab.OVERVIEW -> {
-                                        AdminOverviewSection(
-                                            pluginRegistry = pluginRegistry,
-                                            runtimeStates = pluginRuntimeStates,
-                                            supabaseLiveChannels = supabaseLiveChannels,
-                                            liveAddonSections = liveAddonSections,
-                                            movieAddonSections = movieAddonSections,
-                                            seriesAddonSections = seriesAddonSections,
-                                            supabaseLiveError = supabaseLiveError,
-                                            isSupabaseLiveLoading = isSupabaseLiveLoading,
-                                            isSyncingLiveCatalog = isSyncingLiveCatalog,
-                                            isUpdateRequired = isUpdateRequired,
-                                            availableVersionCode = availableVersionCode,
-                                            classpathReport = classpathReport,
-                                            onNavigateTab = { target ->
-                                                activeTab = target
-                                                viewModel.clearPluginMessages()
-                                            },
-                                            onRefreshAll = refreshAllAction,
-                                            onOpenSupabaseAddons = {
-                                                isAddonsLeaving = false
-                                                showAddonsScreen = true
-                                            }
-                                        )
-                                    }
-
-                                    AdminSectionTab.UPDATES -> {
-                                        AdminUpdatesSection(
-                                            availableVersionCode = availableVersionCode,
-                                            isUpdateRequired = isUpdateRequired,
-                                            updateDownloadUrl = updateDownloadUrl,
-                                            isDownloadingUpdate = isDownloadingUpdate,
-                                            downloadProgress = downloadProgress,
-                                            downloadStatusText = downloadStatusText,
-                                            downloadError = downloadError,
-                                            versionCodeInput = versionCodeInput,
-                                            apkUrlInput = apkUrlInput,
-                                            adminTokenInput = adminTokenInput,
-                                            statusMessage = statusMessage,
-                                            isSaving = isSaving,
-                                            onVersionCodeChange = { versionCodeInput = it },
-                                            onApkUrlChange = { apkUrlInput = it },
-                                            onAdminTokenChange = { adminTokenInput = it },
-                                            onCheckUpdates = {
-                                                viewModel.checkForUpdates()
-                                                statusMessage = "تم بدء فحص التحديثات المتاحة..."
-                                            },
-                                            onDownloadUpdate = { url ->
-                                                viewModel.downloadAndInstallApk(url)
-                                            },
-                                            onPublishUpdate = {
-                                                val parsedCode = versionCodeInput.trim().toLongOrNull()
-                                                val codeLong = if (parsedCode != null && parsedCode > 0) {
-                                                    parsedCode
-                                                } else {
-                                                    (BuildConfig.VERSION_CODE + 1).toLong()
-                                                }
-                                                val cleanUrl = apkUrlInput.trim()
-                                                if (cleanUrl.isEmpty() || !cleanUrl.startsWith("https://", ignoreCase = true)) {
-                                                    statusMessage = "خطأ: يجب أن يبدأ رابط تحديث APK بـ HTTPS."
-                                                    return@AdminUpdatesSection
-                                                }
-                                                focusManager.clearFocus()
-                                                keyboardController?.hide()
-                                                isSaving = true
-                                                versionCodeInput = codeLong.toString()
-                                                statusMessage = "جاري حفظ وإرسال التحديث..."
-                                                viewModel.saveSupabaseAdminToken(adminTokenInput.trim())
-                                                viewModel.saveAppUpdateToSupabase(
-                                                    versionCode = codeLong,
-                                                    url = cleanUrl,
-                                                    adminToken = adminTokenInput.trim()
-                                                ) { success, msg ->
-                                                    isSaving = false
-                                                    statusMessage = msg
-                                                    if (success) {
-                                                        availableVersionCode = codeLong
-                                                        viewModel.publishForcedUpdate(codeLong, cleanUrl)
-                                                    }
-                                                }
-                                            }
-                                        )
-                                    }
-
-                                    AdminSectionTab.UPLOAD_CS3 -> {
-                                        AdminUploadCs3Section(
-                                            localPlugins = localPlugins,
-                                            runtimeStates = pluginRuntimeStates,
-                                            isBusy = pluginBusy,
-                                            statusMessage = pluginStatusMessage,
-                                            onPickCs3File = { cs3PickerLauncher.launch(arrayOf("*/*")) },
-                                            onToggleEnable = { id, enabled -> viewModel.setPluginEnabled(id, enabled) },
-                                            onApproveUnsigned = { id, approved -> viewModel.approveUnsignedPlugin(id, approved) },
-                                            onUpdateRouting = { id, sections, manual -> viewModel.updatePluginRouting(id, sections, manual) },
-                                            onRetryPlugin = { id -> viewModel.pluginHost.retryPlugin(id) },
-                                            onDeletePlugin = { id -> viewModel.deletePlugin(id) }
-                                        )
-                                    }
-
-                                    AdminSectionTab.PLUGIN_LINKS -> {
-                                        AdminPluginLinksSection(
-                                            repositories = pluginRegistry.repositories,
-                                            remotePlugins = remotePlugins,
-                                            runtimeStates = pluginRuntimeStates,
-                                            isBusy = pluginBusy,
-                                            statusMessage = pluginStatusMessage,
-                                            onConnectUrl = { url -> viewModel.connectPluginUrl(url) },
-                                            onRefreshRepo = { repoUrl -> viewModel.refreshPluginRepository(repoUrl) },
-                                            onDeleteRepo = { repoUrl -> viewModel.deletePluginRepository(repoUrl) },
-                                            onToggleEnable = { id, enabled -> viewModel.setPluginEnabled(id, enabled) },
-                                            onApproveUnsigned = { id, approved -> viewModel.approveUnsignedPlugin(id, approved) },
-                                            onUpdateRouting = { id, sections, manual -> viewModel.updatePluginRouting(id, sections, manual) },
-                                            onRetryPlugin = { id -> viewModel.pluginHost.retryPlugin(id) },
-                                            onDeletePlugin = { id -> viewModel.deletePlugin(id) },
-                                            onOpenSupabaseAddons = {
-                                                isAddonsLeaving = false
-                                                showAddonsScreen = true
-                                            }
-                                        )
-                                    }
-
-                                    AdminSectionTab.LIVE_CHANNELS -> {
-                                        AdminLiveChannelsSection(
-                                            supabaseLiveChannels = supabaseLiveChannels,
-                                            liveAddonSections = liveAddonSections,
-                                            isSupabaseLoading = isSupabaseLiveLoading,
-                                            isSyncingLiveCatalog = isSyncingLiveCatalog,
-                                            syncMessage = liveCatalogSyncMessage,
-                                            supabaseError = supabaseLiveError,
-                                            onRefreshSupabaseCatalog = { viewModel.loadSupabaseLiveCatalog(forceRefresh = true) },
-                                            onSyncPluginsToSupabase = { viewModel.syncInstalledLivePluginsToSupabase() },
-                                            onNavigatePlugins = { activeTab = AdminSectionTab.PLUGIN_LINKS }
-                                        )
-                                    }
-
-                                    AdminSectionTab.MEDIA_CATALOG -> {
-                                        AdminMediaCatalogSection(
-                                            movieAddonSections = movieAddonSections,
-                                            seriesAddonSections = seriesAddonSections,
-                                            pluginMovies = pluginMovies,
-                                            pluginSeries = pluginSeries,
-                                            pluginRegistry = pluginRegistry,
-                                            isBusy = pluginBusy,
-                                            onRetrySectionAddon = { section, addonId ->
-                                                viewModel.retryAddonForSection(section, addonId)
-                                            },
-                                            onRefreshAll = refreshAllAction,
-                                            onUpdatePluginRouting = { id, sections, manual ->
-                                                viewModel.updatePluginRouting(id, sections, manual)
-                                            },
-                                            onNavigatePlugins = { activeTab = AdminSectionTab.PLUGIN_LINKS }
-                                        )
-                                    }
-
-                                    AdminSectionTab.SETTINGS -> {
-                                        AdminSystemSettingsSection(
-                                            classpathReport = classpathReport,
-                                            isSyncingLiveCatalog = isSyncingLiveCatalog,
-                                            isSupabaseLoading = isSupabaseLiveLoading,
-                                            onRefreshAllAddons = { viewModel.refreshAllActiveAddons() },
-                                            onRefreshLiveCatalog = { viewModel.loadSupabaseLiveCatalog(forceRefresh = true) },
-                                            onCheckUpdates = {
-                                                viewModel.checkForUpdates()
-                                                activeTab = AdminSectionTab.UPDATES
-                                                statusMessage = "تم بدء فحص التحديثات المتاحة..."
-                                            },
-                                            onLogoutAdmin = {
-                                                viewModel.logout()
-                                                onBack()
-                                            }
-                                        )
-                                    }
-
-                                    AdminSectionTab.SECURITY_LOG -> {
-                                        AdminSecurityLogSection(
-                                            pluginRegistry = pluginRegistry,
-                                            runtimeStates = pluginRuntimeStates
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(16.dp))
-                        }
-                    }
-
-                    if (useSidebar) {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            AdminSidebar(
-                                activeTab = activeTab,
-                                pluginCount = pluginRegistry.plugins.size,
-                                channelCount = supabaseLiveChannels.size + liveAddonItemsCount,
-                                errorCount = errorPluginCount,
-                                onSelectTab = { tab ->
-                                    activeTab = tab
-                                    viewModel.clearPluginMessages()
-                                },
-                                modifier = Modifier
-                                    .width(232.dp)
-                                    .fillMaxHeight()
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .fillMaxHeight()
-                                    .background(AdminPalette.BorderSubtle)
-                            )
-                            contentBlock(Modifier.weight(1f))
-                        }
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            AdminCompactTabBar(
-                                activeTab = activeTab,
-                                onSelectTab = { tab ->
-                                    activeTab = tab
-                                    viewModel.clearPluginMessages()
-                                }
-                            )
-                            HorizontalDivider(color = AdminPalette.BorderSubtle)
-                            contentBlock(Modifier.fillMaxWidth().weight(1f))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AdminDashboardTopBar(
-    systemStatusLabel: String,
-    systemStatusTint: Color,
-    currentTime: String,
-    currentDate: String,
-    isRefreshing: Boolean,
-    onBack: () -> Unit,
-    onRefresh: () -> Unit,
-    onOpenSettings: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(AdminPalette.SidebarBg, AdminPalette.Surface.copy(alpha = 0.85f), AdminPalette.SidebarBg)
-                )
-            )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .clip(RoundedCornerShape(12.dp))
-                .background(AdminPalette.SurfaceElevated)
-                .border(1.dp, AdminPalette.BorderSubtle, RoundedCornerShape(12.dp))
-                .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
-                .testTag("admin_back_btn")
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = AdminPalette.AccentCopper)
-        }
-
-        // 64 TV Brand Logo
-        Image(
-            painter = painterResource(id = R.drawable.img_app_icon_clean_1781088825402),
-            contentDescription = "شعار 64 TV",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .border(1.dp, AdminPalette.AccentCopper.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-        )
-
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "غرفة المدير",
-                    color = AdminPalette.TextPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "• Admin Room",
-                    color = AdminPalette.AccentCopper,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-            }
-            Text(
-                text = "64 TV • v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                color = AdminPalette.TextMuted,
-                fontSize = 10.sp,
-                maxLines = 1
-            )
-        }
-
-        AdminStatusPill(text = systemStatusLabel, tint = systemStatusTint)
-
-        if (currentTime.isNotBlank()) {
-            Surface(
-                color = AdminPalette.Background.copy(alpha = 0.55f),
-                border = BorderStroke(1.dp, AdminPalette.BorderSubtle),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(currentTime, color = AdminPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(currentDate, color = AdminPalette.TextMuted, fontSize = 9.sp)
-                }
-            }
-        }
-
-        IconButton(
-            onClick = onRefresh,
-            enabled = !isRefreshing,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .clip(RoundedCornerShape(12.dp))
-                .background(AdminPalette.SurfaceElevated)
-                .border(1.dp, AdminPalette.BorderSubtle, RoundedCornerShape(12.dp))
-                .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
-                .testTag("admin_topbar_refresh_btn")
-        ) {
-            if (isRefreshing) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = AdminPalette.AccentCopper)
-            } else {
-                Icon(Icons.Default.Refresh, contentDescription = "تحديث البيانات", tint = AdminPalette.AccentCopper)
-            }
-        }
-
-        IconButton(
-            onClick = onOpenSettings,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .clip(RoundedCornerShape(12.dp))
-                .background(AdminPalette.SurfaceElevated)
-                .border(1.dp, AdminPalette.BorderSubtle, RoundedCornerShape(12.dp))
-                .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
-                .testTag("admin_topbar_settings_btn")
-        ) {
-            Icon(Icons.Default.Settings, contentDescription = "إعدادات النظام", tint = AdminPalette.TextPrimary)
-        }
-    }
-}
-
-@Composable
-private fun AdminSidebar(
-    activeTab: AdminSectionTab,
-    pluginCount: Int,
-    channelCount: Int,
-    errorCount: Int,
-    onSelectTab: (AdminSectionTab) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .background(AdminPalette.SidebarBg)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            text = "أقسام التحكم",
-            color = AdminPalette.TextMuted,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
-        AdminSectionTab.entries.forEach { tab ->
-            val selected = activeTab == tab
-            val badgeText = when (tab) {
-                AdminSectionTab.UPLOAD_CS3, AdminSectionTab.PLUGIN_LINKS -> if (pluginCount > 0) "$pluginCount" else null
-                AdminSectionTab.LIVE_CHANNELS -> if (channelCount > 0) "$channelCount" else null
-                AdminSectionTab.SECURITY_LOG -> if (errorCount > 0) "$errorCount" else null
-                else -> null
-            }
-            val badgeColor = if (tab == AdminSectionTab.SECURITY_LOG && errorCount > 0) AdminPalette.AccentRed else AdminPalette.AccentCopper
-
-            val shape = RoundedCornerShape(12.dp)
-            Surface(
-                color = if (selected) Color.Transparent else Color.Transparent,
-                shape = shape,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (selected) AdminPalette.AccentCopper.copy(alpha = 0.65f) else Color.Transparent
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 50.dp)
-                    .tvDashboardFocus(shape = shape, scaleFactor = 1.025f)
-                    .clip(shape)
-                    .background(
-                        if (selected) {
-                            Brush.horizontalGradient(
-                                colors = listOf(AdminPalette.SurfaceWarm.copy(alpha = 0.72f), AdminPalette.Surface)
-                            )
-                        } else {
-                            Brush.horizontalGradient(colors = listOf(Color.Transparent, Color.Transparent))
-                        }
-                    )
-                    .clickable { onSelectTab(tab) }
-                    .testTag(tab.testTag)
-            ) {
-                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(adminSurfaceElevated)
+                        .tvFocus(shape = RoundedCornerShape(12.dp))
+                        .testTag("admin_back_btn")
                 ) {
-                    // Active copper accent indicator pill
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height(24.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) AdminPalette.AccentCopper else Color.Transparent)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) AdminPalette.AccentCopperSoft else AdminPalette.Surface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.title,
-                            tint = if (selected) AdminPalette.AccentCopper else AdminPalette.TextMuted,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = tab.title,
-                            color = if (selected) AdminPalette.TextPrimary else AdminPalette.TextMuted,
-                            fontSize = 12.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = tab.subtitle,
-                            color = AdminPalette.TextMuted.copy(alpha = 0.75f),
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (badgeText != null) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(badgeColor.copy(alpha = 0.2f))
-                                .border(1.dp, badgeColor.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(badgeText, color = badgeColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = adminGold)
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AdminCompactTabBar(
-    activeTab: AdminSectionTab,
-    onSelectTab: (AdminSectionTab) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(AdminPalette.SidebarBg)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        AdminSectionTab.entries.forEach { tab ->
-            val selected = activeTab == tab
-            val shape = RoundedCornerShape(10.dp)
-            Surface(
-                color = if (selected) AdminPalette.SurfaceWarm else AdminPalette.Surface,
-                border = BorderStroke(1.dp, if (selected) AdminPalette.AccentCopper else AdminPalette.BorderSubtle),
-                shape = shape,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .tvDashboardFocus(shape = shape, scaleFactor = 1.02f)
-                    .clip(shape)
-                    .clickable { onSelectTab(tab) }
-                    .testTag(tab.testTag)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.title,
-                        tint = if (selected) AdminPalette.AccentCopper else AdminPalette.TextMuted,
-                        modifier = Modifier.size(16.dp)
+                Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = adminGold, modifier = Modifier.size(30.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = activeTab?.title ?: "غرفة المدير",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = tab.title,
-                        color = if (selected) AdminPalette.TextPrimary else AdminPalette.TextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        text = "الإصدار الحالي: ${com.example.BuildConfig.VERSION_NAME} (${com.example.BuildConfig.VERSION_CODE})",
+                        color = adminTextMuted,
+                        fontSize = 11.sp
                     )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // Executive metrics belong to the landing dashboard, not the section pages.
+            if (activeTab == null) Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val metrics = listOf(
+                    Triple("مستودعات الجهاز", pluginRegistry.repositories.size.toString(), Icons.Default.Storage),
+                    Triple("إضافات الجهاز", (localPlugins.size + remotePlugins.size).toString(), Icons.Default.Extension),
+                    Triple("القنوات الظاهرة", managedLiveChannels.count { com.example.data.ChannelVisibilityStore.isVisible(localContext, it.title) }.toString(), Icons.Default.LiveTv),
+                    Triple("الأفلام", pluginMovies.size.toString(), Icons.Default.Movie),
+                    Triple("المسلسلات", pluginSeries.size.toString(), Icons.Default.Tv),
+                    Triple("الإضافات النشطة", pluginRegistry.plugins.count { it.enabled }.toString(), Icons.Default.CloudDone)
+                )
+                metrics.forEach { (label, value, icon) ->
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        colors = CardDefaults.cardColors(containerColor = Color(0x9911161D)),
+                        border = BorderStroke(1.dp, adminGold.copy(alpha = 0.18f)),
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, contentDescription = null, tint = adminGold, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(label, color = adminTextMuted, fontSize = 10.sp, maxLines = 1)
+                            }
+                            Text(value, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // Main workspace: content on the left, compact vertical navigation on the right.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                AnimatedContent(
+                    targetState = activeTab,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(durationMillis = 260)) +
+                            slideInVertically(animationSpec = tween(durationMillis = 260)) { height -> height / 10 })
+                            .togetherWith(
+                                fadeOut(animationSpec = tween(durationMillis = 260)) +
+                                    slideOutVertically(animationSpec = tween(durationMillis = 260)) { height -> -height / 10 }
+                            )
+                    },
+                    label = "admin_section_cinematic_transition"
+                ) { selectedTab ->
+                    when (selectedTab) {
+                    null, AdminSectionTab.OVERVIEW -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
+                            border = BorderStroke(1.dp, adminBorderDark),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("نظرة عامة على المحتوى", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("هذه الأرقام تعكس المحتوى المحمّل حالياً وحالة الإضافات.", color = adminTextMuted, fontSize = 12.sp)
+                                val visibleChannels = managedLiveChannels.count { com.example.data.ChannelVisibilityStore.isVisible(localContext, it.title) }
+                                val enabledPlugins = pluginRegistry.plugins.count { it.enabled }
+                                val statusRows = listOf(
+                                    Triple("البث المباشر", visibleChannels, if (enabledPlugins == 0) "لا توجد إضافات مفعّلة" else if (visibleChannels > 0) "مفعّل وظاهر" else "مفعّل لكن لا توجد قنوات ظاهرة"),
+                                    Triple("الأفلام", pluginMovies.size, if (enabledPlugins == 0) "لا توجد إضافات مفعّلة" else if (pluginMovies.isNotEmpty()) "مفعّل وظاهر" else "مفعّل لكن لا توجد أفلام ظاهرة"),
+                                    Triple("المسلسلات", pluginSeries.size, if (enabledPlugins == 0) "لا توجد إضافات مفعّلة" else if (pluginSeries.isNotEmpty()) "مفعّل وظاهر" else "مفعّل لكن لا توجد مسلسلات ظاهرة")
+                                )
+                                statusRows.forEach { (label, count, stateLabel) ->
+                                    val isVisible = count > 0
+                                    Row(
+                                        Modifier.fillMaxWidth().background(adminSurfaceElevated, RoundedCornerShape(12.dp)).padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            Text("$count عنصر ظاهر في التطبيق", color = adminTextMuted, fontSize = 11.sp)
+                                        }
+                                        Surface(color = if (isVisible) Color(0xFF173B2B) else Color(0xFF40251F), shape = RoundedCornerShape(20.dp)) {
+                                            Text(stateLabel, color = if (isVisible) Color(0xFF8BE0AC) else Color(0xFFFFB18C), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                                        }
+                                    }
+                                }
+                                Text("اختر قسماً من القائمة الجانبية لفتحه في نافذته المستقلة.", color = adminGold, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    AdminSectionTab.MEDIA_CATALOG,
+                    AdminSectionTab.SETTINGS,
+                    AdminSectionTab.SECURITY_LOG -> {
+                        AdminDashboardCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(20.dp)
+                        ) {
+                            AdminSectionHeader(
+                                title = selectedTab.title,
+                                subtitle = selectedTab.subtitle,
+                                icon = selectedTab.icon
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = when (selectedTab) {
+                                    AdminSectionTab.MEDIA_CATALOG -> "إدارة مصادر الأفلام والمسلسلات وتوجيه محتوى الإضافات."
+                                    AdminSectionTab.SETTINGS -> "إعدادات النظام والمزامنة والاتصال."
+                                    else -> "سجل الأمان والتشخيص والتحقق من الإضافات."
+                                },
+                                color = adminTextMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    AdminSectionTab.UPDATES -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
+                            border = BorderStroke(1.dp, adminBorderDark),
+                            shape = RoundedCornerShape(18.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = adminGold)
+                                    Text(
+                                        text = "إدارة تحديث تطبيق 64 TV",
+                                        color = Color.White,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                Surface(
+                                    color = adminSurfaceElevated,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, adminBorderDark),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "الإصدار المثبت: v${com.example.BuildConfig.VERSION_NAME}",
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Text(
+                                            text = "Code: ${com.example.BuildConfig.VERSION_CODE}",
+                                            color = adminGold,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+
+                                OutlinedTextField(
+                                    value = versionCodeInput,
+                                    onValueChange = { versionCodeInput = it },
+                                    label = { Text("رقم الإصدار الجديد (Version Code)") },
+                                    leadingIcon = { Icon(Icons.Default.NewReleases, contentDescription = null, tint = adminGold) },
+                                    modifier = Modifier.fillMaxWidth().testTag("admin_version_input"),
+                                    singleLine = true,
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        focusedBorderColor = adminGold,
+                                        unfocusedBorderColor = adminBorderDark
+                                    )
+                                )
+
+                                OutlinedTextField(
+                                    value = apkUrlInput,
+                                    onValueChange = { apkUrlInput = it },
+                                    label = { Text("رابط التحديث (APK مباشر / MediaFire / Drive)") },
+                                    placeholder = { Text("https://.../64tv.apk", color = Color.Gray, fontSize = 12.sp) },
+                                    leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, tint = adminGold) },
+                                    modifier = Modifier.fillMaxWidth().testTag("admin_apk_url_input"),
+                                    singleLine = true,
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                        keyboardType = KeyboardType.Uri,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        focusedBorderColor = adminGold,
+                                        unfocusedBorderColor = adminBorderDark
+                                    )
+                                )
+
+                                OutlinedTextField(
+                                    value = adminTokenInput,
+                                    onValueChange = { adminTokenInput = it },
+                                    label = { Text("JWT جلسة المدير (Authorization)") },
+                                    leadingIcon = { Icon(Icons.Default.VpnKey, contentDescription = null, tint = adminTextMuted) },
+                                    modifier = Modifier.fillMaxWidth().testTag("admin_token_input"),
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                        keyboardType = KeyboardType.Password,
+                                        imeAction = ImeAction.Done
+                                    ),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        focusedBorderColor = adminGold,
+                                        unfocusedBorderColor = adminBorderDark
+                                    )
+                                )
+                                Text(
+                                    "تنبيه أمني: استخدم JWT لجلسة مدير مصادق عليها فقط. لا تضع service_role أو Secret Key داخل التطبيق.",
+                                    color = Color(0xFFFFB36B),
+                                    fontSize = 11.sp
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.checkForUpdates()
+                                            statusMessage = "تم بدء فحص التحديثات المتاحة..."
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, adminGold.copy(alpha = 0.6f)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                                            .testTag("admin_check_update_btn")
+                                    ) {
+                                        Text("فحص التحديث", color = adminGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            val parsedCode = versionCodeInput.trim().toLongOrNull()
+                                            val codeLong = if (parsedCode != null && parsedCode > 0) {
+                                                parsedCode
+                                            } else {
+                                                (com.example.BuildConfig.VERSION_CODE + 1).toLong()
+                                            }
+                                            val cleanUrl = apkUrlInput.trim()
+                                            if (cleanUrl.isEmpty() || !cleanUrl.startsWith("https://", ignoreCase = true)) {
+                                                statusMessage = "خطأ: يجب أن يبدأ رابط تحديث APK بـ HTTPS.";
+                                                return@Button
+                                            }
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            isSaving = true
+                                            versionCodeInput = codeLong.toString()
+                                            statusMessage = "جاري حفظ وإرسال التحديث..."
+                                            viewModel.saveSupabaseAdminToken(adminTokenInput.trim())
+                                            viewModel.saveAppUpdateToSupabase(
+                                                versionCode = codeLong,
+                                                url = cleanUrl,
+                                                adminToken = adminTokenInput.trim()
+                                            ) { success, msg ->
+                                                isSaving = false
+                                                statusMessage = msg
+                                                if (success) {
+                                                    viewModel.publishForcedUpdate(codeLong, cleanUrl)
+                                                }
+                                            }
+                                        },
+                                        enabled = !isSaving,
+                                        colors = ButtonDefaults.buttonColors(containerColor = adminGold, contentColor = Color.White),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .weight(1.4f)
+                                            .heightIn(min = 48.dp)
+                                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                                            .testTag("admin_save_btn")
+                                    ) {
+                                        if (isSaving) {
+                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                                        } else {
+                                            Text("حفظ ونشر التحديث", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+
+                                if (statusMessage.isNotEmpty()) {
+                                    StatusBanner(statusMessage)
+                                }
+                            }
+                        }
+                    }
+
+                    AdminSectionTab.UPLOAD_CS3 -> {
+                        AdminUploadCs3Section(
+                            localPlugins = localPlugins,
+                            runtimeStates = pluginRuntimeStates,
+                            isBusy = pluginBusy,
+                            statusMessage = pluginStatusMessage,
+                            onPickCs3File = {
+                                cs3PickerLauncher.launch(arrayOf("*/*"))
+                            },
+                            onToggleEnable = { id, enabled -> viewModel.setPluginEnabled(id, enabled) },
+                            onApproveUnsigned = { id, approved -> viewModel.approveUnsignedPlugin(id, approved) },
+                            onUpdateRouting = { id, sections, manual -> viewModel.updatePluginRouting(id, sections, manual) },
+                            onRetryPlugin = { id -> viewModel.pluginHost.retryPlugin(id) },
+                            onDeletePlugin = { id -> viewModel.deletePlugin(id) }
+                        )
+                    }
+
+                    AdminSectionTab.LIVE_CHANNELS -> {
+                        AdminLiveChannelsSection(
+                            channels = managedLiveChannels,
+                            isBusy = pluginBusy || isSyncingLiveCatalog
+                        )
+                    }
+
+                    AdminSectionTab.PLUGIN_LINKS -> {
+                        AdminPluginLinksSection(
+                            repositories = pluginRegistry.repositories,
+                            remotePlugins = remotePlugins,
+                            runtimeStates = pluginRuntimeStates,
+                            isBusy = pluginBusy,
+                            statusMessage = pluginStatusMessage,
+                            onConnectUrl = { url -> viewModel.connectPluginUrl(url) },
+                            onRefreshRepo = { repoUrl -> viewModel.refreshPluginRepository(repoUrl) },
+                            onDeleteRepo = { repoUrl -> viewModel.deletePluginRepository(repoUrl) },
+                            onToggleEnable = { id, enabled -> viewModel.setPluginEnabled(id, enabled) },
+                            onApproveUnsigned = { id, approved -> viewModel.approveUnsignedPlugin(id, approved) },
+                            onUpdateRouting = { id, sections, manual -> viewModel.updatePluginRouting(id, sections, manual) },
+                            onRetryPlugin = { id -> viewModel.pluginHost.retryPlugin(id) },
+                            onDeletePlugin = { id -> viewModel.deletePlugin(id) },
+                            onOpenSupabaseAddons = { isAddonsLeaving = false; showAddonsScreen = true }
+                        )
+                    }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+
+            if (activeTab == null) Column(
+                modifier = Modifier
+                    .widthIn(min = 126.dp, max = 154.dp)
+                    .fillMaxHeight()
+                    .background(
+                        color = Color(0x6611161D),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                AdminSectionTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    Surface(
+                        color = if (selected) Color(0x443A2D12) else Color.Transparent,
+                        shape = RoundedCornerShape(11.dp),
+                        border = BorderStroke(
+                            if (selected) 1.3.dp else 1.dp,
+                            if (selected) adminGold.copy(alpha = 0.9f) else Color(0x337D8794)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 46.dp)
+                            .tvFocus(shape = RoundedCornerShape(11.dp))
+                            .clickable {
+                                activeTab = tab
+                                viewModel.clearPluginMessages()
+                            }
+                            .testTag(tab.testTag)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 7.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.title,
+                                tint = if (selected) adminGold else Color(0xFFB8C0CA),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = tab.title,
+                                color = if (selected) Color.White else adminTextMuted,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 2,
+                                lineHeight = 12.sp
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun AdminUpdatesSection(
-    availableVersionCode: Long?,
-    isUpdateRequired: Boolean,
-    updateDownloadUrl: String,
-    isDownloadingUpdate: Boolean,
-    downloadProgress: Float,
-    downloadStatusText: String,
-    downloadError: String?,
-    versionCodeInput: String,
-    apkUrlInput: String,
-    adminTokenInput: String,
-    statusMessage: String,
-    isSaving: Boolean,
-    onVersionCodeChange: (String) -> Unit,
-    onApkUrlChange: (String) -> Unit,
-    onAdminTokenChange: (String) -> Unit,
-    onCheckUpdates: () -> Unit,
-    onDownloadUpdate: (String) -> Unit,
-    onPublishUpdate: () -> Unit
-) {
-    val updateStatusLabel = when {
-        isUpdateRequired -> "يتوفر تحديث جديد"
-        availableVersionCode != null && availableVersionCode > BuildConfig.VERSION_CODE -> "يتوفر تحديث جديد"
-        availableVersionCode != null -> "الإصدار محدّث"
-        else -> "غير مفحوص بعد"
-    }
-    val updateStatusColor = when {
-        updateStatusLabel == "يتوفر تحديث جديد" -> AdminPalette.AccentRed
-        updateStatusLabel == "الإصدار محدّث" -> AdminPalette.Sage
-        else -> AdminPalette.AccentCopper
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        AdminSectionHeader(
-            title = "إدارة تحديث تطبيق 64 TV",
-            subtitle = "فحص الإصدارات المتاحة ونشر تحديث APK إجباري عبر Supabase",
-            icon = Icons.Default.SystemUpdate,
-            trailing = { AdminStatusPill(text = updateStatusLabel, tint = updateStatusColor) }
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            AdminKpiCard(
-                label = "الإصدار المثبت",
-                value = "v${BuildConfig.VERSION_NAME}",
-                helper = "Version Code: ${BuildConfig.VERSION_CODE}",
-                icon = Icons.Default.Verified,
-                accentColor = AdminPalette.Sage,
-                modifier = Modifier.weight(1f)
-            )
-            AdminKpiCard(
-                label = "الإصدار المتاح على الخادم",
-                value = if (availableVersionCode != null) "Code $availableVersionCode" else "غير متاح",
-                helper = updateStatusLabel,
-                icon = Icons.Default.NewReleases,
-                accentColor = updateStatusColor,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        AdminDashboardCard(
-            containerBrush = Brush.verticalGradient(
-                colors = listOf(AdminPalette.SurfaceElevated, AdminPalette.Surface)
-            ),
-            borderColor = AdminPalette.BorderSubtle
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                OutlinedTextField(
-                    value = versionCodeInput,
-                    onValueChange = onVersionCodeChange,
-                    label = { Text("رقم الإصدار الجديد (Version Code)") },
-                    leadingIcon = { Icon(Icons.Default.NewReleases, contentDescription = null, tint = AdminPalette.AccentCopper) },
-                    modifier = Modifier.fillMaxWidth().testTag("admin_version_input"),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Next
-                    ),
-                    colors = adminTextFieldColors()
-                )
-
-                OutlinedTextField(
-                    value = apkUrlInput,
-                    onValueChange = onApkUrlChange,
-                    label = { Text("رابط التحديث (APK مباشر / HTTPS)") },
-                    placeholder = { Text("https://.../64tv.apk", color = AdminPalette.TextMuted, fontSize = 12.sp) },
-                    leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, tint = AdminPalette.AccentCopper) },
-                    modifier = Modifier.fillMaxWidth().testTag("admin_apk_url_input"),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next
-                    ),
-                    colors = adminTextFieldColors()
-                )
-
-                OutlinedTextField(
-                    value = adminTokenInput,
-                    onValueChange = onAdminTokenChange,
-                    label = { Text("JWT جلسة المدير (Authorization)") },
-                    leadingIcon = { Icon(Icons.Default.VpnKey, contentDescription = null, tint = AdminPalette.TextMuted) },
-                    modifier = Modifier.fillMaxWidth().testTag("admin_token_input"),
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done
-                    ),
-                    colors = adminTextFieldColors()
-                )
-
-                Text(
-                    text = "تنبيه أمني: استخدم JWT لجلسة مدير مصادق عليها فقط. لا تضع service_role أو Secret Key داخل التطبيق.",
-                    color = AdminPalette.AccentCopper,
-                    fontSize = 11.sp
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onCheckUpdates,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, AdminPalette.AccentCopper.copy(alpha = 0.65f)),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
-                            .testTag("admin_check_update_btn")
-                    ) {
-                        Text("فحص التحديث", color = AdminPalette.AccentCopper, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-
-                    Button(
-                        onClick = onPublishUpdate,
-                        enabled = !isSaving,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AdminPalette.AccentRed,
-                            contentColor = AdminPalette.TextPrimary
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .weight(1.4f)
-                            .heightIn(min = 48.dp)
-                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp), focusedBorderColor = AdminPalette.AccentRed)
-                            .testTag("admin_save_btn")
-                    ) {
-                        if (isSaving) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = AdminPalette.TextPrimary, strokeWidth = 2.dp)
-                        } else {
-                            Text("حفظ ونشر التحديث", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                    }
-                }
-
-                // Real download/install button shown ONLY when an update is actually available with a valid HTTPS URL
-                if (isUpdateRequired && updateDownloadUrl.startsWith("https://", ignoreCase = true)) {
-                    Button(
-                        onClick = { onDownloadUpdate(updateDownloadUrl) },
-                        enabled = !isDownloadingUpdate,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AdminPalette.AccentCopper,
-                            contentColor = AdminPalette.Background
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
-                            .testTag("admin_download_update_btn")
-                    ) {
-                        if (isDownloadingUpdate) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AdminPalette.Background, strokeWidth = 2.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text(downloadStatusText.ifBlank { "جاري التحميل..." }, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        } else {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("تحميل وتثبيت التحديث المتاح", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    if (isDownloadingUpdate && downloadProgress > 0f) {
-                        LinearProgressIndicator(
-                            progress = { downloadProgress },
-                            color = AdminPalette.AccentCopper,
-                            trackColor = AdminPalette.Background,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp))
-                        )
-                    }
-                    if (!downloadError.isNullOrBlank()) {
-                        StatusBanner("خطأ: $downloadError")
-                    }
-                }
-
-                if (statusMessage.isNotEmpty()) {
-                    StatusBanner(statusMessage)
-                }
-            }
-        }
-    }
 }
