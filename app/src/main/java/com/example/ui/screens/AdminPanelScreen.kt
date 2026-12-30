@@ -86,6 +86,7 @@ fun AdminPanelScreen(
     val pluginRuntimeStates by viewModel.pluginRuntimeStates.collectAsState()
     val pluginBusy by viewModel.pluginBusy.collectAsState()
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
+    val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
 
     val cs3PickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -348,6 +349,42 @@ fun AdminPanelScreen(
                         color = adminTextMuted,
                         fontSize = 11.sp
                     )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // Live executive overview: values are sourced from the current app state.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val metrics = listOf(
+                    Triple("المستودعات", pluginRegistry.repositories.size.toString(), Icons.Default.Storage),
+                    Triple("الإضافات", (localPlugins.size + remotePlugins.size).toString(), Icons.Default.Extension),
+                    Triple("القنوات", supabaseLiveChannels.size.toString(), Icons.Default.LiveTv),
+                    Triple("المزامنة", if (isSyncingLiveCatalog) "جارية" else "جاهز", Icons.Default.CloudSync)
+                )
+                metrics.forEach { (label, value, icon) ->
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
+                        border = BorderStroke(1.dp, adminBorderDark.copy(alpha = 0.75f)),
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, contentDescription = null, tint = adminGold, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(label, color = adminTextMuted, fontSize = 10.sp, maxLines = 1)
+                            }
+                            Text(value, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
 
