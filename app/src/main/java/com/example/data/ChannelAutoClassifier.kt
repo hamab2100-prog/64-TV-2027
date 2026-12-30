@@ -51,6 +51,27 @@ object ChannelAutoClassifier {
     private val musicMarkers = listOf("music", "songs", "music tv", "موسيقى", "اغاني", "أغاني", "طرب", "mazzika", "ميلودي")
     private val entertainmentMarkers = listOf("entertainment", "variety", "comedy", "ترفيه", "منوعات", "كوميديا")
 
+    // Compile normalization patterns and marker lists once. The previous implementation
+    // rebuilt Regex objects and normalized every marker for every channel, which became
+    // expensive when opening large CS3/IPTV catalogs.
+    private val diacriticsRegex = Regex("[\\u064B-\\u065F\\u0670]")
+    private val nonLetterOrNumberRegex = Regex("[^\\p{L}\\p{N}]+")
+    private val whitespaceRegex = Regex("\\s+")
+    private val leadingDecorationRegex = Regex("""^\\s*[.\\-–—]+\\s*""")
+    private val edgeAsterisksRegex = Regex("""^\\*+|\\*+$""")
+
+    private val normalizedCountryRules = countryRules.map { rule ->
+        CountryRule(rule.label, rule.markers.map(::normalize))
+    }
+    private val normalizedCookingMarkers = cookingMarkers.map(::normalize)
+    private val normalizedSportsMarkers = sportsMarkers.map(::normalize)
+    private val normalizedNewsMarkers = newsMarkers.map(::normalize)
+    private val normalizedKidsMarkers = kidsMarkers.map(::normalize)
+    private val normalizedDocumentaryMarkers = documentaryMarkers.map(::normalize)
+    private val normalizedReligiousMarkers = religiousMarkers.map(::normalize)
+    private val normalizedMusicMarkers = musicMarkers.map(::normalize)
+    private val normalizedEntertainmentMarkers = entertainmentMarkers.map(::normalize)
+
     fun classify(item: PlaylistItem): PlaylistItem {
         if (!item.category.equals("LIVE", ignoreCase = true)) return item
         val classifiedGroup = classifyGroup(item.title, item.groupName)
@@ -113,16 +134,16 @@ object ChannelAutoClassifier {
             return "ألوان سبورت"
         }
 
-        val country = countryRules.firstOrNull { rule -> containsAny(combined, rule.markers.map(::normalize)) }
+        val country = normalizedCountryRules.firstOrNull { rule -> containsAny(combined, rule.markers) }
         val genre = when {
-            containsAny(combined, cookingMarkers.map(::normalize)) -> "طبخ"
-            containsAny(combined, sportsMarkers.map(::normalize)) -> "رياضة"
-            containsAny(combined, newsMarkers.map(::normalize)) -> "أخبار"
-            containsAny(combined, kidsMarkers.map(::normalize)) -> "أطفال"
-            containsAny(combined, documentaryMarkers.map(::normalize)) -> "وثائقيات"
-            containsAny(combined, religiousMarkers.map(::normalize)) -> "ديني"
-            containsAny(combined, musicMarkers.map(::normalize)) -> "موسيقى"
-            containsAny(combined, entertainmentMarkers.map(::normalize)) -> "ترفيه"
+            containsAny(combined, normalizedCookingMarkers) -> "طبخ"
+            containsAny(combined, normalizedSportsMarkers) -> "رياضة"
+            containsAny(combined, normalizedNewsMarkers) -> "أخبار"
+            containsAny(combined, normalizedKidsMarkers) -> "أطفال"
+            containsAny(combined, normalizedDocumentaryMarkers) -> "وثائقيات"
+            containsAny(combined, normalizedReligiousMarkers) -> "ديني"
+            containsAny(combined, normalizedMusicMarkers) -> "موسيقى"
+            containsAny(combined, normalizedEntertainmentMarkers) -> "ترفيه"
             else -> null
         }
 
@@ -146,14 +167,14 @@ object ChannelAutoClassifier {
 
     private fun normalize(value: String): String {
         return value.lowercase(Locale.ROOT)
-            .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+            .replace(diacriticsRegex, "")
             .replace('أ', 'ا')
             .replace('إ', 'ا')
             .replace('آ', 'ا')
             .replace('ى', 'ي')
             .replace('ة', 'ه')
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(nonLetterOrNumberRegex, " ")
             .trim()
-            .replace(Regex("\\s+"), " ")
+            .replace(whitespaceRegex, " ")
     }
 }
