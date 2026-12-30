@@ -448,7 +448,6 @@ fun AdminPanelScreen(
                             }
                         }
                     }
-                    }
                     AdminSectionTab.MEDIA_CATALOG,
                     AdminSectionTab.SETTINGS,
                     AdminSectionTab.SECURITY_LOG -> {
