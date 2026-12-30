@@ -109,6 +109,7 @@ fun AdminPanelScreen(
     // Pre-fill existing app update data from Supabase
     LaunchedEffect(isUserAdmin) {
         if (!isUserAdmin) return@LaunchedEffect
+        viewModel.loadSupabaseLiveCatalog(forceRefresh = false)
         statusMessage = "جاري جلب بيانات التحديث الحالية..."
         val url = viewModel.supabaseUrl.value
         val key = viewModel.supabaseKey.value
