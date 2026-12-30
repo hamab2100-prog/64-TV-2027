@@ -418,9 +418,9 @@ fun AdminPanelScreen(
                 metrics.forEach { (label, value, icon) ->
                     Card(
                         modifier = Modifier.weight(1f),
-                        colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
-                        border = BorderStroke(1.dp, adminBorderDark.copy(alpha = 0.75f)),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0x9911161D)),
+                        border = BorderStroke(1.dp, adminGold.copy(alpha = 0.18f)),
+                        shape = RoundedCornerShape(16.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
                     ) {
                         Column(
@@ -453,15 +453,18 @@ fun AdminPanelScreen(
                         label = "admin_tab_scale"
                     )
                     Surface(
-                        color = if (selected) adminGold else adminSurfaceElevated,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, if (selected) adminGold else adminBorderDark),
+                        color = if (selected) Color(0x332D2412) else Color(0x6611161D),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(
+                            if (selected) 1.5.dp else 1.dp,
+                            if (selected) adminGold.copy(alpha = 0.95f) else Color(0x557D8794)
+                        ),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 58.dp)
                             .graphicsLayer { scaleX = tabScale; scaleY = tabScale }
-                            .shadow(if (selected) 20.dp else 7.dp, RoundedCornerShape(12.dp))
-                            .tvFocus(shape = RoundedCornerShape(12.dp))
+                            .shadow(if (selected) 16.dp else 4.dp, RoundedCornerShape(16.dp))
+                            .tvFocus(shape = RoundedCornerShape(16.dp))
                             .clickable {
                                 activeTab = tab
                                 viewModel.clearPluginMessages()
@@ -469,22 +472,22 @@ fun AdminPanelScreen(
                             .testTag(tab.testTag)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
-                                tint = if (selected) Color.White else adminGold,
-                                modifier = Modifier.size(18.dp)
+                                tint = if (selected) adminGold else Color(0xFFB8C0CA),
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = tab.label,
-                                color = Color.White,
+                                color = if (selected) Color.White else adminTextMuted,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1
                             )
                         }
