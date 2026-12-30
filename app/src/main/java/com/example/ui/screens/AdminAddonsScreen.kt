@@ -38,7 +38,8 @@ import java.util.concurrent.TimeUnit
 private const val ADMIN_API_BASE = "https://xsgvvzdryvtbwxwyepdt.supabase.co"
 
 private data class ManagedRepository(
-    val id: String, val name: String, val url: String, val type: String, val enabled: Boolean
+    val id: String, val name: String, val url: String, val type: String, val enabled: Boolean,
+    val lastSyncedAt: String
 )
 private data class ManagedAddon(
     val id: String, val name: String, val version: String, val section: String,
@@ -134,7 +135,8 @@ fun AdminAddonsScreen(
             for (i in 0 until reposJson.length()) {
                 val x = reposJson.optJSONObject(i) ?: continue
                 add(ManagedRepository(x.optString("id"), x.optString("name"),
-                    x.optString("repository_url"), x.optString("repository_type"), x.optBoolean("is_enabled")))
+                    x.optString("repository_url"), x.optString("repository_type"), x.optBoolean("is_enabled"),
+                    x.optString("last_synced_at")))
             }
         }
         addons = buildList {
@@ -173,7 +175,42 @@ fun AdminAddonsScreen(
     LaunchedEffect(client, refreshKey) {
         isLoading = true
         error = null
-        try { reload() } catch (e: Exception) { error = e.message ?: "تعذر تحميل بيانات Supabase" }
+        try {
+            reload()
+            // Older saved repositories may never have been synced. Import them once on entry,
+            // then reload the saved add-ons so the manager immediately reflects the database.
+            val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+            val neverSynced = repositories.filter { it.enabled && it.lastSyncedAt.isBlank() }
+            var autoSaved = 0
+            for (repository in neverSynced) {
+                try {
+                    val result = api.syncRepository(repository.id)
+                    autoSaved += result.optJSONObject("result")?.optInt("saved") ?: 0
+                } catch (syncError: Exception) {
+                    com.example.util.AppDiagnostics.report(
+                        eventType = "repository_sync_failed",
+                        severity = "error",
+                        screen = "AdminAddons",
+                        message = "Initial repository sync failed for ${repository.name}: ${syncError.message.orEmpty()}",
+                        throwable = syncError
+                    )
+                    if (error == null) error = "تعذرت مزامنة ${repository.name}: ${syncError.message.orEmpty()}"
+                }
+            }
+            if (neverSynced.isNotEmpty()) {
+                reload()
+                if (autoSaved > 0) status = "تمت المزامنة التلقائية وحفظ $autoSaved إضافة. راجع حالة الاعتماد والتفعيل."
+            }
+        } catch (e: Exception) {
+            error = e.message ?: "تعذر تحميل بيانات Supabase"
+            com.example.util.AppDiagnostics.report(
+                eventType = "admin_addons_load_failed",
+                severity = "error",
+                screen = "AdminAddons",
+                message = error.orEmpty(),
+                throwable = e
+            )
+        }
         isLoading = false
     }
 
@@ -505,7 +542,16 @@ fun AdminAddonsScreen(
                                     val saved = result.optJSONObject("result")?.optInt("saved") ?: 0
                                     status = "اكتملت المزامنة: تم تسجيل $saved إضافة للمراجعة والاعتماد."
                                     refreshKey++
-                                } catch (e: Exception) { error = e.message }
+                                } catch (e: Exception) {
+                                    error = e.message
+                                    com.example.util.AppDiagnostics.report(
+                                        eventType = "repository_sync_failed",
+                                        severity = "error",
+                                        screen = "AdminAddons",
+                                        message = "Repository sync failed for ${repository.name}: ${e.message.orEmpty()}",
+                                        throwable = e
+                                    )
+                                }
                                 busyId = null
                             }
                         }, enabled = repository.enabled && busyId != repository.id,
