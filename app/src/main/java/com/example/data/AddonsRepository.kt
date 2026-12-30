@@ -275,6 +275,13 @@ class AddonsRepository {
         section: String
     ): LiveAddonSection = withContext(Dispatchers.IO) {
         val normalizedSection = section.trim().lowercase()
+        if (normalizedSection == "movies" || normalizedSection == "series") {
+            return@withContext try {
+                fetchPublishedMediaSection(supabaseUrl, supabaseKey, normalizedSection).first()
+            } catch (e: Exception) {
+                LiveAddonSection(addon, formatAddonDisplayTitle(addon), AddonChannelLoadState.Error(e.message ?: "تعذر تحميل الكتالوج"))
+            }
+        }
         val category = categoryForSection(normalizedSection)
         val displayTitle = formatAddonDisplayTitle(addon)
         val slugKey = addon.slug.trim().lowercase()
