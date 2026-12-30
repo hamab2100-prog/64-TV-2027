@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -223,7 +225,7 @@ fun AdminAddonsScreen(
         isLoading = false
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF020303)).padding(14.dp),
+    Column(Modifier.fillMaxSize().background(Color(0xFF020303)).verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = onBack, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
@@ -449,7 +451,7 @@ fun AdminAddonsScreen(
         if (showChannelCatalog) {
             Text("القنوات المصنفة في Supabase (${liveChannels.size})", color = gold, fontWeight = FontWeight.Bold)
             LazyColumn(
-                Modifier.weight(1f, fill = true),
+                Modifier.heightIn(max = 260.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(liveChannels, key = { it.id }) { channel ->
@@ -550,7 +552,7 @@ fun AdminAddonsScreen(
             }
         } else {
         Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold)
-        LazyColumn(Modifier.weight(0.8f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(repositories, key = { it.id }) { repository ->
                 Card(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF512D1B)),
@@ -609,7 +611,7 @@ fun AdminAddonsScreen(
         }
 
         Text("الإضافات في Supabase (${addons.size})", color = gold, fontWeight = FontWeight.Bold)
-        LazyColumn(Modifier.weight(1.2f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(addons, key = { it.id }) { addon ->
                 var sectionMenu by remember(addon.id) { mutableStateOf(false) }
                 Card(
