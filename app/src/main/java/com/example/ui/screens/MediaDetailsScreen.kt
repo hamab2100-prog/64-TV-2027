@@ -70,6 +70,7 @@ fun MediaDetailsScreen(
     val scrollState = rememberScrollState()
 
     val isSeries = media.type.equals("series", ignoreCase = true)
+    val isSupabaseCatalogItem = media.streamVideoUrl.startsWith("64tv://content/")
 
     val realTmdbIdInt = remember(media) {
         if (media.tmdbId > 0) media.tmdbId
@@ -86,8 +87,8 @@ fun MediaDetailsScreen(
     var tvSeriesDetails by remember { mutableStateOf<TvSeriesDetails?>(null) }
     var isLoadingDetails by remember { mutableStateOf(false) }
 
-    LaunchedEffect(media, isSeries, realTmdbIdInt) {
-        if (isSeries) {
+    LaunchedEffect(media, isSeries, realTmdbIdInt, isSupabaseCatalogItem) {
+        if (isSeries && !isSupabaseCatalogItem) {
             isLoadingDetails = true
             val repository = FreeMediaRepository()
             tvSeriesDetails = repository.fetchTvSeriesDetails(realTmdbIdInt)
