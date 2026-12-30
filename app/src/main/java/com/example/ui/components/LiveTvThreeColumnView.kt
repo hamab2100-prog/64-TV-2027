@@ -71,12 +71,6 @@ fun LiveTvThreeColumnView(
     onResolvePluginStream: (suspend (PlaylistItem) -> Result<PlaylistItem>)? = null,
     modifier: Modifier = Modifier
 ) {
-    val liveItems = remember(allItems) {
-        ChannelAutoClassifier.classifyAll(
-            allItems.filter { it.category.equals("LIVE", ignoreCase = true) }
-        )
-    }
-
     var topChannelSearchQuery by remember { mutableStateOf("") }
     var isSearchDropdownExpanded by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
@@ -130,18 +124,28 @@ fun LiveTvThreeColumnView(
         }
     }
 
-    val allLoadedAddonItems = remember(addonSections) {
-        ChannelAutoClassifier.classifyAll(
-            addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
-                .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
-        )
-    }
-
     val context = LocalContext.current
-    val unifiedLiveItems = remember(liveItems, allLoadedAddonItems, com.example.data.ChannelVisibilityStore.revision) {
-        (liveItems + allLoadedAddonItems)
-            .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
-            .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
+    // Classification, de-duplication and visibility lookups can involve thousands of
+    // plugin channels. Keep this work off Compose's main thread to avoid entry-screen ANRs.
+    val unifiedLiveItems by produceState(
+        initialValue = emptyList<PlaylistItem>(),
+        key1 = allItems,
+        key2 = addonSections,
+        key3 = com.example.data.ChannelVisibilityStore.revision
+    ) {
+        val appContext = context.applicationContext
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val liveItems = ChannelAutoClassifier.classifyAll(
+                allItems.filter { it.category.equals("LIVE", ignoreCase = true) }
+            )
+            val addonItems = ChannelAutoClassifier.classifyAll(
+                addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
+                    .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
+            )
+            (liveItems + addonItems)
+                .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
+                .filter { com.example.data.ChannelVisibilityStore.isVisible(appContext, it.title) }
+        }
     }
 
     val effectiveGroups = remember(unifiedLiveItems) {
