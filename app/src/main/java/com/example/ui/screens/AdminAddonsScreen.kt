@@ -84,6 +84,9 @@ fun AdminAddonsScreen(
     supabaseUrl: String,
     supabaseAnonKey: String,
     adminAccessToken: String?,
+    isLiveCatalogSyncing: Boolean,
+    liveCatalogSyncMessage: String?,
+    onSyncInstalledLivePlugins: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -179,6 +182,42 @@ fun AdminAddonsScreen(
         if (isLoading) CircularProgressIndicator(color = gold, modifier = Modifier.align(Alignment.CenterHorizontally))
         error?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
         status?.let { Text(it, color = Color(0xFF8FE3A1), fontSize = 12.sp) }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111111)),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text("مزامنة قنوات CS3 المثبتة", color = gold, fontWeight = FontWeight.Bold)
+                Text(
+                    "بعد اعتماد الإضافة وتفعيلها وتحميل قنواتها على هذا الجهاز، أرسل بيانات القنوات إلى Supabase لتصنيفها ودمج المتكرر منها كسيرفرات احتياطية.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = onSyncInstalledLivePlugins,
+                    enabled = client != null && !isLiveCatalogSyncing,
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.Black)
+                ) {
+                    if (isLiveCatalogSyncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.Black
+                        )
+                        Text("جاري المزامنة...", modifier = Modifier.padding(start = 7.dp))
+                    } else {
+                        Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text("مزامنة القنوات المثبتة", modifier = Modifier.padding(start = 7.dp))
+                    }
+                }
+                liveCatalogSyncMessage?.let {
+                    Text(it, color = if (it.startsWith("تمت")) Color(0xFF8FE3A1) else Color(0xFFFFB36B), fontSize = 11.sp)
+                }
+            }
+        }
 
         Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold)
         LazyColumn(Modifier.weight(0.8f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
