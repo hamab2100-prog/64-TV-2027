@@ -41,17 +41,29 @@ type Viewer = { userId: string; isAdmin: boolean };
 async function authenticateViewer(req: Request, url: string, anonKey: string, admin: ReturnType<typeof createClient>): Promise<Viewer | null> {
   const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!bearer) return null;
+
+  // The administrator app continues to use Supabase Auth.
   const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   const { data, error } = await auth.auth.getUser(bearer);
-  if (error || !data.user) return null;
-  const userId = data.user.id;
-  const { data: role } = await admin.rpc("check_64tv_admin", { p_user_id: userId });
-  if (["owner", "admin"].includes(String(role ?? ""))) return { userId, isAdmin: true };
+  if (!error && data.user) {
+    const { data: role } = await admin.rpc("check_64tv_admin", { p_user_id: data.user.id });
+    if (["owner", "admin"].includes(String(role ?? ""))) return { userId: data.user.id, isAdmin: true };
+  }
+
+  // Viewer-only accounts use opaque, rotating username/password sessions.
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(bearer));
+  const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const { data: session, error: sessionError } = await admin.from("subscriber_sessions")
+    .select("id,user_id,expires_at,revoked_at").eq("token_hash", tokenHash).maybeSingle();
+  if (sessionError || !session || session.revoked_at ||
+      new Date(String(session.expires_at)).getTime() <= Date.now()) return null;
+
   const { data: account, error: accountError } = await admin.from("subscriber_accounts")
-    .select("user_id,status,expires_at").eq("user_id", userId).maybeSingle();
+    .select("user_id,status,expires_at").eq("user_id", session.user_id).maybeSingle();
   if (accountError || !account || account.status !== "active" ||
       (account.expires_at && new Date(String(account.expires_at)).getTime() <= Date.now())) return null;
-  return { userId, isAdmin: false };
+  await admin.from("subscriber_sessions").update({ last_used_at: new Date().toISOString() }).eq("id", session.id);
+  return { userId: session.user_id, isAdmin: false };
 }
 async function hasEntitlement(admin: ReturnType<typeof createClient>, viewer: Viewer, kind: "live" | "media", id: string): Promise<boolean> {
   if (viewer.isAdmin) return true;
