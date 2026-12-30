@@ -491,6 +491,9 @@ class MultiPluginManagerTest {
                     items = listOf(
                         HomePageList("Live", listOf(
                             newLiveSearchResponse("Runtime Channel", "https://example.invalid/live/runtime", TvType.Live, fix = false)
+                        )),
+                        HomePageList("Movies", listOf(
+                            newMovieSearchResponse("Runtime Movie", "https://example.invalid/movie/runtime", TvType.Movie, fix = false)
                         ))
                     ),
                     hasNext = false
@@ -506,6 +509,7 @@ class MultiPluginManagerTest {
         val autoManager = MultiPluginManager(providerLoader = { listOf(fake) })
         autoManager.syncPlugin(autoRecord)
         assertEquals(1, autoManager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertEquals(1, autoManager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
         autoManager.shutdown()
 
         // A selected routing profile isolates the plugin to its assigned sections.
