@@ -89,7 +89,7 @@ fun MediaHomeScreen(
         val extractedItems = addonSections.flatMap { section ->
             (section.state as? AddonChannelLoadState.Loaded)?.items.orEmpty().map { item ->
                 MediaModel(
-                    id = "cs3:${item.id}",
+                    id = "cs3:${section.addon.id}:${item.id}",
                     title = item.title,
                     posterUrl = item.logoUrl,
                     backdropUrl = item.logoUrl,
