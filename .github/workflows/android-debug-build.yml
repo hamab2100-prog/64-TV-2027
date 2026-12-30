@@ -11,6 +11,16 @@ on:
       - 'settings.gradle.kts'
       - 'app/**'
       - 'cloudstream-runtime/**'
+  pull_request:
+    branches: [main, feature/central-selected-content]
+    paths:
+      - '.github/workflows/android-debug-build.yml'
+      - 'gradle/libs.versions.toml'
+      - 'gradle.properties'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'app/**'
+      - 'cloudstream-runtime/**'
   workflow_dispatch:
 
 permissions:
