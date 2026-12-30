@@ -194,6 +194,79 @@ fun AdminAddonsScreen(
             }
         }
 
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF160D25)),
+            border = BorderStroke(1.dp, gold.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("فهرسة الأفلام والمسلسلات", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("استخراج محتوى الإضافات المعتمدة وحفظ مصادر التشغيل بشكل خاص", color = Color.LightGray, fontSize = 10.sp)
+                }
+                Button(
+                    enabled = client != null && busyId != "sync_media_catalog",
+                    onClick = {
+                        scope.launch {
+                            busyId = "sync_media_catalog"
+                            error = null
+                            status = null
+                            try {
+                                val apiKey = supabaseAnonKey
+                                val token = adminAccessToken?.takeIf { it.isNotBlank() }
+                                    ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+                                var totalSaved = 0
+                                var totalSources = 0
+                                var totalSkipped = 0
+                                for (section in listOf("movies", "series")) {
+                                    val payload = JSONObject().put("section", section)
+                                    val request = Request.Builder()
+                                        .url("$ADMIN_API_BASE/functions/v1/media-catalog-sync")
+                                        .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                                        .header("apikey", apiKey)
+                                        .header("Authorization", "Bearer $token")
+                                        .header("Content-Type", "application/json")
+                                        .build()
+                                    val result = withContext(Dispatchers.IO) {
+                                        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS)
+                                            .readTimeout(60, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+                                                val raw = response.body?.string().orEmpty()
+                                                val json = JSONObject(raw)
+                                                if (!response.isSuccessful || !json.optBoolean("ok")) {
+                                                    throw IllegalStateException("فشلت فهرسة $section (HTTP ${response.code}).")
+                                                }
+                                                json
+                                            }
+                                    }
+                                    totalSaved += result.optInt("saved")
+                                    totalSources += result.optInt("sources")
+                                    totalSkipped += result.optInt("skipped")
+                                }
+                                status = "اكتملت الفهرسة: $totalSaved عمل، $totalSources مصدر احتياطي، $totalSkipped عنصر متجاوز."
+                            } catch (e: Exception) {
+                                error = e.message ?: "تعذرت فهرسة المحتوى."
+                            } finally {
+                                busyId = null
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.Black),
+                    modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))
+                ) {
+                    if (busyId == "sync_media_catalog") {
+                        CircularProgressIndicator(Modifier.size(16.dp), color = Color.Black, strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.CloudSync, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("فهرسة المحتوى")
+                    }
+                }
+            }
+        }
         if (!showChannelCatalog) {
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF160D25)),
             shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)) {
