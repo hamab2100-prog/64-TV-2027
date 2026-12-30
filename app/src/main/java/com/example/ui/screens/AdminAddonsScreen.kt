@@ -181,7 +181,15 @@ fun AdminAddonsScreen(
             // Older saved repositories may never have been synced. Import them once on entry,
             // then reload the saved add-ons so the manager immediately reflects the database.
             val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
-            val neverSynced = repositories.filter { it.enabled && it.lastSyncedAt.isBlank() }
+            // Auto-import only the two repositories explicitly selected for this build.
+            // NetMirror remains untouched until its internal categories are reviewed and approved.
+            val selectedRepositoryIds = setOf(
+                "cc47d597-6536-4cd6-8f12-23efd49b1eb0",
+                "d27156f4-48b1-4273-a06f-8681a92a4f67"
+            )
+            val neverSynced = repositories.filter {
+                it.enabled && it.lastSyncedAt.isBlank() && it.id in selectedRepositoryIds
+            }
             var autoSaved = 0
             for (repository in neverSynced) {
                 try {
