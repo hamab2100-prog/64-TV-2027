@@ -463,8 +463,8 @@ fun DashboardScreen(
                         // CINEMATIC HERO DETAILS: left aligned like the approved OTT mockup.
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
                                 .widthIn(max = 560.dp)
+                                .fillMaxWidth()
                                 .align(Alignment.CenterStart)
                                 .padding(start = 28.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
                             horizontalAlignment = Alignment.Start
