@@ -44,7 +44,7 @@ class Cs3CompatibilityAnalyzerTest {
         val totalSize = stringDataStart + stringData.size
 
         val buf = ByteBuffer.allocate(totalSize).order(ByteOrder.LITTLE_ENDIAN)
-        require(dexVersion.length == 3 && dexVersion.all(Char::isDigit))
+        require(dexVersion.length == 3 && dexVersion.all { it.isDigit() })
         buf.put(
             byteArrayOf(
                 'd'.code.toByte(), 'e'.code.toByte(), 'x'.code.toByte(), '\n'.code.toByte(),
