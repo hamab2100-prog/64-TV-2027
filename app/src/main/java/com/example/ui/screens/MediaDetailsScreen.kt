@@ -37,8 +37,8 @@ import com.example.data.TvSeriesDetails
 
 import com.example.ui.theme.tvFocus
 
-private val DarkBackgroundColor = Color(0xFF0B0912)
-private val MediaAccent = Color(0xFFA78BFA)
+private val DarkBackgroundColor = Color(0xFF020303)
+private val MediaAccent = Color(0xFFB30201)
 
 data class MediaServer(
     val id: Int,
@@ -187,7 +187,7 @@ fun MediaDetailsScreen(
                             .tvFocus(
                                 shape = RoundedCornerShape(20.dp),
                                 scaleFactor = 1.15f,
-                                focusedBorderColor = Color(0xFFC4B5FD),
+                                focusedBorderColor = Color(0xFFA6A3A4),
                                 focusedBorderWidth = 3.dp
                             )
                     ) {
@@ -213,7 +213,7 @@ fun MediaDetailsScreen(
                 ) {
                     // Type Badge
                     Surface(
-                        color = if (media.type == "series") Color(0xFFB9A1FF) else MediaAccent,
+                        color = if (media.type == "series") Color(0xFFA66131) else MediaAccent,
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Row(
@@ -312,7 +312,7 @@ fun MediaDetailsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF211A30))
+                        .background(Color(0xFF512D1B))
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -353,13 +353,13 @@ fun MediaDetailsScreen(
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MediaAccent,
-                                    containerColor = Color(0xFF2A2140)
+                                    containerColor = Color(0xFF512D1B)
                                 ),
                                 shape = RoundedCornerShape(16.dp),
                                 modifier = Modifier.tvFocus(
                                     shape = RoundedCornerShape(16.dp),
                                     scaleFactor = 1.08f,
-                                    focusedBorderColor = Color(0xFFC4B5FD),
+                                    focusedBorderColor = Color(0xFFA6A3A4),
                                     focusedBorderWidth = 2.5.dp
                                 )
                             )
@@ -373,7 +373,7 @@ fun MediaDetailsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF171321))
+                            .background(Color(0xFF1B1713))
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -421,21 +421,21 @@ fun MediaDetailsScreen(
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Color(0xFFB9A1FF),
-                                        containerColor = Color(0xFF211A30)
+                                        selectedContainerColor = Color(0xFFA66131),
+                                        containerColor = Color(0xFF512D1B)
                                     ),
                                     shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier.tvFocus(
                                         shape = RoundedCornerShape(16.dp),
                                         scaleFactor = 1.08f,
-                                        focusedBorderColor = Color(0xFFC4B5FD),
+                                        focusedBorderColor = Color(0xFFA6A3A4),
                                         focusedBorderWidth = 2.5.dp
                                     )
                                 )
                             }
                         }
 
-                        Divider(color = Color(0xFF44365E), thickness = 1.dp)
+                        Divider(color = Color(0xFF58544B), thickness = 1.dp)
 
                         // Episode Header & Horizontal Scroll
                         Text(
@@ -458,7 +458,7 @@ fun MediaDetailsScreen(
                                         selectedEpisode = epNum
                                     },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isSelected) MediaAccent else Color(0xFF2A2140),
+                                        containerColor = if (isSelected) MediaAccent else Color(0xFF512D1B),
                                         contentColor = Color.White
                                     ),
                                     shape = RoundedCornerShape(8.dp),
@@ -466,7 +466,7 @@ fun MediaDetailsScreen(
                                     modifier = Modifier.tvFocus(
                                         shape = RoundedCornerShape(8.dp),
                                         scaleFactor = 1.10f,
-                                        focusedBorderColor = Color(0xFFC4B5FD),
+                                        focusedBorderColor = Color(0xFFA6A3A4),
                                         focusedBorderWidth = 2.5.dp
                                     )
                                 ) {
@@ -497,7 +497,7 @@ fun MediaDetailsScreen(
                         .tvFocus(
                             shape = RoundedCornerShape(12.dp),
                             scaleFactor = 1.06f,
-                            focusedBorderColor = Color(0xFFC4B5FD),
+                            focusedBorderColor = Color(0xFFA6A3A4),
                             focusedBorderWidth = 3.5.dp,
                             elevationDp = 20.dp
                         ),
