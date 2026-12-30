@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 class SupabaseAdminAuthRepository(context: Context) {
     companion object {
         const val PROJECT_URL = "https://xsgvvzdryvtbwxwyepdt.supabase.co"
-        private const val PUBLISHABLE_KEY = "sb_publishable_QIqaAz31wJrMljHn4Y72-Q_FiToLkIQ"
+        const val PUBLISHABLE_KEY = "sb_publishable_QIqaAz31wJrMljHn4Y72-Q_FiToLkIQ"
         private const val PREFS_NAME = "64tv_admin_auth_secure"
         private const val ACCESS_TOKEN = "access_token"
         private const val REFRESH_TOKEN = "refresh_token"
