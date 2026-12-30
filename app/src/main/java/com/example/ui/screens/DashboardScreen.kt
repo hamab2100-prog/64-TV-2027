@@ -141,6 +141,7 @@ fun DashboardScreen(
     val pluginMovies by viewModel.pluginMovies.collectAsState()
     val movieAddonSections by viewModel.movieAddonSections.collectAsState()
     val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
+    val context = LocalContext.current
     val mostWatchedChannels = remember(allPlaylistItems, liveAddonSections, favoriteItems) {
         val cs3Live = liveAddonSections.flatMap { section ->
             (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
@@ -150,6 +151,7 @@ fun DashboardScreen(
                 com.example.plugins.PluginHostController.isPluginRef(it.url)
         }
         val liveOnly = (cs3Live + legacyCs3Room).distinctBy { it.url }
+            .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
         val favIds = favoriteItems.filter { it.category.equals("LIVE", ignoreCase = true) }.map { it.id }.toSet()
         val withPriority = liveOnly.sortedWith(
             compareByDescending<PlaylistItem> { it.id in favIds }
@@ -157,7 +159,6 @@ fun DashboardScreen(
         )
         withPriority.take(20)
     }
-    val context = LocalContext.current
     val strings = AppStrings(currentLang)
     val isArabic = currentLang == "ar"
     val isPortrait = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
