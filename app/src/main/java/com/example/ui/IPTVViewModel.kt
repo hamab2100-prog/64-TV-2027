@@ -761,6 +761,43 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     /**
+     * Publishes loaded movie/series metadata from approved CS3 plugins to the shared
+     * Supabase catalog so the Admin Room can grant individual titles to subscribers.
+     * Only stable cs3:// references are sent; no resolved stream URLs or headers.
+     */
+    suspend fun syncInstalledMediaPluginsToSupabase(): Result<String> = withContext(Dispatchers.IO) {
+        if (!_isAdminAuthenticated.value) {
+            return@withContext Result.failure(IllegalStateException("سجّل دخول المدير قبل مزامنة المحتوى."))
+        }
+        val accessToken = adminAuthRepository.currentAccessToken()
+            ?: return@withContext Result.failure(IllegalStateException("جلسة المدير غير متاحة."))
+        val movies = pluginHost.buildMediaCatalogSyncItems(PluginSectionKey.MOVIE)
+        val series = pluginHost.buildMediaCatalogSyncItems(PluginSectionKey.SERIES)
+        if (movies.isEmpty() && series.isEmpty()) {
+            return@withContext Result.failure(
+                IllegalStateException("لا يوجد محتوى أفلام أو مسلسلات محمّل من إضافات CS3 المعتمدة حالياً.")
+            )
+        }
+
+        val repository = com.example.data.SupabaseMediaCatalogRepository()
+        var saved = 0
+        var skipped = 0
+        if (movies.isNotEmpty()) {
+            val result = repository.syncRuntimeCatalog("movies", movies, accessToken)
+                .getOrElse { return@withContext Result.failure(it) }
+            saved += result.saved
+            skipped += result.skipped
+        }
+        if (series.isNotEmpty()) {
+            val result = repository.syncRuntimeCatalog("series", series, accessToken)
+                .getOrElse { return@withContext Result.failure(it) }
+            saved += result.saved
+            skipped += result.skipped
+        }
+        Result.success("تمت مزامنة كتالوج CS3 إلى Supabase: $saved عنصر، وتم تخطي $skipped عنصر.")
+    }
+
+    /**
      * Publishes metadata from already-installed, enabled and loaded CS3 Live plugins.
      * The server stores only the plugin item reference; the plugin resolves its stream
      * locally when a viewer selects the channel.
