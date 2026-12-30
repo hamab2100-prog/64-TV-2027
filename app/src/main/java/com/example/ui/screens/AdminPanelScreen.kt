@@ -81,10 +81,6 @@ fun AdminPanelScreen(
     val isSyncingLiveCatalog by viewModel.isSyncingLiveCatalog.collectAsState()
     val liveCatalogSyncMessage by viewModel.liveCatalogSyncMessage.collectAsState()
 
-    var adminUsernameInput by remember { mutableStateOf("") }
-    var adminPasswordInput by remember { mutableStateOf("") }
-    var adminLoginMessage by remember { mutableStateOf("") }
-
     val savedAdminToken by viewModel.supabaseAdminToken.collectAsState()
     var adminTokenInput by remember { mutableStateOf("") }
     var versionCodeInput by remember { mutableStateOf("") }
@@ -207,95 +203,50 @@ fun AdminPanelScreen(
                 .testTag("admin_lock_root"),
             contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Card(
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
+                border = BorderStroke(1.dp, adminGold.copy(alpha = 0.4f)),
+                shape = RoundedCornerShape(20.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
             ) {
-                Icon(Icons.Default.Lock, contentDescription = "مغلق", tint = adminGold, modifier = Modifier.size(64.dp))
-                Spacer(Modifier.height(14.dp))
-                Text("غرفة المدير المغلقة", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "يرجى التحقق من هويتك لإدارة التحديثات وإضافات CS3.",
-                    color = adminTextMuted,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(22.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
-                    border = BorderStroke(1.dp, adminGold.copy(alpha = 0.35f)),
-                    shape = RoundedCornerShape(18.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    Icon(
+                        Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = adminGold,
+                        modifier = Modifier.size(52.dp)
+                    )
+                    Text(
+                        "الجلسة الإدارية غير متاحة",
+                        color = Color.White,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "انتهت صلاحية جلسة المدير أو لم يتم تسجيل الدخول بحساب إداري. ارجع إلى شاشة تسجيل الدخول ثم افتح غرفة المدير مجدداً.",
+                        color = adminTextMuted,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = onBack,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = adminGold,
+                            contentColor = Color.Black
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .tvFocus(shape = RoundedCornerShape(12.dp))
+                            .testTag("admin_return_to_login")
                     ) {
-                        OutlinedTextField(
-                            value = adminUsernameInput,
-                            onValueChange = { adminUsernameInput = it },
-                            label = { Text("اسم المستخدم") },
-                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = adminGold) },
-                            modifier = Modifier.fillMaxWidth().testTag("admin_lock_username"),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedBorderColor = adminGold,
-                                unfocusedBorderColor = adminBorderDark
-                            )
-                        )
-                        OutlinedTextField(
-                            value = adminPasswordInput,
-                            onValueChange = { adminPasswordInput = it },
-                            label = { Text("كلمة المرور") },
-                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = adminGold) },
-                            modifier = Modifier.fillMaxWidth().testTag("admin_lock_password"),
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedBorderColor = adminGold,
-                                unfocusedBorderColor = adminBorderDark
-                            )
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = onBack,
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, adminBorderDark),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .tvFocus(shape = RoundedCornerShape(10.dp))
-                            ) {
-                                Text("رجوع", color = Color.White, fontWeight = FontWeight.Bold)
-                            }
-                            Button(
-                                onClick = {
-                                    adminLoginMessage = "سجّل الدخول أولاً ببريد Supabase المعتمد من شاشة الدخول الرئيسية."
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = adminGold, contentColor = Color.White),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .weight(1.4f)
-                                    .heightIn(min = 48.dp)
-                                    .tvFocus(shape = RoundedCornerShape(10.dp))
-                            ) {
-                                Text("دخول", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        if (adminLoginMessage.isNotEmpty()) {
-                            StatusBanner(adminLoginMessage)
-                        }
+                        Text("العودة إلى تسجيل الدخول", fontWeight = FontWeight.Bold)
                     }
                 }
             }
