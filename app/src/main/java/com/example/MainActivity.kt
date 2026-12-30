@@ -765,11 +765,24 @@ class MainActivity : ComponentActivity() {
                                     com.example.ui.screens.MediaDetailsScreen(
                                         media = screen.media,
                                         onWatchNow = { media, streamUrl, title ->
-                                            viewModel.setNowPlaying(null)
-                                            navigationStack = navigationStack + AppScreen.Player(
-                                                title = if (title.isNotBlank()) title else media.title,
-                                                streamUrl = if (streamUrl.isNotBlank()) streamUrl else media.streamVideoUrl
-                                            )
+                                            val selectedUrl = if (streamUrl.isNotBlank()) streamUrl else media.streamVideoUrl
+                                            if (selectedUrl.startsWith("64tv://content/")) {
+                                                viewModel.playPluginItem(
+                                                    PlaylistItem(
+                                                        id = media.id.hashCode(),
+                                                        title = if (title.isNotBlank()) title else media.title,
+                                                        url = selectedUrl,
+                                                        logoUrl = media.posterUrl,
+                                                        category = if (media.type.equals("series", true)) "SERIES" else "MOVIE"
+                                                    )
+                                                )
+                                            } else {
+                                                viewModel.setNowPlaying(null)
+                                                navigationStack = navigationStack + AppScreen.Player(
+                                                    title = if (title.isNotBlank()) title else media.title,
+                                                    streamUrl = selectedUrl
+                                                )
+                                            }
                                         },
                                         onBack = performBackNavigation,
                                         loadPluginSeriesDetails = { refUrl ->
