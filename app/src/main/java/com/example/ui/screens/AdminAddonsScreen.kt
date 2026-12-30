@@ -219,8 +219,8 @@ fun AdminAddonsScreen(
                         busyId = null
                     }
                 }, enabled = client != null && repositoryName.isNotBlank() && repositoryUrl.startsWith("https://"),
-                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.Black)
-                , modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("حفظ المستودع") }
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.Black),
+                modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("حفظ المستودع") }
             }
         }
 
@@ -244,8 +244,8 @@ fun AdminAddonsScreen(
                 Button(
                     onClick = onSyncInstalledLivePlugins,
                     enabled = client != null && !isLiveCatalogSyncing,
-                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.Black)
-                , modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.Black),
+                modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                     if (isLiveCatalogSyncing) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
@@ -292,8 +292,8 @@ fun AdminAddonsScreen(
                                     onClick = { categoryMenu = true },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFF2A1940), contentColor = gold
-                                    )
-                                , modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("تغيير التصنيف") }
+                                    ),
+                                modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("تغيير التصنيف") }
                                 DropdownMenu(
                                     expanded = categoryMenu,
                                     onDismissRequest = { categoryMenu = false }
@@ -339,8 +339,8 @@ fun AdminAddonsScreen(
                                         },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(0xFF2A1940), contentColor = Color.LightGray
-                                        )
-                                    , modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("إعادة تلقائي") }
+                                        ),
+                                    modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("إعادة تلقائي") }
                                 }
                             }
                         }
@@ -421,8 +421,8 @@ fun AdminAddonsScreen(
                                 enabled = busyId != "install_${addon.id}",
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFF2A1940), contentColor = gold
-                                )
-                            , modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
+                                ),
+                            modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                                 Text(if (busyId == "install_${addon.id}") "جاري التحميل..." else "تحميل الإضافة على هذا الجهاز")
                             }
                         }
@@ -433,8 +433,8 @@ fun AdminAddonsScreen(
                                 color = if (addon.approved) Color(0xFF8FE3A1) else Color(0xFFFFB36B),
                                 fontSize = 11.sp, modifier = Modifier.weight(1f))
                             Button(onClick = { sectionMenu = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A1940), contentColor = gold)
-                            , modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("تغيير القسم") }
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A1940), contentColor = gold),
+                            modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("تغيير القسم") }
                             DropdownMenu(expanded = sectionMenu, onDismissRequest = { sectionMenu = false }) {
                                 listOf("live_tv", "movies", "series", "mixed").forEach { section ->
                                     DropdownMenuItem(text = { Text(section) }, onClick = {
