@@ -199,7 +199,7 @@ internal fun AdminSubscribersScreen(
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
                 Spacer(Modifier.width(5.dp))
-                Text("مزامنة CS3")
+                Text("مزامنة المحتوى")
             }
             OutlinedButton(
                 onClick = { scope.launch { reloadData() } },
