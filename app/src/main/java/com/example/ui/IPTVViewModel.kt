@@ -546,8 +546,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             _isLoading.value = true
             _syncStatus.value = "جاري إعادة تعيين البيانات التجريبية..."
             
-            val dUrl = "https://nybcmlihwfubfladlgbx.supabase.co"
-            val dKey = "sb_publishable_z1yx7w1jrcOf4lNRuApO4g_sk7ypweK"
+            val dUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val dKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
             val dBucket = "64 TV"
             val dTable = "servers"
             val dFilename = "text.txt"
@@ -809,19 +809,14 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         addonJobs[normalized] = viewModelScope.launch(Dispatchers.IO) {
             if (com.example.util.SecurityUtils.isSecurityThreatDetected(getApplication())) return@launch
 
-            var url = subscriptionManager.getSupabaseUrl().ifBlank { _supabaseUrl.value }
-            if (url.isBlank() || url.contains("onrender")) {
-                url = "https://nybcmlihwfubfladlgbx.supabase.co"
-            }
-            var key = subscriptionManager.getSupabaseKey().ifBlank { _supabaseKey.value }
-            if (key.isBlank()) {
-                key = "sb_publishable_z1yx7w1jrcOf4lNRuApO4g_sk7ypweK"
-            }
+            // The approved addon catalog always uses the dedicated 64TV-New project.
+            val url = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val key = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
 
             val addonsResult = addonsRepository.fetchAddonsForSection(url, key, normalized)
             val activeAddons = addonsResult.getOrNull().orEmpty()
             if (addonsResult.isFailure) {
-                android.util.Log.w("IPTVViewModel", "Failed loading public.addons ($normalized): ${addonsResult.exceptionOrNull()?.message}")
+                android.util.Log.w("IPTVViewModel", "Failed loading approved addon metadata ($normalized): ${addonsResult.exceptionOrNull()?.message}")
                 return@launch
             }
 
@@ -880,14 +875,9 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             if (it.addon.id == addonId) it.copy(state = com.example.data.AddonChannelLoadState.Loading) else it
         }
         viewModelScope.launch(Dispatchers.IO) {
-            var url = subscriptionManager.getSupabaseUrl().ifBlank { _supabaseUrl.value }
-            if (url.isBlank() || url.contains("onrender")) {
-                url = "https://nybcmlihwfubfladlgbx.supabase.co"
-            }
-            var key = subscriptionManager.getSupabaseKey().ifBlank { _supabaseKey.value }
-            if (key.isBlank()) {
-                key = "sb_publishable_z1yx7w1jrcOf4lNRuApO4g_sk7ypweK"
-            }
+            // The approved addon catalog always uses the dedicated 64TV-New project.
+            val url = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val key = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
             val updated = addonsRepository.retrySingleAddonSection(current.addon, url, key, normalized)
             targetFlow.value = targetFlow.value.map {
                 if (it.addon.id == addonId) updated else it
