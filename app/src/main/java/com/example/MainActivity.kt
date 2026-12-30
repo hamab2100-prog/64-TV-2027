@@ -14,6 +14,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
@@ -635,12 +637,14 @@ class MainActivity : ComponentActivity() {
                                 (slideInHorizontally(
                                     animationSpec = tween(durationMillis = 2200)
                                 ) { fullWidth -> fullWidth / 5 } +
-                                    fadeIn(animationSpec = tween(durationMillis = 2200)))
+                                    fadeIn(animationSpec = tween(durationMillis = 2200)) +
+                                    scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 2200)))
                                     .togetherWith(
                                         slideOutHorizontally(
                                             animationSpec = tween(durationMillis = 2200)
                                         ) { fullWidth -> -fullWidth / 5 } +
-                                            fadeOut(animationSpec = tween(durationMillis = 2200))
+                                            fadeOut(animationSpec = tween(durationMillis = 2200)) +
+                                            scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 2200))
                                     )
                             },
                             label = "64tv_screen_transition"
