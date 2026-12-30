@@ -547,15 +547,49 @@ fun AdminAddonsScreen(
                                 fontSize = 11.sp, modifier = Modifier.weight(1f))
                             Button(onClick = {
                                 scope.launch {
+                                    busyId = "status_${addon.id}"
+                                    error = null
                                     try {
                                         client?.adminAction("addons.set_status", JSONObject()
                                             .put("id", addon.id).put("is_approved", true)
                                             .put("is_enabled", !addon.enabled))
-                                        status = if (addon.enabled) "تم إيقاف الإضافة." else "تم اعتماد الإضافة وتفعيلها."
+                                        if (!addon.enabled && addon.section in listOf("movies", "series", "mixed")) {
+                                            var saved = 0
+                                            var sources = 0
+                                            val targets = if (addon.section == "mixed") listOf("movies", "series") else listOf(addon.section)
+                                            for (target in targets) {
+                                                val request = Request.Builder()
+                                                    .url("$ADMIN_API_BASE/functions/v1/media-catalog-sync")
+                                                    .post(JSONObject().put("section", target).toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                                                    .header("apikey", supabaseAnonKey)
+                                                    .header("Authorization", "Bearer ${adminAccessToken.orEmpty()}")
+                                                    .header("Content-Type", "application/json")
+                                                    .build()
+                                                val result = withContext(Dispatchers.IO) {
+                                                    OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS)
+                                                        .readTimeout(180, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+                                                            val json = JSONObject(response.body?.string().orEmpty())
+                                                            if (!response.isSuccessful || !json.optBoolean("ok")) {
+                                                                throw IllegalStateException("تعذر استخراج محتوى $target (HTTP ${response.code}).")
+                                                            }
+                                                            json
+                                                        }
+                                                }
+                                                saved += result.optInt("saved")
+                                                sources += result.optInt("sources")
+                                            }
+                                            status = "تم اعتماد الإضافة وفهرسة $saved عمل مع $sources مصدر تشغيل."
+                                        } else {
+                                            status = if (addon.enabled) "تم إيقاف الإضافة." else "تم اعتماد الإضافة وتفعيلها."
+                                        }
                                         refreshKey++
-                                    } catch (e: Exception) { error = e.message }
+                                    } catch (e: Exception) {
+                                        error = e.message ?: "تعذر تحديث حالة الإضافة."
+                                    } finally {
+                                        busyId = null
+                                    }
                                 }
-                            }, colors = ButtonDefaults.buttonColors(
+                            }, enabled = busyId != "status_${addon.id}", colors = ButtonDefaults.buttonColors(
                                 containerColor = if (addon.enabled) Color(0xFF5B2626) else gold,
                                 contentColor = if (addon.enabled) Color.White else Color.Black
                             ), modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text(if (addon.enabled) "إيقاف" else "اعتماد وتفعيل") }
