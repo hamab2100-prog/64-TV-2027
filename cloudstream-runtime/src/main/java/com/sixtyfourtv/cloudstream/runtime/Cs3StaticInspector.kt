@@ -12,7 +12,7 @@ import java.util.zip.ZipInputStream
  *
  * Reads bytes in memory using [ZipInputStream] and validates:
  * - SHA-256 digest
- * - `META-INF/` digital signature entries
+ * - Presence of `META-INF/` signature-shaped entries (not cryptographically verified)
  * - `manifest.json` deserialization via Jackson 2.13.1 into [BasePlugin.Manifest]
  * - `classes.dex` magic header (`dex\n035\u0000` .. `dex\n040\u0000`)
  *
