@@ -17,6 +17,15 @@ data class SupabaseLiveCatalog(
     val groups: List<String>
 )
 
+data class LiveCatalogIngestItem(
+    val pluginId: String,
+    val itemUrl: String,
+    val title: String,
+    val addonSourceUrl: String,
+    val categoryName: String,
+    val logoUrl: String = ""
+)
+
 data class SupabasePlaybackServer(
     val id: String,
     val name: String,
@@ -80,6 +89,57 @@ class SupabaseLiveCatalogRepository {
                 }
                 Result.success(SupabaseLiveCatalog(channels, groups.toList()))
             }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun ingestLiveCatalog(
+        items: List<LiveCatalogIngestItem>,
+        accessToken: String
+    ): Result<JSONObject> = withContext(Dispatchers.IO) {
+        try {
+            require(accessToken.isNotBlank()) { "جلسة المدير غير متاحة." }
+            if (items.isEmpty()) throw IOException("لا توجد قنوات مستخرجة جاهزة للمزامنة.")
+            var saved = 0
+            var skipped = 0
+            var uniqueChannels = 0
+            for (batch in items.chunked(300)) {
+                val array = org.json.JSONArray()
+                batch.forEach { item ->
+                    array.put(JSONObject()
+                        .put("plugin_id", item.pluginId)
+                        .put("item_url", item.itemUrl)
+                        .put("title", item.title)
+                        .put("addon_source_url", item.addonSourceUrl)
+                        .put("category_name", item.categoryName)
+                        .put("logo_url", item.logoUrl))
+                }
+                val payload = JSONObject().put("items", array)
+                val request = Request.Builder()
+                    .url("$baseUrl/functions/v1/live-catalog-ingest")
+                    .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .header("apikey", apiKey)
+                    .header("Authorization", "Bearer $accessToken")
+                    .header("Content-Type", "application/json")
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        throw IOException("فشلت مزامنة القنوات إلى Supabase (HTTP ${response.code}).")
+                    }
+                    val root = JSONObject(body)
+                    if (!root.optBoolean("ok")) throw IOException("رفض Supabase استيراد القنوات.")
+                    val result = root.optJSONObject("result") ?: JSONObject()
+                    saved += result.optInt("saved_sources")
+                    skipped += result.optInt("skipped_items")
+                    uniqueChannels += result.optInt("unique_channels")
+                }
+            }
+            Result.success(JSONObject()
+                .put("saved_sources", saved)
+                .put("skipped_items", skipped)
+                .put("unique_channels", uniqueChannels))
         } catch (e: Exception) {
             Result.failure(e)
         }
