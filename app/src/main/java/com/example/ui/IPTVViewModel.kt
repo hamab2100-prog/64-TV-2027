@@ -730,7 +730,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun resolveSupabaseLiveChannel(channel: PlaylistItem): Result<PlaylistItem> =
         withContext(Dispatchers.IO) {
-            supabaseLiveCatalogRepository.resolveChannel(channel)
+            supabaseLiveCatalogRepository.resolveChannel(channel, pluginHost)
         }
 
     /**
