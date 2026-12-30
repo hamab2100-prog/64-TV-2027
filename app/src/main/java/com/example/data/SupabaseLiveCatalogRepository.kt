@@ -156,9 +156,10 @@ class SupabaseLiveCatalogRepository {
                 !channelId.matches(Regex("[0-9a-fA-F-]{36}"))
             ) throw IOException("مرجع القناة غير صالح.")
 
+            require(accessToken.isNotBlank()) { "جلسة الحساب غير متاحة." }
             val response = postPlayback(JSONObject()
                 .put("action", "resolve_all")
-                .put("channel_id", channelId))
+                .put("channel_id", channelId), accessToken)
             val servers = response.optJSONArray("servers") ?: org.json.JSONArray()
             if (servers.length() == 0) throw IOException("لا توجد سيرفرات معتمدة لهذه القناة.")
 
