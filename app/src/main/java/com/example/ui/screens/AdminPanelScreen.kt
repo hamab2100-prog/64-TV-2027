@@ -104,7 +104,7 @@ fun AdminPanelScreen(
         }
         (supabaseLiveChannels + loadedAddonChannels)
             .filter { it.url.isNotBlank() }
-            .distinctBy { it.url.trim() }
+            .distinctBy { "${it.url.trim()}|${it.title.trim().lowercase()}" }
     }
 
     val cs3PickerLauncher = rememberLauncherForActivityResult(
