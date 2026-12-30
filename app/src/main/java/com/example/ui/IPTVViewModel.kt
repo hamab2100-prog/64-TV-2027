@@ -53,6 +53,12 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     private val _supabaseLiveError = MutableStateFlow<String?>(null)
     val supabaseLiveError: StateFlow<String?> = _supabaseLiveError.asStateFlow()
 
+    private val _isSyncingLiveCatalog = MutableStateFlow(false)
+    val isSyncingLiveCatalog: StateFlow<Boolean> = _isSyncingLiveCatalog.asStateFlow()
+
+    private val _liveCatalogSyncMessage = MutableStateFlow<String?>(null)
+    val liveCatalogSyncMessage: StateFlow<String?> = _liveCatalogSyncMessage.asStateFlow()
+
     private val _isAdminAuthenticated = MutableStateFlow(false)
     val isAdminAuthenticated: StateFlow<Boolean> = _isAdminAuthenticated.asStateFlow()
 
@@ -726,6 +732,62 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         withContext(Dispatchers.IO) {
             supabaseLiveCatalogRepository.resolveChannel(channel)
         }
+
+    /**
+     * Publishes metadata from already-installed, enabled and loaded CS3 Live plugins.
+     * The server stores only the plugin item reference; the plugin resolves its stream
+     * locally when a viewer selects the channel.
+     */
+    fun syncInstalledLivePluginsToSupabase() {
+        if (_isSyncingLiveCatalog.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isSyncingLiveCatalog.value = true
+            _liveCatalogSyncMessage.value = null
+            try {
+                if (!_isAdminAuthenticated.value) {
+                    throw IllegalStateException("سجّل دخول المدير قبل مزامنة القنوات.")
+                }
+                val accessToken = adminAuthRepository.currentAccessToken()
+                    ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+
+                val entries = pluginHost.buildLiveSections().flatMap { section ->
+                    val loaded = section.state as? com.example.data.AddonChannelLoadState.Loaded
+                        ?: return@flatMap emptyList()
+                    loaded.items.mapNotNull { channel ->
+                        val ref = com.example.plugins.PluginHostController.decodeRef(channel.url)
+                            ?: return@mapNotNull null
+                        if (section.addon.sourceUrl.isBlank()) return@mapNotNull null
+                        com.example.data.LiveCatalogIngestItem(
+                            pluginId = ref.pluginId,
+                            itemUrl = ref.targetUrl,
+                            title = channel.title,
+                            addonSourceUrl = section.addon.sourceUrl,
+                            categoryName = channel.groupName,
+                            logoUrl = channel.logoUrl
+                        )
+                    }
+                }.distinctBy { "${it.pluginId}|${it.itemUrl}" }
+
+                if (entries.isEmpty()) {
+                    throw IllegalStateException(
+                        "لم أجد قنوات جاهزة. تأكد من تثبيت إضافة بث مباشر معتمدة وانتظر اكتمال تحميلها."
+                    )
+                }
+                val result = supabaseLiveCatalogRepository.ingestLiveCatalog(entries, accessToken)
+                    .getOrElse { throw it }
+                val saved = result.optInt("saved_sources")
+                val skipped = result.optInt("skipped_items")
+                val channels = result.optInt("unique_channels")
+                _liveCatalogSyncMessage.value =
+                    "تمت مزامنة $saved مصدرًا ضمن $channels قناة. العناصر المتجاوزة: $skipped."
+                loadSupabaseLiveCatalog(forceRefresh = true)
+            } catch (e: Exception) {
+                _liveCatalogSyncMessage.value = e.message ?: "تعذرت مزامنة قنوات الإضافات."
+            } finally {
+                _isSyncingLiveCatalog.value = false
+            }
+        }
+    }
 
     private fun prettyAddonTitle(addon: com.example.data.SupabaseAddon): String {
         return addon.groupTitle.ifBlank { addon.name }.trim().ifBlank { addon.slug }
