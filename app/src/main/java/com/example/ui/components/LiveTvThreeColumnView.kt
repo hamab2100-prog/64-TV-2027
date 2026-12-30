@@ -133,14 +133,14 @@ fun LiveTvThreeColumnView(
     val allLoadedAddonItems = remember(addonSections) {
         ChannelAutoClassifier.classifyAll(
             addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
-                .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+                .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
         )
     }
 
     val context = LocalContext.current
     val unifiedLiveItems = remember(liveItems, allLoadedAddonItems, com.example.data.ChannelVisibilityStore.revision) {
         (liveItems + allLoadedAddonItems)
-            .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+            .distinctBy { if (it.url.isBlank()) "${it.id}_${it.title}" else "${it.url.trim()}|${it.title.trim().lowercase()}" }
             .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
     }
 
