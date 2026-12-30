@@ -63,12 +63,12 @@ fun AdminPanelScreen(
     viewModel: IPTVViewModel,
     onBack: () -> Unit
 ) {
-    val adminGold = Color(0xFFB66DFF)
-    val adminBgBlack = Color(0xFF07030F)
-    val adminSurfaceDark = Color(0xFF12091F)
-    val adminSurfaceElevated = Color(0xFF211035)
-    val adminBorderDark = Color(0xFF7041A5)
-    val adminTextMuted = Color(0xFFC2B1D6)
+    val adminGold = Color(0xFFD6B45A)
+    val adminBgBlack = Color(0xFF070707)
+    val adminSurfaceDark = Color(0xFF15130D)
+    val adminSurfaceElevated = Color(0xFF211C10)
+    val adminBorderDark = Color(0xFF6E5A2D)
+    val adminTextMuted = Color(0xFFB7B1A2)
 
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -114,7 +114,7 @@ fun AdminPanelScreen(
     }
 
     val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(Color(0xFF05020C), Color(0xFF1A0B2D), Color(0xFF080312))
+        colors = listOf(Color(0xFF050505), Color(0xFF1A1710), Color(0xFF080807))
     )
 
     // Pre-fill existing app update data from Supabase

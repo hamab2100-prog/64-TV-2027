@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.data.AddonChannelLoadState
+import com.example.data.ChannelAutoClassifier
 import com.example.data.LiveAddonSection
 import com.example.data.PlaylistItem
 import com.example.ui.theme.tvFocus
@@ -71,15 +72,9 @@ fun LiveTvThreeColumnView(
     modifier: Modifier = Modifier
 ) {
     val liveItems = remember(allItems) {
-        allItems.filter { it.category.equals("LIVE", ignoreCase = true) }
-    }
-
-    val effectiveGroups = remember(groupsList, liveItems) {
-        if (groupsList.isNotEmpty()) {
-            groupsList
-        } else {
-            liveItems.map { it.groupName.ifBlank { "عام" } }.distinct()
-        }
+        ChannelAutoClassifier.classifyAll(
+            allItems.filter { it.category.equals("LIVE", ignoreCase = true) }
+        )
     }
 
     var topChannelSearchQuery by remember { mutableStateOf("") }
@@ -136,8 +131,27 @@ fun LiveTvThreeColumnView(
     }
 
     val allLoadedAddonItems = remember(addonSections) {
-        addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
+        ChannelAutoClassifier.classifyAll(
+            addonSections.flatMap { (it.state as? AddonChannelLoadState.Loaded)?.items.orEmpty() }
+                .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+        )
+    }
+
+    val context = LocalContext.current
+    val unifiedLiveItems = remember(liveItems, allLoadedAddonItems, com.example.data.ChannelVisibilityStore.revision) {
+        (liveItems + allLoadedAddonItems)
             .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
+            .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
+    }
+
+    val effectiveGroups = remember(unifiedLiveItems) {
+        ChannelAutoClassifier.sortGroups(
+            unifiedLiveItems.map { it.groupName.ifBlank { "قنوات أخرى" } }
+        )
+    }
+
+    val effectiveActiveGroup = remember(activeGroup) {
+        activeGroup?.let { ChannelAutoClassifier.classifyGroup("", it) }
     }
 
     // Automatically select the first CS3 addon section when Room liveItems is empty so enabled Live TV plugins appear immediately.
@@ -161,33 +175,34 @@ fun LiveTvThreeColumnView(
         selectedAddonId?.let { id -> addonSections.firstOrNull { it.addon.id == id } }
     }
 
-    val searchableLiveItems = remember(liveItems, allLoadedAddonItems) {
-        (liveItems + allLoadedAddonItems).distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
-    }
+    val searchableLiveItems = unifiedLiveItems
 
     val topSearchResults = remember(searchableLiveItems, topChannelSearchQuery) {
         if (topChannelSearchQuery.isBlank()) emptyList()
         else searchableLiveItems.filter { it.title.contains(topChannelSearchQuery, ignoreCase = true) }.take(12)
     }
 
-    val groupCounts = remember(liveItems) {
-        liveItems.groupBy { it.groupName }.mapValues { it.value.size }
+    val groupCounts = remember(unifiedLiveItems) {
+        unifiedLiveItems.groupBy { it.groupName }.mapValues { it.value.size }
     }
 
     val recentChannels = remember(searchableLiveItems) {
         searchableLiveItems.take(15)
     }
 
-    val currentChannelsList = remember(selectedSpecialTab, selectedAddonSection, activeGroup, liveItems, favorites, recentChannels) {
+    val currentChannelsList = remember(selectedSpecialTab, selectedAddonSection, effectiveActiveGroup, unifiedLiveItems, favorites, recentChannels) {
         when {
             selectedAddonSection != null -> {
-                (selectedAddonSection.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
+                ChannelAutoClassifier.classifyAll(
+                    (selectedAddonSection.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
+                        .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
+                )
             }
             selectedSpecialTab == "RECENT" -> recentChannels
-            selectedSpecialTab == "FAVORITES" -> favorites.filter { it.category == "LIVE" }
+            selectedSpecialTab == "FAVORITES" -> ChannelAutoClassifier.classifyAll(favorites.filter { it.category == "LIVE" && com.example.data.ChannelVisibilityStore.isVisible(context, it.title) })
             else -> {
-                if (activeGroup == null) liveItems
-                else liveItems.filter { it.groupName == activeGroup }
+                if (effectiveActiveGroup == null) unifiedLiveItems
+                else unifiedLiveItems.filter { it.groupName == effectiveActiveGroup }
             }
         }
     }
@@ -210,8 +225,8 @@ fun LiveTvThreeColumnView(
         }
     }
 
-    LaunchedEffect(liveItems, currentChannelsList) {
-        val candidateList = if (currentChannelsList.isNotEmpty()) currentChannelsList else liveItems
+    LaunchedEffect(unifiedLiveItems, currentChannelsList) {
+        val candidateList = if (currentChannelsList.isNotEmpty()) currentChannelsList else unifiedLiveItems
         if (candidateList.isNotEmpty()) {
             val current = selectedChannelForPreview
             val matchedById = current?.let { c -> candidateList.firstOrNull { it.id == c.id } }
@@ -290,7 +305,7 @@ fun LiveTvThreeColumnView(
                             .border(
                                 1.5.dp,
                                 androidx.compose.ui.graphics.Brush.sweepGradient(
-                                    listOf(Color(0xFFA78BFA), Color(0xFFC4B5FD), Color(0xFFA78BFA))
+                                    listOf(Color(0xFFD6B45A), Color(0xFFFFD978), Color(0xFFD6B45A))
                                 ),
                                 CircleShape
                             ),
@@ -328,7 +343,7 @@ fun LiveTvThreeColumnView(
                                     ) {
                                         if (isLoading) {
                                             CircularProgressIndicator(
-                                                color = Color(0xFFC4B5FD),
+                                                color = Color(0xFFFFD978),
                                                 strokeWidth = 2.dp,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -373,13 +388,13 @@ fun LiveTvThreeColumnView(
                                 .height(40.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Color(0xFF202024))
-                                .border(1.dp, Color(0xFFA78BFA), RoundedCornerShape(20.dp))
+                                .border(1.dp, Color(0xFFD6B45A), RoundedCornerShape(20.dp))
                                 .padding(horizontal = 10.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = null,
-                                tint = Color(0xFFA78BFA),
+                                tint = Color(0xFFD6B45A),
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -390,7 +405,7 @@ fun LiveTvThreeColumnView(
                                 },
                                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
                                 singleLine = true,
-                                cursorBrush = SolidColor(Color(0xFFA78BFA)),
+                                cursorBrush = SolidColor(Color(0xFFD6B45A)),
                                 modifier = Modifier
                                     .weight(1f)
                                     .focusRequester(searchFocusRequester),
@@ -542,12 +557,12 @@ fun LiveTvThreeColumnView(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            if (liveItems.isNotEmpty()) {
+                            if (unifiedLiveItems.isNotEmpty()) {
                                 item {
                                     CategoryRowItem(
                                         title = "الكل",
-                                        badgeText = "${liveItems.size}",
-                                        isSelected = selectedAddonId == null && selectedSpecialTab == "NONE" && activeGroup == null,
+                                        badgeText = "${unifiedLiveItems.size}",
+                                        isSelected = selectedAddonId == null && selectedSpecialTab == "NONE" && effectiveActiveGroup == null,
                                         onClick = {
                                             selectedAddonId = null
                                             selectedSpecialTab = "NONE"
@@ -557,7 +572,7 @@ fun LiveTvThreeColumnView(
                                 }
                             }
                             itemsIndexed(effectiveGroups) { _, groupName ->
-                                val isSelected = selectedAddonId == null && selectedSpecialTab == "NONE" && activeGroup == groupName
+                                val isSelected = selectedAddonId == null && selectedSpecialTab == "NONE" && effectiveActiveGroup == groupName
                                 val count = groupCounts[groupName] ?: 0
                                 CategoryRowItem(
                                     title = groupName,
@@ -630,7 +645,7 @@ fun LiveTvThreeColumnView(
                                     when {
                                         selectedAddonSection != null && addonState is AddonChannelLoadState.Loading -> {
                                             CircularProgressIndicator(
-                                                color = Color(0xFFA78BFA),
+                                                color = Color(0xFFD6B45A),
                                                 modifier = Modifier.size(32.dp),
                                                 strokeWidth = 3.dp
                                             )
@@ -645,7 +660,7 @@ fun LiveTvThreeColumnView(
                                             Icon(
                                                 imageVector = Icons.Default.CloudOff,
                                                 contentDescription = null,
-                                                tint = Color(0xFFA78BFA),
+                                                tint = Color(0xFFD6B45A),
                                                 modifier = Modifier.size(30.dp)
                                             )
                                             Text(
@@ -666,7 +681,7 @@ fun LiveTvThreeColumnView(
                                             if (onRetryAddon != null) {
                                                 Button(
                                                     onClick = { onRetryAddon(selectedAddonSection.addon.id) },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA78BFA)),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6B45A)),
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
@@ -691,7 +706,7 @@ fun LiveTvThreeColumnView(
                                             Icon(
                                                 imageVector = Icons.Default.ErrorOutline,
                                                 contentDescription = null,
-                                                tint = Color(0xFFC4B5FD),
+                                                tint = Color(0xFFFFD978),
                                                 modifier = Modifier.size(30.dp)
                                             )
                                             Text(
@@ -710,7 +725,7 @@ fun LiveTvThreeColumnView(
                                             if (onRetryAddon != null) {
                                                 Button(
                                                     onClick = { onRetryAddon(selectedAddonSection.addon.id) },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA78BFA)),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6B45A)),
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
@@ -733,7 +748,7 @@ fun LiveTvThreeColumnView(
 
                                         isLoading -> {
                                             CircularProgressIndicator(
-                                                color = Color(0xFFA78BFA),
+                                                color = Color(0xFFD6B45A),
                                                 modifier = Modifier.size(32.dp),
                                                 strokeWidth = 3.dp
                                             )
@@ -763,7 +778,7 @@ fun LiveTvThreeColumnView(
                                             if (onRetry != null) {
                                                 Button(
                                                     onClick = onRetry,
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA78BFA)),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD6B45A)),
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
@@ -862,7 +877,7 @@ fun LiveTvThreeColumnView(
                         if (!isFullscreenPlayer) {
                             Text(
                                 text = "معاينة البث المباشر",
-                                color = Color(0xFFC4B5FD),
+                                color = Color(0xFFFFD978),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -887,12 +902,12 @@ fun LiveTvThreeColumnView(
                                     else -> previewChannel.groupName.ifBlank { activeGroup ?: "القنوات المباشرة" }
                                 }
                             }
-                            val sameSectionChannels = remember(selectedSpecialTab, previewChannel.groupName, liveItems, currentChannelsList) {
+                            val sameSectionChannels = remember(selectedSpecialTab, previewChannel.groupName, unifiedLiveItems, currentChannelsList) {
                                 when (selectedSpecialTab) {
                                     "FAVORITES", "RECENT" -> currentChannelsList
                                     else -> {
                                         if (previewChannel.groupName.isNotBlank()) {
-                                            liveItems.filter { it.groupName.equals(previewChannel.groupName, ignoreCase = true) }
+                                            unifiedLiveItems.filter { it.groupName.equals(previewChannel.groupName, ignoreCase = true) }
                                                 .ifEmpty { currentChannelsList }
                                         } else {
                                             currentChannelsList
@@ -905,7 +920,7 @@ fun LiveTvThreeColumnView(
                             if (isResolvingPreview) {
                                 Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        CircularProgressIndicator(color = Color(0xFFA78BFA), strokeWidth = 3.dp)
+                                        CircularProgressIndicator(color = Color(0xFFD6B45A), strokeWidth = 3.dp)
                                         Text("جاري استخراج رابط البث...", color = Color.White, fontSize = 12.sp)
                                     }
                                 }
@@ -959,12 +974,12 @@ fun LiveTvThreeColumnView(
                                 Icon(
                                     imageVector = Icons.Default.Fullscreen,
                                     contentDescription = null,
-                                    tint = Color(0xFFA78BFA),
+                                    tint = Color(0xFFD6B45A),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = "اضغط على القناة مرة ثانية لتكبير الشاشة",
-                                    color = Color(0xFFA78BFA),
+                                    color = Color(0xFFD6B45A),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -989,14 +1004,14 @@ private fun CategoryRowItem(
 
     val active = isFocused || isSelected
     val bg = if (isFocused) {
-        Color(0xFF2A1C40)
+        Color(0xFF302714)
     } else if (isSelected) {
-        Color(0xFF21152F)
+        Color(0xFF17150F)
     } else {
         Color.Transparent
     }
 
-    val textColor = if (isSelected) Color(0xFFC4B5FD) else if (isFocused) Color.White else Color(0xFFD5D5DA)
+    val textColor = if (isSelected) Color(0xFFFFD978) else if (isFocused) Color.White else Color(0xFFD5D5DA)
     val badgeColor = if (active) Color(0xFFAAAAB2) else Color(0xFF777780)
 
     Row(
@@ -1012,7 +1027,7 @@ private fun CategoryRowItem(
             .tvFocus(
                 shape = RoundedCornerShape(10.dp),
                 scaleFactor = 1.06f,
-                focusedBorderColor = Color(0xFFA78BFA),
+                focusedBorderColor = Color(0xFFD6B45A),
                 focusedBorderWidth = 2.5.dp
             )
             .onFocusChanged { state ->
@@ -1061,15 +1076,15 @@ private fun ChannelRowCard(
     val context = LocalContext.current
 
     val activeBg = when {
-        isFocused && isPlayingInPreview -> Color(0xFF34234D)
-        isFocused -> Color(0xFF2A1C40)
-        isPlayingInPreview -> Color(0xFF1B1428)
+        isFocused && isPlayingInPreview -> Color(0xFF211D12)
+        isFocused -> Color(0xFF302714)
+        isPlayingInPreview -> Color(0xFF15130D)
         else -> Color(0xFF111114)
     }
 
     val borderStroke = when {
-        isFocused -> BorderStroke(2.5.dp, Color(0xFFA78BFA))
-        isPlayingInPreview -> BorderStroke(1.5.dp, Color(0xFFA78BFA))
+        isFocused -> BorderStroke(2.5.dp, Color(0xFFD6B45A))
+        isPlayingInPreview -> BorderStroke(1.5.dp, Color(0xFFD6B45A))
         else -> BorderStroke(1.dp, Color(0xFF38383F))
     }
 
@@ -1079,7 +1094,7 @@ private fun ChannelRowCard(
             .tvFocus(
                 shape = RoundedCornerShape(14.dp),
                 scaleFactor = 1.06f,
-                focusedBorderColor = Color(0xFFA78BFA),
+                focusedBorderColor = Color(0xFFD6B45A),
                 focusedBorderWidth = 2.5.dp
             )
             .onFocusChanged { state ->
@@ -1118,7 +1133,7 @@ private fun ChannelRowCard(
                     Icon(
                         imageVector = Icons.Default.Tv,
                         contentDescription = null,
-                        tint = if (isPlayingInPreview) Color(0xFFC4B5FD) else Color(0xFF777780),
+                        tint = if (isPlayingInPreview) Color(0xFFFFD978) else Color(0xFF777780),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1136,7 +1151,7 @@ private fun ChannelRowCard(
                 ) {
                     Text(
                         text = "$channelNumStr  ${channel.title}",
-                        color = if (isPlayingInPreview) Color(0xFFC4B5FD) else Color.White,
+                        color = if (isPlayingInPreview) Color(0xFFFFD978) else Color.White,
                         fontSize = 13.sp,
                         fontWeight = if (isPlayingInPreview || isFocused) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
@@ -1148,7 +1163,7 @@ private fun ChannelRowCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFF8B5CF6).copy(alpha = 0.2f))
+                                .background(Color(0xFFD6B45A).copy(alpha = 0.2f))
                                 .padding(horizontal = 5.dp, vertical = 2.dp)
                         ) {
                             Text(
