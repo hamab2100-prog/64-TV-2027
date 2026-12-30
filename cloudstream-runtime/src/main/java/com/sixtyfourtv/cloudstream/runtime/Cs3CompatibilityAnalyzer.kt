@@ -20,6 +20,7 @@ data class Cs3CompatibilityReport(
     val requiresSettingsUi: Boolean = false,
     val usesWebViewChallenge: Boolean = false,
     val requiresAppCompatActivityHost: Boolean = false,
+    val minimumAndroidApi: Int? = null,
     val summaryReason: String = ""
 )
 
@@ -88,7 +89,8 @@ object Cs3CompatibilityAnalyzer {
         bytes: ByteArray,
         classLoader: ClassLoader = Cs3CompatibilityAnalyzer::class.java.classLoader
             ?: Thread.currentThread().contextClassLoader,
-        isAppCompatHostAvailable: Boolean = false
+        isAppCompatHostAvailable: Boolean = false,
+        deviceApiLevel: Int? = null
     ): Cs3CompatibilityReport {
         val inspection = Cs3StaticInspector.inspectBytes(bytes)
         if (!inspection.isValidArchive) {
@@ -118,6 +120,28 @@ object Cs3CompatibilityAnalyzer {
                 inspection = inspection,
                 status = PluginCompatibilityStatus.INCOMPATIBLE,
                 summaryReason = "الإضافة تتطلب موارد Android داخلية (requiresResources=true) غير مدعومة حالياً"
+            )
+        }
+
+        // DEX versions were introduced progressively by Android releases.
+        // Reject a package before DexClassLoader when the installed ART cannot parse its DEX format.
+        val dexVersion = inspection.dexMagic?.takeLast(3)
+        val minimumAndroidApi = when (dexVersion) {
+            "035" -> 21
+            "037" -> 24
+            "038" -> 26
+            "039" -> 28
+            "040" -> 29
+            else -> Int.MAX_VALUE
+        }
+        if (deviceApiLevel != null && deviceApiLevel < minimumAndroidApi) {
+            return Cs3CompatibilityReport(
+                inspection = inspection,
+                status = PluginCompatibilityStatus.INCOMPATIBLE,
+                minimumAndroidApi = minimumAndroidApi,
+                summaryReason = "صيغة DEX " + (dexVersion ?: "غير معروفة") +
+                    " تتطلب Android API " + minimumAndroidApi +
+                    "، بينما الجهاز يعمل بـ API " + deviceApiLevel
             )
         }
 
