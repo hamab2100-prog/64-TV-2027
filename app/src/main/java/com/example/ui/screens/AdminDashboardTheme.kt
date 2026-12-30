@@ -93,6 +93,7 @@ internal object AdminIcons {
     val Links: ImageVector get() = androidx.compose.material.icons.Icons.Filled.Hub
     val Live: ImageVector get() = androidx.compose.material.icons.Icons.Filled.LiveTv
     val Media: ImageVector get() = androidx.compose.material.icons.Icons.Filled.MovieFilter
+    val Subscribers: ImageVector get() = androidx.compose.material.icons.Icons.Filled.People
     val Settings: ImageVector get() = androidx.compose.material.icons.Icons.Filled.Tune
     val Security: ImageVector get() = androidx.compose.material.icons.Icons.Filled.Security
 }
