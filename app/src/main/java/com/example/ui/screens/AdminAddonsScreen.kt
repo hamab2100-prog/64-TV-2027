@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,7 +40,8 @@ import java.util.concurrent.TimeUnit
 private const val ADMIN_API_BASE = "https://xsgvvzdryvtbwxwyepdt.supabase.co"
 
 private data class ManagedRepository(
-    val id: String, val name: String, val url: String, val type: String, val enabled: Boolean
+    val id: String, val name: String, val url: String, val type: String, val enabled: Boolean,
+    val lastSyncedAt: String
 )
 private data class ManagedAddon(
     val id: String, val name: String, val version: String, val section: String,
@@ -121,6 +124,7 @@ fun AdminAddonsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var diagnosticsEnabled by remember { mutableStateOf(com.example.util.AppDiagnostics.isEnabled()) }
     // Keep per-channel visibility changes separate from the large catalog list.
     var channelVisibilityOverrides by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
 
@@ -134,7 +138,8 @@ fun AdminAddonsScreen(
             for (i in 0 until reposJson.length()) {
                 val x = reposJson.optJSONObject(i) ?: continue
                 add(ManagedRepository(x.optString("id"), x.optString("name"),
-                    x.optString("repository_url"), x.optString("repository_type"), x.optBoolean("is_enabled")))
+                    x.optString("repository_url"), x.optString("repository_type"), x.optBoolean("is_enabled"),
+                    x.optString("last_synced_at")))
             }
         }
         addons = buildList {
@@ -173,11 +178,54 @@ fun AdminAddonsScreen(
     LaunchedEffect(client, refreshKey) {
         isLoading = true
         error = null
-        try { reload() } catch (e: Exception) { error = e.message ?: "تعذر تحميل بيانات Supabase" }
+        try {
+            reload()
+            // Older saved repositories may never have been synced. Import them once on entry,
+            // then reload the saved add-ons so the manager immediately reflects the database.
+            val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+            // Auto-import only the two repositories explicitly selected for this build.
+            // NetMirror remains untouched until its internal categories are reviewed and approved.
+            val selectedRepositoryIds = setOf(
+                "cc47d597-6536-4cd6-8f12-23efd49b1eb0",
+                "d27156f4-48b1-4273-a06f-8681a92a4f67"
+            )
+            val neverSynced = repositories.filter {
+                it.enabled && it.lastSyncedAt.isBlank() && it.id in selectedRepositoryIds
+            }
+            var autoSaved = 0
+            for (repository in neverSynced) {
+                try {
+                    val result = api.syncRepository(repository.id)
+                    autoSaved += result.optJSONObject("result")?.optInt("saved") ?: 0
+                } catch (syncError: Exception) {
+                    com.example.util.AppDiagnostics.report(
+                        eventType = "repository_sync_failed",
+                        severity = "error",
+                        screen = "AdminAddons",
+                        message = "Initial repository sync failed for ${repository.name}: ${syncError.message.orEmpty()}",
+                        throwable = syncError
+                    )
+                    if (error == null) error = "تعذرت مزامنة ${repository.name}: ${syncError.message.orEmpty()}"
+                }
+            }
+            if (neverSynced.isNotEmpty()) {
+                reload()
+                if (autoSaved > 0) status = "تمت المزامنة التلقائية وحفظ $autoSaved إضافة. راجع حالة الاعتماد والتفعيل."
+            }
+        } catch (e: Exception) {
+            error = e.message ?: "تعذر تحميل بيانات Supabase"
+            com.example.util.AppDiagnostics.report(
+                eventType = "admin_addons_load_failed",
+                severity = "error",
+                screen = "AdminAddons",
+                message = error.orEmpty(),
+                throwable = e
+            )
+        }
         isLoading = false
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF020303)).padding(14.dp),
+    Column(Modifier.fillMaxSize().background(Color(0xFF020303)).verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = onBack, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
@@ -196,6 +244,41 @@ fun AdminAddonsScreen(
             }
             IconButton(onClick = { refreshKey++ }, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                 Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = gold)
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111319)),
+            border = BorderStroke(1.dp, gold.copy(alpha = 0.28f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("تشخيص التطبيق", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("إرسال الأعطال وتوقف الواجهة إلى Supabase دون كلمات مرور أو رموز دخول", color = Color.LightGray, fontSize = 9.sp)
+                }
+                TextButton(onClick = {
+                    com.example.util.AppDiagnostics.report(
+                        eventType = "manual_test",
+                        severity = "warning",
+                        screen = "AdminAddons",
+                        message = "Manual diagnostics connectivity test."
+                    )
+                    status = "تم وضع تقرير اختبار التشخيص في قائمة الإرسال."
+                }, enabled = diagnosticsEnabled) {
+                    Text("اختبار", color = gold)
+                }
+                Switch(
+                    checked = diagnosticsEnabled,
+                    onCheckedChange = {
+                        diagnosticsEnabled = it
+                        com.example.util.AppDiagnostics.setEnabled(it)
+                    }
+                )
             }
         }
 
@@ -368,7 +451,7 @@ fun AdminAddonsScreen(
         if (showChannelCatalog) {
             Text("القنوات المصنفة في Supabase (${liveChannels.size})", color = gold, fontWeight = FontWeight.Bold)
             LazyColumn(
-                Modifier.weight(1f, fill = true),
+                Modifier.heightIn(max = 260.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 items(liveChannels, key = { it.id }) { channel ->
@@ -469,7 +552,7 @@ fun AdminAddonsScreen(
             }
         } else {
         Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold)
-        LazyColumn(Modifier.weight(0.8f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(repositories, key = { it.id }) { repository ->
                 Card(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF512D1B)),
@@ -505,7 +588,16 @@ fun AdminAddonsScreen(
                                     val saved = result.optJSONObject("result")?.optInt("saved") ?: 0
                                     status = "اكتملت المزامنة: تم تسجيل $saved إضافة للمراجعة والاعتماد."
                                     refreshKey++
-                                } catch (e: Exception) { error = e.message }
+                                } catch (e: Exception) {
+                                    error = e.message
+                                    com.example.util.AppDiagnostics.report(
+                                        eventType = "repository_sync_failed",
+                                        severity = "error",
+                                        screen = "AdminAddons",
+                                        message = "Repository sync failed for ${repository.name}: ${e.message.orEmpty()}",
+                                        throwable = e
+                                    )
+                                }
                                 busyId = null
                             }
                         }, enabled = repository.enabled && busyId != repository.id,
@@ -519,7 +611,7 @@ fun AdminAddonsScreen(
         }
 
         Text("الإضافات في Supabase (${addons.size})", color = gold, fontWeight = FontWeight.Bold)
-        LazyColumn(Modifier.weight(1.2f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(addons, key = { it.id }) { addon ->
                 var sectionMenu by remember(addon.id) { mutableStateOf(false) }
                 Card(

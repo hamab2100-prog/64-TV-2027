@@ -404,6 +404,7 @@ class MainActivity : ComponentActivity() {
 
                 // Automatically synchronize context-aware category with the current active screen
                 androidx.compose.runtime.LaunchedEffect(currentScreen) {
+                    com.example.util.AppDiagnostics.setCurrentScreen(currentScreen::class.simpleName ?: "Unknown")
                     if (currentScreen is AppScreen.Dashboard) {
                         viewModel.selectCategory("DASHBOARD")
                     } else if (currentScreen is AppScreen.CategoryList) {

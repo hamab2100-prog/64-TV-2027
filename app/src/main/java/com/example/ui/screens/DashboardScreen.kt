@@ -174,35 +174,7 @@ fun DashboardScreen(
     val isArabic = currentLang == "ar"
     val isPortrait = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
 
-    // Clock & Date state (preserved from existing app)
-    var currentTime by remember { mutableStateOf("") }
-    var currentDate by remember { mutableStateOf("") }
-
-    LaunchedEffect(currentLang) {
-        while (true) {
-            val locale = if (isArabic) Locale("ar") else Locale.ENGLISH
-            val timeFormat = SimpleDateFormat("hh:mm:ss", Locale.US)
-            val amPmFormat = SimpleDateFormat("a", locale)
-            val date = Date()
-            currentTime = "${timeFormat.format(date)} ${amPmFormat.format(date)}"
-            if (isArabic) {
-                val cal = Calendar.getInstance()
-                cal.time = date
-                val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH)
-                val monthIndex = cal.get(Calendar.MONTH)
-                val year = cal.get(Calendar.YEAR)
-                val algerianMonths = arrayOf(
-                    "جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان",
-                    "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
-                )
-                currentDate = "$dayOfMonth ${algerianMonths[monthIndex]} $year"
-            } else {
-                val dateFormat = SimpleDateFormat("dd MMMM yyyy", locale)
-                currentDate = dateFormat.format(date)
-            }
-            delay(1000)
-        }
-    }
+    // Clock updates are isolated in a child composable so they do not recompose the full dashboard every second.
 
     // Content is prepared by IPTVViewModel's central selected-content coordinator.
 
@@ -463,20 +435,7 @@ fun DashboardScreen(
                                         contentScale = ContentScale.Crop
                                     )
                                 }
-                                Column {
-                                    Text(
-                                        text = currentTime,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = AppTextPrimary
-                                    )
-                                    Text(
-                                        text = currentDate,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = AppTextMuted
-                                    )
-                                }
+                                DashboardClock(language = currentLang)
                             }
 
                             // Right: Search + Menu Icons (exact screenshot arrangement)
@@ -1681,6 +1640,50 @@ fun IconButtonLayout(
             contentDescription = label,
             tint = tint,
             modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+
+@Composable
+private fun DashboardClock(language: String) {
+    var currentTime by remember { mutableStateOf("") }
+    var currentDate by remember { mutableStateOf("") }
+
+    LaunchedEffect(language) {
+        while (true) {
+            val isArabic = language == "ar"
+            val locale = if (isArabic) java.util.Locale("ar") else java.util.Locale.ENGLISH
+            val date = java.util.Date()
+            val timeFormat = java.text.SimpleDateFormat("hh:mm:ss", java.util.Locale.US)
+            val amPmFormat = java.text.SimpleDateFormat("a", locale)
+            currentTime = "${timeFormat.format(date)} ${amPmFormat.format(date)}"
+            currentDate = if (isArabic) {
+                val cal = java.util.Calendar.getInstance().apply { time = date }
+                val months = arrayOf(
+                    "جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان",
+                    "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+                )
+                "${cal.get(java.util.Calendar.DAY_OF_MONTH)} ${months[cal.get(java.util.Calendar.MONTH)]} ${cal.get(java.util.Calendar.YEAR)}"
+            } else {
+                java.text.SimpleDateFormat("dd MMMM yyyy", locale).format(date)
+            }
+            delay(1000)
+        }
+    }
+
+    Column {
+        Text(
+            text = currentTime,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = AppTextPrimary
+        )
+        Text(
+            text = currentDate,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = AppTextMuted
         )
     }
 }

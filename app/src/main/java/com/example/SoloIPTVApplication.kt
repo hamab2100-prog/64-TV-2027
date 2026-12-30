@@ -16,6 +16,7 @@ class SoloIPTVApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.example.util.AppDiagnostics.initialize(this)
 
         try {
             val cacheBase = cacheDir.resolve("WebView/Default/HTTP Cache/Code Cache")

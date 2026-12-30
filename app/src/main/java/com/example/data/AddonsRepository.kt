@@ -109,6 +109,12 @@ class AddonsRepository {
 
             client.newCall(reqBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
+                    com.example.util.AppDiagnostics.report(
+                        eventType = "addon_catalog_fetch_failed",
+                        severity = "error",
+                        screen = "AddonsRepository",
+                        message = "Approved add-on metadata request failed for $section with HTTP ${response.code}."
+                    )
                     return@withContext Result.failure(Exception("تعذر جلب إضافات $section (HTTP ${response.code})"))
                 }
                 val body = response.body?.string().orEmpty()
@@ -146,6 +152,13 @@ class AddonsRepository {
             }
         } catch (e: Exception) {
             Log.e("AddonsRepository", "Failed fetching approved addon metadata ($section): ${e.message}", e)
+            com.example.util.AppDiagnostics.report(
+                eventType = "addon_catalog_fetch_failed",
+                severity = "error",
+                screen = "AddonsRepository",
+                message = "Approved add-on metadata fetch failed for $section: ${e.message.orEmpty()}",
+                throwable = e
+            )
             Result.failure(Exception("تعذر جلب بيانات الإضافات المعتمدة: ${e.message ?: "خطأ غير معروف"}"))
         }
     }
