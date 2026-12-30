@@ -51,6 +51,17 @@
 -keep class com.example.plugins.PluginHostController { *; }
 -keep class com.example.plugins.PluginHostController$DecodedPluginRef { *; }
 
+# CS3 plugins resolve these AndroidX/UI classes from the parent classloader at runtime.
+# Keep them in minified release builds because plugin DEX references are not visible to R8.
+-keep class androidx.preference.** { *; }
+-keep class androidx.fragment.** { *; }
+-keep class androidx.appcompat.** { *; }
+-keep class com.google.android.material.** { *; }
+-dontwarn androidx.preference.**
+-dontwarn androidx.fragment.**
+-dontwarn androidx.appcompat.**
+-dontwarn com.google.android.material.**
+
 # Coroutines & reflection metadata
 -dontwarn kotlinx.coroutines.**
 -dontwarn java.lang.invoke.**
