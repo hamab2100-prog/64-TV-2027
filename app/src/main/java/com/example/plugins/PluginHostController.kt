@@ -930,7 +930,12 @@ class PluginHostController(private val appContext: Context) {
     fun buildMediaSections(section: PluginSectionKey): List<LiveAddonSection> {
         val statesMap = runtimeStates.value
         return _registry.value.plugins
-            .filter { it.enabled && it.allowsSection(section) }
+            .filter { record ->
+                if (!record.enabled) return@filter false
+                val configured = record.effectiveSections()
+                val runtime = statesMap[record.pluginId]?.let { it.detectedSections + it.sections.keys }.orEmpty()
+                if (record.isManualRouting) section in configured else section in configured || section in runtime
+            }
             .mapNotNull { record ->
                 val state = statesMap[record.pluginId]
                 val snap = state?.sections?.get(section)
