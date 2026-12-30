@@ -860,11 +860,11 @@ class PluginHostController(private val appContext: Context) {
                 val addonMeta = SupabaseAddon(
                     id = record.pluginId,
                     slug = record.pluginId,
-                    name = record.displayName,
-                    description = record.description,
-                    iconUrl = record.iconUrl,
+                    name = "القنوات المباشرة",
+                    description = "",
+                    iconUrl = "",
                     targetSection = "live_tv",
-                    groupTitle = record.displayName,
+                    groupTitle = "القنوات المباشرة",
                     sourceType = "cs3",
                     sourceUrl = record.sourceUrl,
                     headersJson = emptyMap(),
@@ -888,7 +888,7 @@ class PluginHostController(private val appContext: Context) {
 
                 LiveAddonSection(
                     addon = addonMeta,
-                    displayTitle = record.displayName,
+                    displayTitle = "القنوات المباشرة",
                     state = loadState
                 )
             }
@@ -954,7 +954,7 @@ class PluginHostController(private val appContext: Context) {
             url = encodeRef(pluginId, itemUrl, isEpisode = false),
             logoUrl = posterUrl,
             category = cat,
-            groupName = categoryName.ifBlank { pluginName }
+            groupName = categoryName.ifBlank { "قنوات أخرى" }
         )
     }
 
@@ -967,10 +967,9 @@ class PluginHostController(private val appContext: Context) {
             posterUrl = posterUrl,
             backdropUrl = posterUrl,
             overview = buildString {
-                if (isAnime) append("أنمي • ")
-                append(pluginName)
-                if (categoryName.isNotBlank() && categoryName != pluginName) {
-                    append(" • ")
+                if (isAnime) append("أنمي")
+                if (categoryName.isNotBlank()) {
+                    if (isNotEmpty()) append(" • ")
                     append(categoryName)
                 }
             },
