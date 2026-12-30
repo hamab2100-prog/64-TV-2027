@@ -41,6 +41,12 @@ private data class ManagedAddon(
     val sourceType: String, val approved: Boolean, val enabled: Boolean,
     val sourceUrl: String
 )
+private data class ManagedLiveCategory(val id: String, val name: String)
+private data class ManagedLiveChannel(
+    val id: String, val title: String, val categoryId: String,
+    val categoryName: String, val servers: Int, val confidence: Double,
+    val isManual: Boolean
+)
 
 private class SupabaseAdminCatalogClient(
     private val apiKey: String, private val accessToken: String
@@ -100,6 +106,9 @@ fun AdminAddonsScreen(
 
     var repositories by remember { mutableStateOf<List<ManagedRepository>>(emptyList()) }
     var addons by remember { mutableStateOf<List<ManagedAddon>>(emptyList()) }
+    var liveChannels by remember { mutableStateOf<List<ManagedLiveChannel>>(emptyList()) }
+    var liveCategories by remember { mutableStateOf<List<ManagedLiveCategory>>(emptyList()) }
+    var showChannelCatalog by remember { mutableStateOf(false) }
     var repositoryName by remember { mutableStateOf("") }
     var repositoryUrl by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
@@ -112,6 +121,8 @@ fun AdminAddonsScreen(
         val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
         val reposJson = api.adminAction("repositories.list").optJSONArray("data") ?: JSONArray()
         val addonJson = api.adminAction("addons.list").optJSONArray("data") ?: JSONArray()
+        val channelJson = api.adminAction("live_channels.list").optJSONArray("data") ?: JSONArray()
+        val categoryJson = api.adminAction("categories.list").optJSONArray("data") ?: JSONArray()
         repositories = buildList {
             for (i in 0 until reposJson.length()) {
                 val x = reposJson.optJSONObject(i) ?: continue
@@ -125,6 +136,28 @@ fun AdminAddonsScreen(
                 add(ManagedAddon(x.optString("id"), x.optString("name"), x.optString("version"),
                     x.optString("target_section"), x.optString("source_type"),
                     x.optBoolean("is_approved"), x.optBoolean("is_enabled"), x.optString("source_url")))
+            }
+        }
+        liveChannels = buildList {
+            for (i in 0 until channelJson.length()) {
+                val x = channelJson.optJSONObject(i) ?: continue
+                add(ManagedLiveChannel(
+                    id = x.optString("id"),
+                    title = x.optString("title"),
+                    categoryId = x.optString("category_id"),
+                    categoryName = x.optString("category_name"),
+                    servers = x.optInt("available_servers"),
+                    confidence = x.optDouble("classification_confidence"),
+                    isManual = x.optBoolean("is_manual_category")
+                ))
+            }
+        }
+        liveCategories = buildList {
+            for (i in 0 until categoryJson.length()) {
+                val x = categoryJson.optJSONObject(i) ?: continue
+                if (x.optString("content_type") == "live_tv" && x.optBoolean("is_active")) {
+                    add(ManagedLiveCategory(x.optString("id"), x.optString("name")))
+                }
             }
         }
     }
@@ -146,11 +179,19 @@ fun AdminAddonsScreen(
                 Text("إدارة إضافات Supabase", color = gold, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("المستودعات والإضافات المعتمدة", color = Color.LightGray, fontSize = 11.sp)
             }
+            IconButton(onClick = { showChannelCatalog = !showChannelCatalog }) {
+                Icon(
+                    Icons.Default.Tv,
+                    contentDescription = if (showChannelCatalog) "عرض الإضافات" else "عرض القنوات",
+                    tint = gold
+                )
+            }
             IconButton(onClick = { refreshKey++ }) {
                 Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = gold)
             }
         }
 
+        if (!showChannelCatalog) {
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111111)),
             shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -221,6 +262,90 @@ fun AdminAddonsScreen(
             }
         }
 
+        }
+        if (showChannelCatalog) {
+            Text("القنوات المصنفة في Supabase (${liveChannels.size})", color = gold, fontWeight = FontWeight.Bold)
+            LazyColumn(
+                Modifier.weight(1f, fill = true),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                items(liveChannels, key = { it.id }) { channel ->
+                    var categoryMenu by remember(channel.id) { mutableStateOf(false) }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151515))) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(channel.title, color = Color.White, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f))
+                                Text("${channel.servers} سيرفر", color = gold, fontSize = 11.sp)
+                            }
+                            Text(
+                                "${channel.categoryName.ifBlank { "غير مصنف" }} · ${if (channel.isManual) "يدوي" else "تلقائي"} · ثقة ${(channel.confidence * 100).toInt()}%",
+                                color = Color.LightGray, fontSize = 11.sp
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Button(
+                                    onClick = { categoryMenu = true },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF242424), contentColor = gold
+                                    )
+                                ) { Text("تغيير التصنيف") }
+                                DropdownMenu(
+                                    expanded = categoryMenu,
+                                    onDismissRequest = { categoryMenu = false }
+                                ) {
+                                    liveCategories.forEach { category ->
+                                        DropdownMenuItem(
+                                            text = { Text(category.name) },
+                                            onClick = {
+                                                categoryMenu = false
+                                                scope.launch {
+                                                    try {
+                                                        client?.adminAction(
+                                                            "live_channels.set_category",
+                                                            JSONObject()
+                                                                .put("channel_id", channel.id)
+                                                                .put("category_id", category.id)
+                                                        )
+                                                        status = "تم تغيير تصنيف ${channel.title}."
+                                                        refreshKey++
+                                                    } catch (e: Exception) {
+                                                        error = e.message
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                                if (channel.isManual) {
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                try {
+                                                    client?.adminAction(
+                                                        "live_channels.reclassify",
+                                                        JSONObject().put("channel_id", channel.id)
+                                                    )
+                                                    status = "تمت إعادة التصنيف التلقائي للقناة."
+                                                    refreshKey++
+                                                } catch (e: Exception) {
+                                                    error = e.message
+                                                }
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFF242424), contentColor = Color.LightGray
+                                        )
+                                    ) { Text("إعادة تلقائي") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold)
         LazyColumn(Modifier.weight(0.8f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(repositories, key = { it.id }) { repository ->
@@ -345,6 +470,7 @@ fun AdminAddonsScreen(
                     }
                 }
             }
+        }
         }
     }
 }
