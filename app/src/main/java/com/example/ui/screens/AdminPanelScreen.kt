@@ -265,6 +265,7 @@ fun AdminPanelScreen(
                 isLiveCatalogSyncing = isSyncingLiveCatalog,
                 liveCatalogSyncMessage = liveCatalogSyncMessage,
                 onSyncInstalledLivePlugins = { viewModel.syncInstalledLivePluginsToSupabase() },
+                onSyncInstalledMediaPlugins = { viewModel.syncInstalledMediaPluginsToSupabase() },
                 onInstallAddon = { url ->
                     val existing = viewModel.pluginHost.registry.value.plugins.firstOrNull {
                         it.sourceUrl.equals(url, ignoreCase = true)
