@@ -10,6 +10,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import com.example.plugins.PluginHostController
 
 data class SupabaseLiveCatalog(
     val channels: List<PlaylistItem>,
@@ -84,7 +85,10 @@ class SupabaseLiveCatalogRepository {
         }
     }
 
-    suspend fun resolveChannel(channel: PlaylistItem): Result<PlaylistItem> = withContext(Dispatchers.IO) {
+    suspend fun resolveChannel(
+        channel: PlaylistItem,
+        pluginHost: PluginHostController
+    ): Result<PlaylistItem> = withContext(Dispatchers.IO) {
         try {
             val channelId = channel.url.removePrefix("64tv://channel/").substringBefore('?')
             if (!channel.url.startsWith("64tv://channel/") ||
@@ -116,6 +120,19 @@ class SupabaseLiveCatalogRepository {
                     .put("token", token))
                 val stream = resolved.optJSONObject("stream") ?: continue
                 val streamUrl = stream.optString("url").trim()
+                val streamKind = stream.optString("type").trim().lowercase()
+                if (streamKind == "plugin_ref") {
+                    val ref = PluginHostController.decodeRef(streamUrl) ?: continue
+                    val pluginPlayback = pluginHost.resolvePlayableLinks(
+                        pluginId = ref.pluginId,
+                        targetUrl = ref.targetUrl,
+                        isEpisodeData = ref.isEpisodeData
+                    ).getOrNull() ?: continue
+                    if (pluginPlayback.combinedStreamUrl.isNotBlank()) {
+                        candidates.add(pluginPlayback.combinedStreamUrl)
+                    }
+                    continue
+                }
                 if (!streamUrl.startsWith("https://", true)) continue
 
                 val candidate = StringBuilder(streamUrl)
@@ -146,6 +163,7 @@ class SupabaseLiveCatalogRepository {
     private fun postPlayback(payload: JSONObject): JSONObject {
         val request = Request.Builder()
             .url("$baseUrl/functions/v1/playback-api")
+            .header("apikey", apiKey)
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("apikey", apiKey)
             .header("Content-Type", "application/json")
