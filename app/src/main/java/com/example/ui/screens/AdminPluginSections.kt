@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -860,6 +861,7 @@ internal fun AdminLiveChannelsSection(
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
+    var selectedGroup by remember { mutableStateOf("الكل") }
     val visibilityByTitle = remember(channels) {
         mutableStateMapOf<String, Boolean>().apply {
             putAll(ChannelVisibilityStore.visibilitySnapshot(context, channels.map { it.title }))
@@ -868,10 +870,15 @@ internal fun AdminLiveChannelsSection(
     var visibleCount by remember(channels) {
         mutableIntStateOf(channels.count { visibilityByTitle[it.title] ?: true })
     }
-    val filtered = remember(channels, search) {
-        channels.filter {
-            search.isBlank() || it.title.contains(search, ignoreCase = true) ||
-                it.groupName.contains(search, ignoreCase = true)
+    val availableGroups = remember(channels) {
+        listOf("الكل") + channels.map { it.groupName.ifBlank { "غير مصنف" } }.distinct().sorted()
+    }
+    val filtered = remember(channels, search, selectedGroup) {
+        channels.filter { channel ->
+            val group = channel.groupName.ifBlank { "غير مصنف" }
+            (selectedGroup == "الكل" || group == selectedGroup) &&
+                (search.isBlank() || channel.title.contains(search, ignoreCase = true) ||
+                    group.contains(search, ignoreCase = true))
         }
     }
     val channelListState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -909,6 +916,21 @@ internal fun AdminLiveChannelsSection(
                         cursorColor = AdminGold
                     )
                 )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    items(availableGroups) { group ->
+                        FilterChip(
+                            selected = selectedGroup == group,
+                            onClick = { selectedGroup = group },
+                            label = { Text(group, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AdminGold,
+                                selectedLabelColor = Color.Black,
+                                labelColor = AdminTextMuted
+                            ),
+                            modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp))
+                        )
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
