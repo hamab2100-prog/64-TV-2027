@@ -32,7 +32,8 @@ class SupabaseMediaCatalogRepository {
             val contentId = item.url.removePrefix("64tv://content/").substringBefore('?')
             require(item.url.startsWith("64tv://content/") &&
                 contentId.matches(Regex("[0-9a-fA-F-]{36}"))) { "مرجع المحتوى غير صالح." }
-            val issued = postPlayback(JSONObject().put("action", "issue_content").put("content_id", contentId))
+            require(accessToken.isNotBlank()) { "جلسة الحساب غير متاحة." }
+            val issued = postPlayback(JSONObject().put("action", "issue_content").put("content_id", contentId), accessToken)
             val token = issued.optString("token").trim()
             if (token.isBlank()) throw IOException("تعذر إصدار تصريح تشغيل المحتوى.")
             val resolved = postPlayback(JSONObject().put("action", "resolve_content").put("token", token))
