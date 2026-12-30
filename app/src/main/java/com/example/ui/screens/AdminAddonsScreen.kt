@@ -104,7 +104,7 @@ fun AdminAddonsScreen(
     BackHandler { onBack() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val gold = Color(0xFFB66DFF)
+    val gold = Color(0xFFD6B45A)
     val client = remember(adminAccessToken, supabaseAnonKey) {
         adminAccessToken?.takeIf { it.isNotBlank() }?.let { SupabaseAdminCatalogClient(supabaseAnonKey, it) }
     }
@@ -175,7 +175,7 @@ fun AdminAddonsScreen(
         isLoading = false
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF07030F)).padding(14.dp),
+    Column(Modifier.fillMaxSize().background(Color(0xFF070707)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = onBack, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
@@ -198,7 +198,7 @@ fun AdminAddonsScreen(
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF160D25)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF17150F)),
             border = BorderStroke(1.dp, gold.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -271,7 +271,7 @@ fun AdminAddonsScreen(
             }
         }
         if (!showChannelCatalog) {
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF160D25)),
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17150F)),
             shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("إضافة مستودع JSON", color = gold, fontWeight = FontWeight.Bold)
@@ -306,8 +306,8 @@ fun AdminAddonsScreen(
         status?.let { Text(it, color = Color(0xFF8FE3A1), fontSize = 12.sp) }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF160D25)),
-            border = BorderStroke(1.dp, Color(0xFF7041A5).copy(alpha = 0.55f)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF17150F)),
+            border = BorderStroke(1.dp, Color(0xFF6E5A2D).copy(alpha = 0.55f)),
             shape = RoundedCornerShape(18.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
@@ -353,8 +353,8 @@ fun AdminAddonsScreen(
                 items(liveChannels, key = { it.id }) { channel ->
                     var categoryMenu by remember(channel.id) { mutableStateOf(false) }
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230)),
-                        border = BorderStroke(1.dp, Color(0xFF7041A5).copy(alpha = 0.5f)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF211D12)),
+                        border = BorderStroke(1.dp, Color(0xFF6E5A2D).copy(alpha = 0.5f)),
                         shape = RoundedCornerShape(14.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
                     ) {
@@ -385,7 +385,7 @@ fun AdminAddonsScreen(
                                 Button(
                                     onClick = { categoryMenu = true },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF2A1940), contentColor = gold
+                                        containerColor = Color(0xFF302714), contentColor = gold
                                     ),
                                 modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("تغيير التصنيف") }
                                 DropdownMenu(
@@ -432,7 +432,7 @@ fun AdminAddonsScreen(
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFF2A1940), contentColor = Color.LightGray
+                                            containerColor = Color(0xFF302714), contentColor = Color.LightGray
                                         ),
                                     modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("إعادة تلقائي") }
                                 }
@@ -446,8 +446,8 @@ fun AdminAddonsScreen(
         LazyColumn(Modifier.weight(0.8f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(repositories, key = { it.id }) { repository ->
                 Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230)),
-                        border = BorderStroke(1.dp, Color(0xFF7041A5).copy(alpha = 0.5f)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF211D12)),
+                        border = BorderStroke(1.dp, Color(0xFF6E5A2D).copy(alpha = 0.5f)),
                         shape = RoundedCornerShape(14.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
                     ) {
@@ -483,7 +483,7 @@ fun AdminAddonsScreen(
                                 busyId = null
                             }
                         }, enabled = repository.enabled && busyId != repository.id,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A1940), contentColor = gold), modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF302714), contentColor = gold), modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                             Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
                             Text("مزامنة من المستودع", modifier = Modifier.padding(start = 6.dp))
                         }
@@ -497,8 +497,8 @@ fun AdminAddonsScreen(
             items(addons, key = { it.id }) { addon ->
                 var sectionMenu by remember(addon.id) { mutableStateOf(false) }
                 Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230)),
-                        border = BorderStroke(1.dp, Color(0xFF7041A5).copy(alpha = 0.5f)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF211D12)),
+                        border = BorderStroke(1.dp, Color(0xFF6E5A2D).copy(alpha = 0.5f)),
                         shape = RoundedCornerShape(14.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
                     ) {
@@ -524,7 +524,7 @@ fun AdminAddonsScreen(
                                 },
                                 enabled = busyId != "install_${addon.id}",
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF2A1940), contentColor = gold
+                                    containerColor = Color(0xFF302714), contentColor = gold
                                 ),
                             modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
                                 Text(if (busyId == "install_${addon.id}") "جاري التحميل..." else "تحميل الإضافة على هذا الجهاز")
@@ -537,7 +537,7 @@ fun AdminAddonsScreen(
                                 color = if (addon.approved) Color(0xFF8FE3A1) else Color(0xFFFFB36B),
                                 fontSize = 11.sp, modifier = Modifier.weight(1f))
                             Button(onClick = { sectionMenu = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A1940), contentColor = gold),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF302714), contentColor = gold),
                             modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) { Text("تغيير القسم") }
                             DropdownMenu(expanded = sectionMenu, onDismissRequest = { sectionMenu = false }) {
                                 listOf("live_tv", "movies", "series", "mixed").forEach { section ->
