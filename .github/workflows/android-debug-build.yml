@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, build/64tv-unified]
     paths:
       - '.github/workflows/android-debug-build.yml'
       - 'gradle/libs.versions.toml'
