@@ -87,7 +87,6 @@ Deno.serve(async (req: Request) => {
       if (error || !data.session || !data.user) return out(401, { ok: false, error: "invalid_credentials" });
       userId = data.user.id;
       if (userId !== account.user_id) {
-        await auth.auth.signOut();
         return out(401, { ok: false, error: "invalid_credentials" });
       }
       session = data.session as unknown as Record<string, unknown>;
@@ -119,7 +118,6 @@ Deno.serve(async (req: Request) => {
         .select("user_id,username,subscription_plan,status,expires_at")
         .eq("user_id", userId).maybeSingle();
       if (!active(account)) {
-        await admin.auth.admin.signOut(userId, "global");
         return out(403, { ok: false, error: "subscription_inactive" });
       }
       session = data.session as unknown as Record<string, unknown>;
