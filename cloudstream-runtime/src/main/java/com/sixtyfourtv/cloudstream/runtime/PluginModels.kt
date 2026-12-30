@@ -367,6 +367,8 @@ data class PluginStaticReport(
     val error: String? = null,
     val hasSignatureEntries: Boolean = false
 ) {
+    // Resource-bearing CS3 packages are supported by AndroidCs3ProviderLoader; requiresResources
+    // alone must not disqualify a structurally valid archive from user approval.
     val canLoadWithUserApproval: Boolean
-        get() = isValidArchive && hasValidDex && pluginClassName.isNotBlank() && !requiresResources
+        get() = isValidArchive && hasValidDex && pluginClassName.isNotBlank()
 }
