@@ -763,6 +763,37 @@ class MultiPluginManagerTest {
     }
 
     @Test
+    fun partialRefreshKeepsPreviouslyCachedSectionsWhenAnotherCategoryFails() = runBlocking {
+        val shouldFailMovies = AtomicBoolean(false)
+        val fake = FakeProvider(
+            name = "MixedFlaky",
+            supportedTypes = setOf(TvType.Live, TvType.Movie),
+            mainPage = listOf(MainPageData("Live", "live"), MainPageData("Movies", "movies")),
+            pageHandler = { _, request ->
+                if (request.name == "Movies" && shouldFailMovies.get()) {
+                    throw RuntimeException("movies endpoint temporarily unavailable")
+                }
+                val item = if (request.name == "Live") {
+                    newLiveSearchResponse("Live Channel", "https://mixed.example/live/1", TvType.Live, fix = false)
+                } else {
+                    newMovieSearchResponse("Cached Movie", "https://mixed.example/movie/1", TvType.Movie, fix = false)
+                }
+                HomePageResponse(listOf(HomePageList(request.name, listOf(item))), hasNext = false)
+            }
+        )
+        val manager = MultiPluginManager(providerLoader = { listOf(fake) }, cacheStore = InMemoryPluginCacheStore())
+        manager.syncPlugin(record("p_mixed_flaky", "Mixed"))
+        assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
+
+        shouldFailMovies.set(true)
+        manager.syncPlugin(record("p_mixed_flaky", "Mixed"))
+        assertEquals(1, manager.getMergedSectionItems(PluginSectionKey.LIVE).size)
+        assertEquals("Cached Movie", manager.getMergedSectionItems(PluginSectionKey.MOVIE).single().title)
+        assertTrue(manager.states.value["p_mixed_flaky"]!!.telemetry.partialErrors > 0)
+        manager.shutdown()
+    }
+
+    @Test
     fun pageLoadErrorReportsErrorWithoutCacheAndPreservesCacheOnRefresh() = runBlocking {
         val cache = InMemoryPluginCacheStore()
         val shouldFail = AtomicBoolean(true)
