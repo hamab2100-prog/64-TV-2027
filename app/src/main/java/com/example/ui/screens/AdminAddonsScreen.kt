@@ -194,7 +194,7 @@ fun AdminAddonsScreen(
 
         if (!showChannelCatalog) {
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF160D25)),
-            shape = RoundedCornerShape(18.dp)) {
+            shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("إضافة مستودع JSON", color = gold, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = repositoryName, onValueChange = { repositoryName = it },
