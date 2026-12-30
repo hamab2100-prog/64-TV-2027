@@ -137,6 +137,18 @@ private val AppTextMuted = CinemaTextMuted
 private val AppAccentGold = CinemaAccentWarm
 private val AppAccentOrange = CinemaAccent
 
+private data class DashboardHeroSlide(
+    val key: String,
+    val kindLabel: String,
+    val title: String,
+    val imageUrl: String = "",
+    val year: String = "",
+    val rating: Double = 0.0,
+    val subtitle: String = "",
+    val media: MediaModel? = null,
+    val channel: PlaylistItem? = null
+)
+
 @Composable
 fun DashboardScreen(
     viewModel: IPTVViewModel,
@@ -158,6 +170,7 @@ fun DashboardScreen(
     val movieAddonSections by viewModel.movieAddonSections.collectAsState()
     val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
     val context = LocalContext.current
+    val todayMatches by viewModel.todayMatches.collectAsState()
     val mostWatchedChannels by produceState(
         initialValue = emptyList<PlaylistItem>(),
         allPlaylistItems,
@@ -241,16 +254,56 @@ fun DashboardScreen(
         (pluginSeries + addonSeriesModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
 
-    // The home hero rotates through exactly five series; movies are never included.
-    val heroItems = remember(displayedSeries) {
-        displayedSeries
-            .filter { it.backdropUrl.isNotBlank() || it.posterUrl.isNotBlank() }
-            .take(5)
-            .ifEmpty { displayedSeries.take(5) }
+    // Four curated home spotlights: newest movie, newest series, a featured live channel,
+    // and a currently-live match. The spotlight changes every four seconds.
+    val heroItems = remember(displayedMovies, displayedSeries, mostWatchedChannels, todayMatches, allPlaylistItems) {
+        buildList {
+            displayedMovies.maxByOrNull { it.releaseDate }?.let { media ->
+                add(DashboardHeroSlide(
+                    key = "movie:${media.id}", kindLabel = if (isArabic) "أحدث فيلم" else "LATEST MOVIE",
+                    title = media.title, imageUrl = media.backdropUrl.ifBlank { media.posterUrl },
+                    year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
+                ))
+            }
+            displayedSeries.maxByOrNull { it.releaseDate }?.let { media ->
+                add(DashboardHeroSlide(
+                    key = "series:${media.id}", kindLabel = if (isArabic) "أحدث مسلسل" else "LATEST SERIES",
+                    title = media.title, imageUrl = media.backdropUrl.ifBlank { media.posterUrl },
+                    year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
+                ))
+            }
+            mostWatchedChannels.firstOrNull()?.let { channel ->
+                add(DashboardHeroSlide(
+                    key = "channel:${channel.id}", kindLabel = if (isArabic) "أفضل قناة" else "FEATURED CHANNEL",
+                    title = channel.title, imageUrl = channel.logoUrl, subtitle = channel.groupName, channel = channel
+                ))
+            }
+            todayMatches.firstOrNull { it.status.uppercase(Locale.ROOT) in setOf("LIVE", "1H", "HT", "2H", "ET", "P", "BT", "INT") }?.let { match ->
+                val matchChannel = allPlaylistItems.firstOrNull {
+                    it.category.equals("LIVE", true) && match.channel.isNotBlank() &&
+                        (it.title.contains(match.channel, true) || match.channel.contains(it.title, true))
+                }
+                add(DashboardHeroSlide(
+                    key = "match:${match.id}", kindLabel = if (isArabic) "مباراة مباشرة" else "LIVE MATCH",
+                    title = "${match.homeTeam}  •  ${match.awayTeam}",
+                    subtitle = listOf(match.leagueName, match.score, match.matchMinute).filter { it.isNotBlank() }.joinToString("  •  "),
+                    channel = matchChannel
+                ))
+            }
+        }
     }
-    // Keep the dashboard stable: rotating this state here used to recompose the entire
-    // screen every six seconds, including all navigation and content rows.
-    val activeHero = heroItems.firstOrNull()
+    var heroIndex by remember { mutableIntStateOf(0) }
+    var heroHasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(heroItems.size) { heroIndex = 0 }
+    LaunchedEffect(heroItems.size, heroHasFocus) {
+        if (heroItems.size > 1) {
+            while (!heroHasFocus) {
+                delay(4_000)
+                heroIndex = (heroIndex + 1) % heroItems.size
+            }
+        }
+    }
+    val activeHero = heroItems.getOrNull(heroIndex)
 
     var searchTempQuery by remember { mutableStateOf("") }
     var showMenuDrawer by remember { mutableStateOf(false) }
@@ -277,50 +330,7 @@ fun DashboardScreen(
             .testTag("dashboard_root")
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
-            val navigationRailWidth by animateDpAsState(
-                targetValue = if (isNavigationExpanded) 184.dp else 64.dp,
-                animationSpec = tween(durationMillis = 220),
-                label = "home_navigation_rail_width"
-            )
-            Column(
-                modifier = Modifier
-                    .width(navigationRailWidth)
-                    .fillMaxHeight()
-                    .padding(start = 8.dp, top = 86.dp, bottom = 22.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xD907080B))
-                    .border(1.dp, AppBorder.copy(alpha = if (isNavigationExpanded) 0.72f else 0.30f), RoundedCornerShape(20.dp))
-                    .onFocusChanged { isNavigationExpanded = it.hasFocus }
-                    .focusGroup()
-                    .padding(horizontal = 7.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                HomeNavAction(
-                    Icons.Default.LiveTv, if (isArabic) "البث المباشر" else "Live TV",
-                    isNavigationExpanded, currentCategory.equals("LIVE", true),
-                    onExpand = { isNavigationExpanded = true },
-                    onClick = { onNavigateToCategory("LIVE") }
-                )
-                HomeNavAction(
-                    Icons.Default.Movie, if (isArabic) "الأفلام" else "Movies",
-                    isNavigationExpanded, currentCategory.equals("MOVIE", true),
-                    onExpand = { isNavigationExpanded = true },
-                    onClick = { onNavigateToCategory("MOVIE") }
-                )
-                HomeNavAction(
-                    Icons.Default.Theaters, if (isArabic) "المسلسلات" else "Series",
-                    isNavigationExpanded, currentCategory.equals("SERIES", true),
-                    onExpand = { isNavigationExpanded = true },
-                    onClick = { onNavigateToCategory("SERIES") }
-                )
-                HomeNavAction(
-                    Icons.Default.MenuBook, if (isArabic) "القرآن الكريم" else "Quran",
-                    isNavigationExpanded, currentCategory.equals("QURAN", true),
-                    onExpand = { isNavigationExpanded = true },
-                    onClick = { showMatchesOverlay = true }
-                )
-            }
+            Spacer(modifier = Modifier.width(0.dp))
             Column(modifier = Modifier.fillMaxSize().weight(1f)) {
             // Scrollable Hero + Horizontal Poster Carousels
             LazyColumn(
@@ -329,7 +339,7 @@ fun DashboardScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                contentPadding = PaddingValues(bottom = 104.dp)
             ) {
                 // 1. FULL-BLEED HERO BANNER WITH OVERLAY TOP BAR
                 item(key = "hero_section") {
@@ -337,6 +347,8 @@ fun DashboardScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .fillParentMaxHeight()
+                            .focusGroup()
+                            .onFocusChanged { heroHasFocus = it.hasFocus }
                     ) {
                         // Backdrop image with crossfade
                         Crossfade(
@@ -345,16 +357,14 @@ fun DashboardScreen(
                             label = "hero_crossfade",
                             modifier = Modifier.fillMaxSize()
                         ) { featured ->
-                            val imageUrl = featured?.let {
-                                it.backdropUrl.ifBlank { it.posterUrl }
-                            }.orEmpty()
+                            val imageUrl = featured?.imageUrl.orEmpty()
                             if (imageUrl.isNotBlank()) {
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
                                         .data(imageUrl)
                                         .crossfade(true)
                                         .build(),
-                                    contentDescription = featured?.title ?: "Featured",
+                                    contentDescription = featured?.title ?: "64 TV spotlight",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -522,9 +532,17 @@ fun DashboardScreen(
                                 )
                             )
 
-                            val yearText = activeHero?.releaseDate?.take(4).orEmpty()
+                            Text(
+                                text = activeHero?.kindLabel ?: if (isArabic) "منصة 64 TV" else "64 TV",
+                                color = AppAccentGold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            )
+                            val yearText = activeHero?.year.orEmpty()
                             val ratingVal = activeHero?.rating ?: 0.0
-                            if (yearText.isNotBlank() || ratingVal > 0.0) {
+                            val heroSubtitle = activeHero?.subtitle.orEmpty()
+                            if (yearText.isNotBlank() || ratingVal > 0.0 || heroSubtitle.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -558,6 +576,15 @@ fun DashboardScreen(
                                         }
                                     }
                                 }
+                                if (heroSubtitle.isNotBlank()) {
+                                    Text(
+                                        text = heroSubtitle,
+                                        color = AppTextMuted,
+                                        fontSize = 12.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(14.dp))
@@ -578,10 +605,13 @@ fun DashboardScreen(
                                         .weight(1f)
                                         .testTag("hero_watch_btn"),
                                     onClick = {
-                                        if (activeHero != null) {
-                                            onOpenMediaDetails(activeHero)
-                                        } else {
-                                            onNavigateToCategory("LIVE")
+                                        when {
+                                            activeHero?.media != null -> onOpenMediaDetails(activeHero.media)
+                                            activeHero?.channel != null -> {
+                                                viewModel.setNowPlaying(activeHero.channel)
+                                                onNavigateToCategory("LIVE")
+                                            }
+                                            else -> onNavigateToCategory("LIVE")
                                         }
                                     }
                                 )
@@ -594,10 +624,10 @@ fun DashboardScreen(
                                         .weight(1f)
                                         .testTag("hero_info_btn"),
                                     onClick = {
-                                        if (activeHero != null) {
-                                            onOpenMediaDetails(activeHero)
-                                        } else {
-                                            onNavigateToCategory("MOVIE")
+                                        when {
+                                            activeHero?.media != null -> onOpenMediaDetails(activeHero.media)
+                                            activeHero?.channel != null -> onNavigateToCategory("LIVE")
+                                            else -> onNavigateToCategory("MOVIE")
                                         }
                                     }
                                 )
@@ -612,6 +642,24 @@ fun DashboardScreen(
 
             // Portrait devices retain a compact bottom bar; TV/landscape uses the persistent text rail.
             }
+        }
+
+        // Minimal floating navigation: icon + label, centered above the catalog.
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 8.dp)
+                .widthIn(max = 620.dp)
+                .fillMaxWidth(0.72f)
+                .focusGroup(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HomeFloatingNavItem(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
+            HomeFloatingNavItem(Icons.Default.Movie, if (isArabic) "الأفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
+            HomeFloatingNavItem(Icons.Default.Theaters, if (isArabic) "المسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
+            HomeFloatingNavItem(Icons.Default.MenuBook, if (isArabic) "القرآن" else "Quran", currentCategory.equals("QURAN", true)) { showMatchesOverlay = true }
         }
 
         // SLIDE-OVER MENU SHEET (Preserves Refresh, Favorites, Account, Settings, Subscription Validity)
@@ -1306,6 +1354,29 @@ private fun LiveChannelPreviewCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@Composable
+private fun HomeFloatingNavItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val tint = if (selected) AppAccentGold else AppTextPrimary.copy(alpha = 0.82f)
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .tvFocus(shape = RoundedCornerShape(12.dp), scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(29.dp))
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(label, color = tint, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
     }
 }
 
