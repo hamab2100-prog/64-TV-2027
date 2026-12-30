@@ -38,6 +38,15 @@ data class SupabasePlaybackServer(
  * The public catalog contains no source URLs. A selected channel is resolved
  * through a short-lived opaque token; CS3 references are then executed locally.
  */
+internal fun filterVavooArabicCatalogItems(items: List<LiveCatalogIngestItem>): List<LiveCatalogIngestItem> {
+    fun isVavoo(item: LiveCatalogIngestItem): Boolean = runCatching {
+        java.net.URI(item.addonSourceUrl).path.substringAfterLast('/').equals("Vavoo.cs3", ignoreCase = true)
+    }.getOrDefault(false)
+    return items.filter { item ->
+        !isVavoo(item) || item.categoryName.trim().equals("Arabic", ignoreCase = true)
+    }
+}
+
 class SupabaseLiveCatalogRepository {
 
     private val client = OkHttpClient.Builder()
@@ -101,10 +110,15 @@ class SupabaseLiveCatalogRepository {
         try {
             require(accessToken.isNotBlank()) { "جلسة المدير غير متاحة." }
             if (items.isEmpty()) throw IOException("لا توجد قنوات مستخرجة جاهزة للمزامنة.")
+            val selectedItems = filterVavooArabicCatalogItems(items)
+            val filteredVavoo = items.size - selectedItems.size
+            if (selectedItems.isEmpty()) {
+                throw IOException("لم يتم العثور على قنوات ضمن قسم Arabic في إضافة Vavoo.")
+            }
             var saved = 0
             var skipped = 0
             var uniqueChannels = 0
-            for (batch in items.chunked(300)) {
+            for (batch in selectedItems.chunked(300)) {
                 val array = org.json.JSONArray()
                 batch.forEach { item ->
                     array.put(JSONObject()
@@ -139,7 +153,8 @@ class SupabaseLiveCatalogRepository {
             Result.success(JSONObject()
                 .put("saved_sources", saved)
                 .put("skipped_items", skipped)
-                .put("unique_channels", uniqueChannels))
+                .put("unique_channels", uniqueChannels)
+                .put("filtered_vavoo_non_arabic", filteredVavoo))
         } catch (e: Exception) {
             Result.failure(e)
         }
