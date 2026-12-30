@@ -249,8 +249,8 @@ fun LiveTvThreeColumnView(
         // TOP NAVIGATION BAR (Animated visibility - hides in fullscreen)
         AnimatedVisibility(
             visible = !isFullscreenPlayer,
-            enter = fadeIn() + slideInVertically(),
-            exit = fadeOut() + slideOutVertically()
+            enter = fadeIn(tween(2200)) + slideInVertically(tween(2200)),
+            exit = fadeOut(tween(2200)) + slideOutVertically(tween(2200))
         ) {
             Box(
                 modifier = Modifier
@@ -514,8 +514,8 @@ fun LiveTvThreeColumnView(
             // =====================================
             AnimatedVisibility(
                 visible = !isFullscreenPlayer,
-                enter = fadeIn(tween(250)) + expandHorizontally(tween(300)),
-                exit = fadeOut(tween(200)) + shrinkHorizontally(tween(250))
+                enter = fadeIn(tween(2200)) + expandHorizontally(tween(2200)),
+                exit = fadeOut(tween(2200)) + shrinkHorizontally(tween(2200))
             ) {
                 Card(
                     modifier = Modifier
@@ -600,8 +600,8 @@ fun LiveTvThreeColumnView(
             // =====================================
             AnimatedVisibility(
                 visible = !isFullscreenPlayer,
-                enter = fadeIn(tween(250)) + expandHorizontally(tween(300)),
-                exit = fadeOut(tween(200)) + shrinkHorizontally(tween(250))
+                enter = fadeIn(tween(2200)) + expandHorizontally(tween(2200)),
+                exit = fadeOut(tween(2200)) + shrinkHorizontally(tween(2200))
             ) {
                 Card(
                     modifier = Modifier
