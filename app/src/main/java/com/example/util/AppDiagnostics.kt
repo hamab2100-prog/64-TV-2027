@@ -14,7 +14,9 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.Instant
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -105,7 +107,7 @@ object AppDiagnostics {
             put("android_version", (Build.VERSION.RELEASE ?: "").take(40))
             put("device_model", "${Build.MANUFACTURER} ${Build.MODEL}".take(120))
             put("thread_name", Thread.currentThread().name.take(80))
-            put("client_occurred_at", Instant.now().toString())
+            put("client_occurred_at", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US).format(Date()))
         }
         synchronized(prefs) {
             val queue = runCatching { JSONArray(prefs.getString(KEY_QUEUE, "[]")) }.getOrDefault(JSONArray())
