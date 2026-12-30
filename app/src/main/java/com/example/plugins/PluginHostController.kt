@@ -867,7 +867,7 @@ class PluginHostController(private val appContext: Context) {
                 val runtimeSections = state?.let { it.detectedSections + it.sections.keys }.orEmpty()
                 // Explicit Admin Room routing is strict. Automatic routing unions manifest hints
                 // with actual provider types and fetched sections; manifests are often partial.
-                val allowedSections = if (record.isManualRouting) {
+                val allowedSections = if (record.isManualRouting || record.isProfileRouting) {
                     configuredSections
                 } else {
                     configuredSections + runtimeSections
@@ -934,7 +934,7 @@ class PluginHostController(private val appContext: Context) {
                 if (!record.enabled) return@filter false
                 val configured = record.effectiveSections()
                 val runtime = statesMap[record.pluginId]?.let { it.detectedSections + it.sections.keys }.orEmpty()
-                if (record.isManualRouting) section in configured else section in configured || section in runtime
+                if (record.isManualRouting || record.isProfileRouting) section in configured else section in configured || section in runtime
             }
             .mapNotNull { record ->
                 val state = statesMap[record.pluginId]
