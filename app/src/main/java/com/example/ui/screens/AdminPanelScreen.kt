@@ -259,7 +259,7 @@ fun AdminPanelScreen(
                                 onClick = {
                                     adminLoginMessage = "سجّل الدخول أولاً ببريد Supabase المعتمد من شاشة الدخول الرئيسية."
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = adminGold, contentColor = Color.Black),
+                                colors = ButtonDefaults.buttonColors(containerColor = adminGold, contentColor = Color.White),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
                                     .weight(1.4f)
@@ -458,13 +458,13 @@ fun AdminPanelScreen(
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
-                                tint = if (selected) Color.Black else adminGold,
+                                tint = if (selected) Color.White else adminGold,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = tab.label,
-                                color = if (selected) Color.Black else Color.White,
+                                color = if (selected) Color.White else Color.White,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -662,7 +662,7 @@ fun AdminPanelScreen(
                                             }
                                         },
                                         enabled = !isSaving,
-                                        colors = ButtonDefaults.buttonColors(containerColor = adminGold, contentColor = Color.Black),
+                                        colors = ButtonDefaults.buttonColors(containerColor = adminGold, contentColor = Color.White),
                                         shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier
                                             .weight(1.4f)
@@ -671,7 +671,7 @@ fun AdminPanelScreen(
                                             .testTag("admin_save_btn")
                                     ) {
                                         if (isSaving) {
-                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.Black, strokeWidth = 2.dp)
+                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                                         } else {
                                             Text("حفظ ونشر التحديث", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         }
