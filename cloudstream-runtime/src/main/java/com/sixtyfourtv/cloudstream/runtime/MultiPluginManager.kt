@@ -492,8 +492,9 @@ class MultiPluginManager(
                             log("$SYNC_TAG plugin=${record.pluginId} $detail")
                         } catch (e: LinkageError) {
                             partialErrors++
-                            val safeLinkErr = PluginLogSanitizer.redact("${e::class.java.simpleName}: ${e.message.orEmpty()}")
-                            log("$SYNC_TAG page1 linkage error plugin=${record.pluginId} cat=${entry.name}: $safeLinkErr")
+                            val detail = "PAGE1_LINKAGE provider=${api.name} category=${entry.name}: ${describeFailure(e)}"
+                            failureDetails.add(detail)
+                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
                         }
                     }
                 }
@@ -658,7 +659,7 @@ class MultiPluginManager(
                         stage = if (finalCount == 0 && partialErrors > 0) PluginLoadStage.ERROR else PluginLoadStage.READY,
                         sections = merged,
                         detectedSections = runtimeDetectedSections.toSet(),
-                        errorMessage = if (finalCount == 0 && partialErrors > 0) {
+                        errorMessage = if (partialErrors > 0) {
                             buildDiagnosticReport(record, failureDetails, partialErrors, stopReasons)
                         } else null,
                         telemetry = PluginTelemetryMetrics(
