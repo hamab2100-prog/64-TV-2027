@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [main, build/64tv-unified, feature/supabase-managed-live-catalog, feature/cinema-reference-no-purple, fix/plugin-content-diagnostics]
+    branches: [main, build/64tv-unified, feature/supabase-managed-live-catalog, feature/cinema-reference-no-purple, fix/plugin-content-diagnostics, fix/supabase-repository-sync]
     paths:
       - '.github/workflows/android-debug-build.yml'
       - 'gradle/libs.versions.toml'
@@ -11,6 +11,7 @@ on:
       - 'settings.gradle.kts'
       - 'app/**'
       - 'cloudstream-runtime/**'
+      - 'supabase/**'
   workflow_dispatch:
 
 permissions:
