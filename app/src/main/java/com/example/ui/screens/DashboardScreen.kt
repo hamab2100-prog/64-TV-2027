@@ -142,7 +142,7 @@ fun DashboardScreen(
     val movieAddonSections by viewModel.movieAddonSections.collectAsState()
     val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
     val context = LocalContext.current
-    val mostWatchedChannels = remember(allPlaylistItems, liveAddonSections, favoriteItems) {
+    val mostWatchedChannels = remember(allPlaylistItems, liveAddonSections, favoriteItems, com.example.data.ChannelVisibilityStore.revision) {
         val cs3Live = liveAddonSections.flatMap { section ->
             (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
         }
