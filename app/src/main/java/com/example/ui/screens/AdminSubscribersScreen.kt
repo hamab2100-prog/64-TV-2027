@@ -203,7 +203,7 @@ internal fun AdminSubscribersScreen(adminAccessToken: String?) {
                     )
                     OutlinedTextField(
                         value = username,
-                        onValueChange = { username = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '_' || ch == '-' }.take(32) },
+                        onValueChange = { username = it.lowercase().filter { ch -> ch in 'a'..'z' || ch in '0'..'9' || ch == '.' || ch == '_' || ch == '-' }.take(32) },
                         enabled = editingUserId == null,
                         label = { Text("اسم المستخدم") },
                         singleLine = true,
