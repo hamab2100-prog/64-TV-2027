@@ -337,7 +337,7 @@ fun AdminPanelScreen(
             .testTag("admin_panel_root")
     ) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-            colors = listOf(Color(0x667E35C8), Color(0x22512D1B), Color.Transparent),
+            colors = listOf(Color(0x66A66131), Color(0x22512D1B), Color.Transparent),
             radius = 1050f
         )))
         Column(
