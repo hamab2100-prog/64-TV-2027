@@ -138,7 +138,7 @@ fun LiveTvThreeColumnView(
     }
 
     val context = LocalContext.current
-    val unifiedLiveItems = remember(liveItems, allLoadedAddonItems) {
+    val unifiedLiveItems = remember(liveItems, allLoadedAddonItems, com.example.data.ChannelVisibilityStore.revision) {
         (liveItems + allLoadedAddonItems)
             .distinctBy { it.url.ifBlank { "${it.id}_${it.title}" } }
             .filter { com.example.data.ChannelVisibilityStore.isVisible(context, it.title) }
