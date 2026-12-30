@@ -216,6 +216,9 @@ Deno.serve(async (req: Request) => {
 
     if (action === "accounts.update") {
       const userId = String(payload.user_id ?? "");
+      const { data: current, error: currentError } = await db.from("subscriber_accounts")
+        .select("subscription_plan").eq("user_id", userId).maybeSingle();
+      if (currentError || !current) return reply(404, { ok: false, error: "account_not_found" });
       const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (payload.status !== undefined) {
         const status = String(payload.status);
@@ -225,9 +228,12 @@ Deno.serve(async (req: Request) => {
       if (payload.subscription_plan !== undefined) {
         const plan = String(payload.subscription_plan);
         if (!plans.has(plan)) return reply(400, { ok: false, error: "invalid_subscription_plan" });
-        update.subscription_plan = plan;
-        update.expires_at = expiryFor(plan);
-        update.starts_at = new Date().toISOString();
+        // Changing status or saving unchanged settings must never extend a subscription.
+        if (plan !== current.subscription_plan) {
+          update.subscription_plan = plan;
+          update.expires_at = expiryFor(plan);
+          update.starts_at = new Date().toISOString();
+        }
       }
       const { data, error } = await db.from("subscriber_accounts").update(update).eq("user_id", userId)
         .select("user_id,username,subscription_plan,status,starts_at,expires_at,created_at,updated_at,last_login_at").maybeSingle();
