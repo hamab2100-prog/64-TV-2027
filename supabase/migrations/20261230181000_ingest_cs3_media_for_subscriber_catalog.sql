@@ -71,8 +71,8 @@ begin
 
      insert into private.content_addon_sources(content_id,addon_id,source_item_id)
        values(v_content_id,v_addon_id,v_source_item_id) on conflict do nothing;
-     insert into private.playback_sources(content_id,source_kind,source_url,request_headers,quality_label,is_enabled)
-       values(v_content_id,'plugin_ref',v_plugin_ref,'{}'::jsonb,null,true)
+     insert into private.playback_sources(content_id,addon_id,source_kind,source_url,request_headers,quality_label,is_enabled)
+       values(v_content_id,v_addon_id,'plugin_ref',v_plugin_ref,'{}'::jsonb,null,true)
        on conflict(content_id,source_url) do update set is_enabled=true,updated_at=now();
      v_sources:=v_sources+1;
      if v_category_name<>'' then
