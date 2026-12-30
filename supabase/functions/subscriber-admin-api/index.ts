@@ -252,6 +252,10 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await db.from("subscriber_accounts").update(update).eq("user_id", userId)
         .select("user_id,username,subscription_plan,status,starts_at,expires_at,created_at,updated_at,last_login_at").maybeSingle();
       if (error || !data) return reply(404, { ok: false, error: "account_update_failed" });
+      if (update.status === "suspended" || update.subscription_plan !== undefined) {
+        await db.from("subscriber_sessions").update({ revoked_at: new Date().toISOString() })
+          .eq("user_id", userId).is("revoked_at", null);
+      }
       return reply(200, { ok: true, account: safeAccount(data) });
     }
 
