@@ -56,7 +56,7 @@ import com.example.data.MediaModel
 import com.example.data.PlaylistItem
 
 private val DarkBackgroundColor = Color(0xFF0B0912)
-private val NetflixRed = Color(0xFFA78BFA)
+private val MediaAccent = Color(0xFFA78BFA)
 
 @Composable
 fun MediaHomeScreen(
@@ -374,7 +374,7 @@ fun MediaHomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CircularProgressIndicator(
-                                color = NetflixRed,
+                                color = MediaAccent,
                                 modifier = Modifier.size(24.dp),
                                 strokeWidth = 2.5.dp
                             )
@@ -505,7 +505,7 @@ fun TmdbSearchOverlay(
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = null,
-                        tint = NetflixRed,
+                        tint = MediaAccent,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -626,7 +626,7 @@ fun TmdbSearchOverlay(
                             )
                             if (isSearching) {
                                 CircularProgressIndicator(
-                                    color = NetflixRed,
+                                    color = MediaAccent,
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp
                                 )
@@ -760,7 +760,7 @@ private fun TvKeyboardGrid(
                     onToggleLang()
                     isNumbersMode = false
                 },
-                bgColor = NetflixRed
+                bgColor = MediaAccent
             )
 
             // Backspace
@@ -796,7 +796,7 @@ private fun TvKeyButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val currentBg = if (isFocused) NetflixRed else bgColor
+    val currentBg = if (isFocused) MediaAccent else bgColor
     val currentBorderWidth = if (isFocused) 2.dp else if (bgColor != Color.Transparent) 0.5.dp else 0.dp
     val currentBorderColor = if (isFocused) Color(0xFFC4B5FD) else if (bgColor != Color.Transparent) Color(0xFF44365E) else Color.Transparent
 
@@ -853,7 +853,7 @@ private fun TransparentAppBar(
             ) {
                 Text(
                     text = title,
-                    color = NetflixRed,
+                    color = MediaAccent,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 1.sp
@@ -1032,7 +1032,7 @@ fun HeroBannerWidget(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
-                color = NetflixRed,
+                color = MediaAccent,
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Text(
@@ -1474,7 +1474,7 @@ private fun AddonMediaSectionRow(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFF28191B),
-                    border = BorderStroke(1.dp, NetflixRed.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, MediaAccent.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
