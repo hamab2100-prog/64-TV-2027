@@ -155,6 +155,58 @@ class AddonsRepository {
      * matches the returned entries against the approved metadata list and produces
      * independent [LiveAddonSection] objects with Loaded/PendingSource/Error states.
      */
+    private suspend fun fetchPublishedMediaSection(
+        supabaseUrl: String,
+        supabaseKey: String,
+        section: String
+    ): List<LiveAddonSection> {
+        val endpoint = "${cleanBaseUrl(supabaseUrl)}/functions/v1/media-catalog-api?section=$section&limit=300"
+        val request = Request.Builder().url(endpoint).get()
+            .header("apikey", supabaseKey).header("Accept", "application/json").build()
+        val response = client.newCall(request).execute()
+        val root = response.use {
+            val raw = it.body?.string().orEmpty()
+            if (!it.isSuccessful) throw IOException("تعذر تحميل كتالوج $section (HTTP ${it.code}).")
+            JSONObject(raw).also { json ->
+                if (!json.optBoolean("ok")) throw IOException("كتالوج $section غير متاح حالياً.")
+            }
+        }
+        val array = root.optJSONArray("items") ?: JSONArray()
+        val category = categoryForSection(section)
+        val items = buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val contentId = item.optString("id").trim()
+                val title = item.optString("title").trim()
+                if (!contentId.matches(Regex("[0-9a-fA-F-]{36}")) || title.isBlank()) continue
+                add(PlaylistItem(
+                    id = (contentId.hashCode() and 0x7fffffff).coerceAtLeast(1),
+                    title = title,
+                    url = "64tv://content/$contentId",
+                    logoUrl = item.optString("poster_url").ifBlank { item.optString("backdrop_url") },
+                    category = category,
+                    groupName = if (section == "movies") "أفلام الإضافات المعتمدة" else "مسلسلات الإضافات المعتمدة"
+                ))
+            }
+        }.distinctBy { it.url }
+        val addon = SupabaseAddon(
+            id = "64tv-approved-$section",
+            slug = "64tv-approved-$section",
+            name = if (section == "movies") "كتالوج الأفلام" else "كتالوج المسلسلات",
+            description = "محتوى منشور من الإضافات المعتمدة",
+            iconUrl = "",
+            targetSection = section,
+            groupTitle = if (section == "movies") "أفلام الإضافات المعتمدة" else "مسلسلات الإضافات المعتمدة",
+            sourceType = "catalog",
+            sourceUrl = "",
+            headersJson = emptyMap(),
+            isActive = true,
+            isEnabledGlobal = true,
+            sortOrder = 0
+        )
+        return listOf(LiveAddonSection(addon, addon.groupTitle, AddonChannelLoadState.Loaded(items)))
+    }
+
     suspend fun fetchExtractedSections(
         supabaseUrl: String,
         supabaseKey: String,
@@ -162,6 +214,22 @@ class AddonsRepository {
         activeAddons: List<SupabaseAddon>
     ): List<LiveAddonSection> = withContext(Dispatchers.IO) {
         val normalizedSection = section.trim().lowercase()
+        if (normalizedSection == "movies" || normalizedSection == "series") {
+            return@withContext try {
+                fetchPublishedMediaSection(supabaseUrl, supabaseKey, normalizedSection)
+            } catch (e: Exception) {
+                Log.e("AddonsRepository", "Published media catalog failed ($normalizedSection): ${e.message}", e)
+                val addon = SupabaseAddon(
+                    id = "64tv-approved-$normalizedSection",
+                    slug = "64tv-approved-$normalizedSection",
+                    name = if (normalizedSection == "movies") "كتالوج الأفلام" else "كتالوج المسلسلات",
+                    description = "", iconUrl = "", targetSection = normalizedSection,
+                    groupTitle = "", sourceType = "catalog", sourceUrl = "", headersJson = emptyMap(),
+                    isActive = true, isEnabledGlobal = true, sortOrder = 0
+                )
+                listOf(LiveAddonSection(addon, addon.name, AddonChannelLoadState.Error(e.message ?: "تعذر تحميل الكتالوج")))
+            }
+        }
         val category = categoryForSection(normalizedSection)
         val extractorMapResult = callAddonExtractorPost(supabaseUrl, supabaseKey, normalizedSection)
 
