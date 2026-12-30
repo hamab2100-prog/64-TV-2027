@@ -88,7 +88,8 @@ object AppDiagnostics {
         severity: String = "error",
         screen: String = currentScreen,
         message: String,
-        throwable: Throwable? = null
+        throwable: Throwable? = null,
+        stackTrace: String? = null
     ) {
         if (!isEnabled()) return
         val context = appContext ?: return
@@ -102,7 +103,7 @@ object AppDiagnostics {
             put("severity", severity)
             put("screen", sanitize(screen).take(80))
             put("message", sanitize(message).take(2000))
-            put("stack_trace", sanitize(throwable?.stackTraceToString().orEmpty()).take(12000))
+            put("stack_trace", sanitize(throwable?.stackTraceToString() ?: stackTrace.orEmpty()).take(12000))
             put("app_version", BuildConfig.VERSION_NAME.take(32))
             put("android_version", (Build.VERSION.RELEASE ?: "").take(40))
             put("device_model", "${Build.MANUFACTURER} ${Build.MODEL}".take(120))
@@ -152,11 +153,16 @@ object AppDiagnostics {
             val lastReported = lastStallReport.get()
             if (stalledFor >= 4_000L && now - lastReported >= 30_000L) {
                 if (lastStallReport.compareAndSet(lastReported, now)) {
+                    val mainThread = Looper.getMainLooper().thread
+                    val mainStack = mainThread.stackTrace
+                        .take(80)
+                        .joinToString("\n") { frame -> "at $frame" }
                     report(
                         eventType = "main_thread_stall",
                         severity = "error",
                         screen = currentScreen,
-                        message = "Main thread did not process a heartbeat for at least ${stalledFor / 1000} seconds."
+                        message = "Main thread did not process a heartbeat for at least ${stalledFor / 1000} seconds. state=${mainThread.state}",
+                        stackTrace = mainStack
                     )
                 }
             }

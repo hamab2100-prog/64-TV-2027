@@ -58,6 +58,7 @@ fun AdminPanelScreen(
     viewModel: IPTVViewModel,
     onBack: () -> Unit
 ) {
+    SideEffect { com.example.util.AppDiagnostics.setCurrentScreen("AdminPanel") }
     val adminGold = Color(0xFFD6B25E)
     val adminBgBlack = Color(0xFF050607)
     val adminSurfaceDark = Color(0xFF11151B)
@@ -93,15 +94,22 @@ fun AdminPanelScreen(
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
     val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
     val liveAddonSections by viewModel.liveAddonSections.collectAsState()
-    val managedLiveChannels = remember(supabaseLiveChannels, liveAddonSections) {
-        // liveAddonSections is built from the CS3 runtime registry and already contains the
-        // encoded playback references; do not add raw runtime items a second time.
-        val loadedAddonChannels = liveAddonSections.flatMap { section ->
-            (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
+    val managedLiveChannels by produceState(
+        initialValue = emptyList<com.example.data.PlaylistItem>(),
+        supabaseLiveChannels,
+        liveAddonSections
+    ) {
+        // Large channel lists are flattened and deduplicated off the UI thread.
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val loadedAddonChannels = liveAddonSections.flatMap { section ->
+                (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
+            }
+            (supabaseLiveChannels + loadedAddonChannels)
+                .asSequence()
+                .filter { it.url.isNotBlank() }
+                .distinctBy { "${it.url.trim()}|${it.title.trim().lowercase()}" }
+                .toList()
         }
-        (supabaseLiveChannels + loadedAddonChannels)
-            .filter { it.url.isNotBlank() }
-            .distinctBy { "${it.url.trim()}|${it.title.trim().lowercase()}" }
     }
 
     val cs3PickerLauncher = rememberLauncherForActivityResult(
