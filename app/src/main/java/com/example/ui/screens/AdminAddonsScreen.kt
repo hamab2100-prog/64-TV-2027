@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -230,7 +231,9 @@ fun AdminAddonsScreen(
 
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF160D25)),
-            shape = RoundedCornerShape(18.dp)
+            border = BorderStroke(1.dp, Color(0xFF7041A5).copy(alpha = 0.55f)),
+            shape = RoundedCornerShape(18.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(12.dp),
@@ -273,7 +276,12 @@ fun AdminAddonsScreen(
             ) {
                 items(liveChannels, key = { it.id }) { channel ->
                     var categoryMenu by remember(channel.id) { mutableStateOf(false) }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230))) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230)),
+                        border = BorderStroke(1.dp, Color(0xFF7041A5).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
+                    ) {
                         Column(
                             Modifier.fillMaxWidth().padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -351,7 +359,12 @@ fun AdminAddonsScreen(
         Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold)
         LazyColumn(Modifier.weight(0.8f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(repositories, key = { it.id }) { repository ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230))) {
+                Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230)),
+                        border = BorderStroke(1.dp, Color(0xFF7041A5).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
+                    ) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Storage, contentDescription = null, tint = gold)
@@ -397,7 +410,12 @@ fun AdminAddonsScreen(
         LazyColumn(Modifier.weight(1.2f, fill = true), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(addons, key = { it.id }) { addon ->
                 var sectionMenu by remember(addon.id) { mutableStateOf(false) }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230))) {
+                Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1D1230)),
+                        border = BorderStroke(1.dp, Color(0xFF7041A5).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
+                    ) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(addon.name, color = Color.White, fontWeight = FontWeight.Bold)
 
