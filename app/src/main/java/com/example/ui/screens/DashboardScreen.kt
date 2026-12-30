@@ -312,6 +312,7 @@ fun DashboardScreen(
             // Scrollable Hero + Horizontal Poster Carousels
             LazyColumn(
                 state = homeListState,
+                userScrollEnabled = false,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
