@@ -56,8 +56,8 @@ import com.example.data.LiveAddonSection
 import com.example.data.MediaModel
 import com.example.data.PlaylistItem
 
-private val DarkBackgroundColor = Color(0xFF141414)
-private val NetflixRed = Color(0xFFE50914)
+private val DarkBackgroundColor = Color(0xFF0B0912)
+private val NetflixRed = Color(0xFFA78BFA)
 
 @Composable
 fun MediaHomeScreen(
@@ -344,7 +344,7 @@ fun MediaHomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Extension,
                                     contentDescription = null,
-                                    tint = Color(0xFFFFD700),
+                                    tint = Color(0xFFC4B5FD),
                                     modifier = Modifier.size(52.dp)
                                 )
                                 Text(
@@ -523,7 +523,7 @@ fun TmdbSearchOverlay(
                     onClick = onClose,
                     modifier = Modifier
                         .size(36.dp)
-                        .background(Color(0xFF222222), CircleShape)
+                        .background(Color(0xFF211A30), CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -547,7 +547,7 @@ fun TmdbSearchOverlay(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF111111))
+                        .background(Color(0xFF120F1B))
                         .padding(12.dp)
                 ) {
                     if (activeList.isEmpty()) {
@@ -600,7 +600,7 @@ fun TmdbSearchOverlay(
                         .width(320.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF111111))
+                        .background(Color(0xFF120F1B))
                         .padding(10.dp)
                 ) {
                     // Realtime Query Display Input Field at Top
@@ -609,7 +609,7 @@ fun TmdbSearchOverlay(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color(0xFF1A1A1A))
-                            .border(1.dp, Color(0xFF333333), RoundedCornerShape(8.dp))
+                            .border(1.dp, Color(0xFF44365E), RoundedCornerShape(8.dp))
                             .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Row(
@@ -619,7 +619,7 @@ fun TmdbSearchOverlay(
                         ) {
                             Text(
                                 text = if (query.isBlank()) "ابحث عن عنوان..." else "$query |",
-                                color = if (query.isBlank()) Color.Gray else Color(0xFFFFD700),
+                                color = if (query.isBlank()) Color.Gray else Color(0xFFC4B5FD),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -733,7 +733,7 @@ private fun TvKeyboardGrid(
                     .weight(0.9f)
                     .height(34.dp),
                 onClick = { isNumbersMode = !isNumbersMode },
-                bgColor = Color(0xFF222222)
+                bgColor = Color(0xFF211A30)
             )
 
             // Spacebar
@@ -743,7 +743,7 @@ private fun TvKeyboardGrid(
                     .weight(2.1f)
                     .height(34.dp),
                 onClick = onSpace,
-                bgColor = Color(0xFF1E1E1E)
+                bgColor = Color(0xFF211A30)
             )
         }
 
@@ -772,7 +772,7 @@ private fun TvKeyboardGrid(
                     .weight(1f)
                     .height(34.dp),
                 onClick = onBackspace,
-                bgColor = Color(0xFF222222)
+                bgColor = Color(0xFF211A30)
             )
 
             // Clear All
@@ -782,7 +782,7 @@ private fun TvKeyboardGrid(
                     .weight(1f)
                     .height(34.dp),
                 onClick = onClear,
-                bgColor = Color(0xFF222222)
+                bgColor = Color(0xFF211A30)
             )
         }
     }
@@ -800,7 +800,7 @@ private fun TvKeyButton(
 
     val currentBg = if (isFocused) NetflixRed else bgColor
     val currentBorderWidth = if (isFocused) 2.dp else if (bgColor != Color.Transparent) 0.5.dp else 0.dp
-    val currentBorderColor = if (isFocused) Color(0xFFFFD700) else if (bgColor != Color.Transparent) Color(0xFF2C2C2C) else Color.Transparent
+    val currentBorderColor = if (isFocused) Color(0xFFC4B5FD) else if (bgColor != Color.Transparent) Color(0xFF44365E) else Color.Transparent
 
     Box(
         modifier = modifier
@@ -871,7 +871,7 @@ private fun TransparentAppBar(
                         .tvFocus(
                             shape = RoundedCornerShape(8.dp),
                             scaleFactor = 1.10f,
-                            focusedBorderColor = Color(0xFFFFD700),
+                            focusedBorderColor = Color(0xFFC4B5FD),
                             focusedBorderWidth = 3.dp
                         )
                 ) {
@@ -908,7 +908,7 @@ private fun TransparentAppBar(
                             .tvFocus(
                                 shape = CircleShape,
                                 scaleFactor = 1.15f,
-                                focusedBorderColor = Color(0xFFFFD700),
+                                focusedBorderColor = Color(0xFFC4B5FD),
                                 focusedBorderWidth = 2.5.dp
                             )
                     ) {
@@ -925,7 +925,7 @@ private fun TransparentAppBar(
                     modifier = Modifier.tvFocus(
                         shape = CircleShape,
                         scaleFactor = 1.15f,
-                        focusedBorderColor = Color(0xFFFFD700),
+                        focusedBorderColor = Color(0xFFC4B5FD),
                         focusedBorderWidth = 2.5.dp
                     )
                 ) {
@@ -945,7 +945,7 @@ private fun TransparentAppBar(
                         .tvFocus(
                             shape = CircleShape,
                             scaleFactor = 1.15f,
-                            focusedBorderColor = Color(0xFFFFD700),
+                            focusedBorderColor = Color(0xFFC4B5FD),
                             focusedBorderWidth = 2.5.dp
                         )
                 ) {
@@ -984,7 +984,7 @@ fun HeroBannerWidget(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF1E1E1E)),
+                        .background(Color(0xFF211A30)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1084,7 +1084,7 @@ fun HeroBannerWidget(
                     modifier = Modifier.tvFocus(
                         shape = RoundedCornerShape(8.dp),
                         scaleFactor = 1.10f,
-                        focusedBorderColor = Color(0xFFFFD700),
+                        focusedBorderColor = Color(0xFFC4B5FD),
                         focusedBorderWidth = 3.dp
                     )
                 ) {
@@ -1114,7 +1114,7 @@ fun HeroBannerWidget(
                     modifier = Modifier.tvFocus(
                         shape = RoundedCornerShape(8.dp),
                         scaleFactor = 1.10f,
-                        focusedBorderColor = Color(0xFFFFD700),
+                        focusedBorderColor = Color(0xFFC4B5FD),
                         focusedBorderWidth = 3.dp
                     )
                 ) {
@@ -1177,7 +1177,7 @@ fun MovieCardItem(
             .tvFocus(
                 shape = RoundedCornerShape(12.dp),
                 scaleFactor = 1.16f,
-                focusedBorderColor = Color(0xFFFFD700),
+                focusedBorderColor = Color(0xFFC4B5FD),
                 focusedBorderWidth = 3.5.dp,
                 elevationDp = 18.dp
             )
@@ -1188,12 +1188,12 @@ fun MovieCardItem(
                 onClick()
             },
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E28))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF211A30))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF151520))
+                .background(Color(0xFF171321))
         ) {
             AsyncImage(
                 model = media.posterUrl,
@@ -1230,7 +1230,7 @@ fun MovieCardItem(
                     if (media.rating > 0.0) {
                         Text(
                             text = "★ ${media.rating}",
-                            color = Color(0xFFFFD700),
+                            color = Color(0xFFC4B5FD),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1322,7 +1322,7 @@ private fun AddonMediaSectionRow(
     onRetryAddon: ((String) -> Unit)?,
     onPlayAddonItem: ((PlaylistItem) -> Unit)?
 ) {
-    val accentGold = Color(0xFFFFD700)
+    val accentGold = Color(0xFFC4B5FD)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1441,7 +1441,7 @@ private fun AddonMediaSectionRow(
                                 onClick = { onRetryAddon(section.addon.id) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = accentGold,
-                                    contentColor = Color(0xFF111111)
+                                    contentColor = Color(0xFF120F1B)
                                 ),
                                 shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -1511,7 +1511,7 @@ private fun AddonMediaSectionRow(
                                 onClick = { onRetryAddon(section.addon.id) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = accentGold,
-                                    contentColor = Color(0xFF111111)
+                                    contentColor = Color(0xFF120F1B)
                                 ),
                                 shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -1574,7 +1574,7 @@ private fun AddonMediaPosterCard(
             .tvFocus(
                 shape = RoundedCornerShape(10.dp),
                 scaleFactor = 1.06f,
-                focusedBorderColor = Color(0xFFFFD700),
+                focusedBorderColor = Color(0xFFC4B5FD),
                 focusedBorderWidth = 2.5.dp
             )
     ) {
