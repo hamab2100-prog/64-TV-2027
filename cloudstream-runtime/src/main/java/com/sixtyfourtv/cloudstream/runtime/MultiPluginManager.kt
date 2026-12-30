@@ -938,12 +938,12 @@ class MultiPluginManager(
             .forEach { state ->
                 val record = activeRecords[state.pluginId]
                 if (record != null) {
-                    // A preset profile is an initial hint, not a permanent restriction.
-                    // Only an explicit Admin Room manual assignment is strict; automatic
-                    // routing must include provider types and sections discovered at runtime.
+                    // Profile routing and explicit Admin Room assignments isolate sections.
+                    // Only plugins using automatic routing may expand into sections discovered
+                    // from runtime provider types and fetched catalog items.
                     val configuredSections = record.effectiveSections()
                     val runtimeSections = state.detectedSections + state.sections.keys
-                    val allowedSections = if (record.isManualRouting) {
+                    val allowedSections = if (record.isManualRouting || record.isProfileRouting) {
                         configuredSections
                     } else {
                         configuredSections + runtimeSections
