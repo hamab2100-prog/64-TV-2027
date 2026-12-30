@@ -10,6 +10,7 @@ class ChannelAutoClassifierTest {
     fun beInIsSeparatedFromGenericSports() {
         assertEquals("beIN SPORTS", ChannelAutoClassifier.classifyGroup("beIN MAX 2 HD", "Sports"))
         assertEquals("beIN SPORTS", ChannelAutoClassifier.classifyGroup("قناة بين سبورت 1", "الرياضة"))
+        assertEquals("رياضة", ChannelAutoClassifier.classifyGroup("قناة رياضية عامة", "Sports"))
     }
 
     @Test
@@ -30,7 +31,9 @@ class ChannelAutoClassifierTest {
     @Test
     fun specialistGenresAreDetected() {
         assertEquals("طبخ", ChannelAutoClassifier.classifyGroup("Fatafeat", "Cooking"))
+        assertEquals("طبخ", ChannelAutoClassifier.classifyGroup("Fatafeat", "Default"))
         assertEquals("أطفال", ChannelAutoClassifier.classifyGroup("Spacetoon", "Kids"))
+        assertEquals("أطفال", ChannelAutoClassifier.classifyGroup("Spacetoon", "Default"))
         assertEquals("وثائقيات", ChannelAutoClassifier.classifyGroup("National Geographic", "Documentary"))
         assertEquals("ديني", ChannelAutoClassifier.classifyGroup("قناة القرآن الكريم", "General"))
         assertEquals("موسيقى", ChannelAutoClassifier.classifyGroup("Rotana Music", "Music"))
@@ -39,7 +42,7 @@ class ChannelAutoClassifierTest {
     @Test
     fun unknownGroupsAreKeptOrSafelyGrouped() {
         assertEquals("قنوات أخرى", ChannelAutoClassifier.classifyGroup("Channel X", "Default"))
-        assertEquals("Entertainment HD", ChannelAutoClassifier.classifyGroup("Channel X", "Entertainment HD"))
+        assertEquals("ترفيه", ChannelAutoClassifier.classifyGroup("Channel X", "Entertainment HD"))
     }
 
     @Test
