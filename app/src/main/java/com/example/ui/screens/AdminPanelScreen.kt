@@ -53,13 +53,6 @@ import com.sixtyfourtv.cloudstream.runtime.PluginSourceType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class AdminSectionTab(val label: String, val icon: ImageVector, val testTag: String) {
-    UPDATES("تحديث التطبيق", Icons.Default.SystemUpdate, "admin_tab_updates"),
-    UPLOAD_CS3("إدارة CS3", Icons.Default.UploadFile, "admin_tab_upload_cs3"),
-    PLUGIN_LINKS("روابط الإضافات", Icons.Default.Hub, "admin_tab_plugin_links"),
-    LIVE_CHANNELS("إدارة القنوات", Icons.Default.LiveTv, "admin_tab_live_channels")
-}
-
 @Composable
 fun AdminPanelScreen(
     viewModel: IPTVViewModel,
@@ -338,7 +331,7 @@ fun AdminPanelScreen(
                 Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = adminGold, modifier = Modifier.size(30.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = activeTab?.label ?: "غرفة المدير",
+                        text = activeTab?.title ?: "غرفة المدير",
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -455,6 +448,32 @@ fun AdminPanelScreen(
                             }
                         }
                     }
+                    }
+                    AdminSectionTab.MEDIA_CATALOG,
+                    AdminSectionTab.SETTINGS,
+                    AdminSectionTab.SECURITY_LOG -> {
+                        AdminDashboardCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(20.dp)
+                        ) {
+                            AdminSectionHeader(
+                                title = selectedTab.title,
+                                subtitle = selectedTab.subtitle,
+                                icon = selectedTab.icon
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = when (selectedTab) {
+                                    AdminSectionTab.MEDIA_CATALOG -> "إدارة مصادر الأفلام والمسلسلات وتوجيه محتوى الإضافات."
+                                    AdminSectionTab.SETTINGS -> "إعدادات النظام والمزامنة والاتصال."
+                                    else -> "سجل الأمان والتشخيص والتحقق من الإضافات."
+                                },
+                                color = adminTextMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
                     AdminSectionTab.UPDATES -> {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -730,12 +749,12 @@ fun AdminPanelScreen(
                         ) {
                             Icon(
                                 imageVector = tab.icon,
-                                contentDescription = tab.label,
+                                contentDescription = tab.title,
                                 tint = if (selected) adminGold else Color(0xFFB8C0CA),
                                 modifier = Modifier.size(17.dp)
                             )
                             Text(
-                                text = tab.label,
+                                text = tab.title,
                                 color = if (selected) Color.White else adminTextMuted,
                                 fontSize = 10.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
