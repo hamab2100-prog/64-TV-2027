@@ -1555,19 +1555,35 @@ fun AddonMediaSectionRow(
             }
 
             is AddonChannelLoadState.Loaded -> {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(
-                        items = state.items,
-                        key = { "${section.addon.id}_${it.id}_${it.url.hashCode()}" }
-                    ) { item ->
-                        AddonMediaPosterCard(
-                            item = item,
-                            sectionTitle = section.displayTitle,
-                            onClick = { onPlayAddonItem?.invoke(item) }
+                if (state.items.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF211A30),
+                        border = BorderStroke(1.dp, accentGold.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "لا يوجد محتوى متاح في هذا القسم حالياً",
+                            color = Color.LightGray,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                         )
+                    }
+                } else {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(
+                            items = state.items,
+                            key = { "${section.addon.id}_${it.id}_${it.url.hashCode()}" }
+                        ) { item ->
+                            AddonMediaPosterCard(
+                                item = item,
+                                sectionTitle = section.displayTitle,
+                                onClick = { onPlayAddonItem?.invoke(item) }
+                            )
+                        }
                     }
                 }
             }
