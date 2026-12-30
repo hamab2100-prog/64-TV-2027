@@ -866,6 +866,24 @@ private fun TransparentAppBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(
+                onClick = { onBackClick?.invoke() },
+                modifier = Modifier
+                    .size(42.dp)
+                    .tvFocus(
+                        shape = CircleShape,
+                        scaleFactor = 1.12f,
+                        focusedBorderColor = Color(0xFFD6B25E),
+                        focusedBorderWidth = 2.dp
+                    )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "رجوع",
+                    tint = Color(0xFFD6B25E)
+                )
+            }
+
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
