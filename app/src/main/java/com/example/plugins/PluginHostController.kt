@@ -834,11 +834,14 @@ class PluginHostController(private val appContext: Context) {
                 if (!record.enabled) return@mapNotNull null
                 // Auto-routing must include provider types discovered only after DEX loading.
                 // Explicit Admin Room routing remains authoritative.
+                val configuredSections = record.effectiveSections()
                 val runtimeSections = state?.let { it.detectedSections + it.sections.keys }.orEmpty()
-                val allowedSections = if (record.isManualRouting) {
-                    record.effectiveSections()
-                } else {
-                    record.effectiveSections() + runtimeSections
+                // Keep saved/profile routing authoritative; only infer from runtime when no section
+                // was declared or assigned, so mixed providers do not leak VOD into Live TV.
+                val allowedSections = when {
+                    record.isManualRouting -> configuredSections
+                    configuredSections.isNotEmpty() -> configuredSections
+                    else -> runtimeSections
                 }
                 if ((record.isManualRouting || allowedSections.isNotEmpty()) &&
                     PluginSectionKey.LIVE !in allowedSections
