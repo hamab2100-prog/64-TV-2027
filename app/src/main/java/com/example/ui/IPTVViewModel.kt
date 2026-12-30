@@ -1175,114 +1175,60 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveAppUpdateToSupabase(versionCode: Long, url: String, adminToken: String? = null, callback: (Boolean, String) -> Unit) {
         viewModelScope.launch {
-            val sUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
-            val sKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
-            if (sUrl.isEmpty() || sKey.isEmpty()) {
-                callback(false, "خطأ: إعدادات Supabase غير مهيأة.")
+            val projectUrl = com.example.data.SupabaseAdminAuthRepository.PROJECT_URL
+            val publishableKey = com.example.data.SupabaseAdminAuthRepository.PUBLISHABLE_KEY
+            val bearerToken = adminToken?.trim().orEmpty()
+            val cleanUpdateUrl = url.trim()
+
+            if (bearerToken.isBlank()) {
+                callback(false, "سجّل الدخول بحساب المدير قبل نشر التحديث.")
+                return@launch
+            }
+            if (versionCode < 1L || !cleanUpdateUrl.startsWith("https://", ignoreCase = true)) {
+                callback(false, "رقم الإصدار أو رابط APK غير صالح. يجب أن يبدأ الرابط بـ HTTPS.")
                 return@launch
             }
 
-            var restUrl = sUrl.removeSuffix("/")
-            if (!restUrl.contains("/rest/v1")) {
-                restUrl = "$restUrl/rest/v1"
-            }
-
+            val payload = org.json.JSONObject()
+                .put("p_latest_version_code", versionCode)
+                .put("p_update_url", cleanUpdateUrl)
             val client = okhttp3.OkHttpClient.Builder()
                 .addInterceptor(com.example.util.SecurityInterceptor())
                 .build()
-
-            val explicitToken = adminToken?.trim().orEmpty()
-            val bearerToken = when {
-                explicitToken.isNotBlank() -> explicitToken
-                isJwtToken(sKey) -> sKey
-                else -> ""
-            }
+            val request = okhttp3.Request.Builder()
+                .url("${projectUrl.removeSuffix("/")}/rest/v1/rpc/publish_app_update")
+                .post(
+                    payload.toString().toRequestBody(
+                        "application/json; charset=utf-8".toMediaType()
+                    )
+                )
+                .header("apikey", publishableKey)
+                .header("Authorization", "Bearer $bearerToken")
+                .header("Content-Type", "application/json")
+                .build()
 
             withContext(Dispatchers.IO) {
                 try {
-                    // Fetch to see if a row already exists in app_updates
-                    val checkBuilder = okhttp3.Request.Builder()
-                        .url("$restUrl/app_updates?select=id&limit=1")
-                        .get()
-                        .header("apikey", sKey)
-                    if (bearerToken.isNotBlank()) {
-                        checkBuilder.header("Authorization", "Bearer $bearerToken")
-                    }
-                    val checkRequest = checkBuilder.build()
-
-                    client.newCall(checkRequest).execute().use { checkResponse ->
-                        val payload = org.json.JSONObject().apply {
-                            put("latest_version_code", versionCode)
-                            put("update_url", url)
-                        }
-
-                        val mediaType = "application/json; charset=utf-8".toMediaType()
-                        val body = payload.toString().toRequestBody(mediaType)
-
-                        if (checkResponse.isSuccessful) {
-                            val responseBody = checkResponse.body?.string() ?: "[]"
-                            val array = org.json.JSONArray(responseBody)
-                            if (array.length() > 0) {
-                                // A row exists, update it! (PATCH)
-                                val existingId = array.getJSONObject(0).getLong("id")
-                                val patchBuilder = okhttp3.Request.Builder()
-                                    .url("$restUrl/app_updates?id=eq.$existingId")
-                                    .patch(body)
-                                    .header("apikey", sKey)
-                                    .header("Content-Type", "application/json")
-                                if (bearerToken.isNotBlank()) {
-                                    patchBuilder.header("Authorization", "Bearer $bearerToken")
-                                }
-                                val patchRequest = patchBuilder.build()
-
-                                client.newCall(patchRequest).execute().use { patchResponse ->
-                                    withContext(Dispatchers.Main) {
-                                        if (patchResponse.isSuccessful || patchResponse.code == 204) {
-                                            callback(true, "تم تحديث جدول app_updates بنجاح! ")
-                                        } else if (patchResponse.code == 401 || patchResponse.code == 403) {
-                                            callback(false, "رفض الخادم التعديل (HTTP ${patchResponse.code}): يلزم توكن مدير صالح أو سياسة RLS مناسبة.")
-                                        } else {
-                                            callback(false, "فشل التحديث: رمز خطأ ${patchResponse.code}")
-                                        }
-                                    }
-                                }
+                    client.newCall(request).execute().use { response ->
+                        val body = response.body?.string().orEmpty()
+                        withContext(Dispatchers.Main) {
+                            if (response.isSuccessful) {
+                                callback(true, "تم نشر تحديث التطبيق وتسجيل العملية في سجل الإدارة.")
                             } else {
-                                // No row exists, insert it! (POST)
-                                val postBuilder = okhttp3.Request.Builder()
-                                    .url("$restUrl/app_updates")
-                                    .post(body)
-                                    .header("apikey", sKey)
-                                    .header("Content-Type", "application/json")
-                                if (bearerToken.isNotBlank()) {
-                                    postBuilder.header("Authorization", "Bearer $bearerToken")
+                                val message = when (response.code) {
+                                    401 -> "انتهت جلسة المدير. سجّل الدخول مجدداً."
+                                    403 -> "الحساب لا يملك صلاحية نشر تحديث التطبيق."
+                                    429 -> "تم تجاوز حد النشر. انتظر دقيقة ثم أعد المحاولة."
+                                    else -> "تعذّر نشر التحديث (HTTP ${response.code})."
                                 }
-                                val postRequest = postBuilder.build()
-
-                                client.newCall(postRequest).execute().use { postResponse ->
-                                    withContext(Dispatchers.Main) {
-                                        if (postResponse.isSuccessful || postResponse.code == 201) {
-                                            callback(true, "تم إدراج التحديث الجديد في جدول app_updates بنجاح! ")
-                                        } else if (postResponse.code == 401 || postResponse.code == 403) {
-                                            callback(false, "رفض الخادم الإدراج (HTTP ${postResponse.code}): يلزم توكن مدير صالح أو سياسة RLS مناسبة.")
-                                        } else {
-                                            callback(false, "فشل الإدراج: رمز خطأ ${postResponse.code}")
-                                        }
-                                    }
-                                }
-                            }
-                        } else if (checkResponse.code == 401 || checkResponse.code == 403) {
-                            withContext(Dispatchers.Main) {
-                                callback(false, "رفض الخادم الوصول إلى app_updates (HTTP ${checkResponse.code}): تأكد من توكن المدير وصلاحيات RLS.")
-                            }
-                        } else {
-                            withContext(Dispatchers.Main) {
-                                callback(false, "فشل فحص الجدول: رمز خطأ ${checkResponse.code}")
+                                android.util.Log.w("IPTVViewModel", "App update publish rejected: HTTP ${response.code}, bodyLength=${body.length}")
+                                callback(false, message)
                             }
                         }
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        callback(false, "فشل الاتصال بـ Supabase: ${e.message}")
+                        callback(false, "تعذّر الاتصال بخدمة نشر التحديث.")
                     }
                 }
             }
