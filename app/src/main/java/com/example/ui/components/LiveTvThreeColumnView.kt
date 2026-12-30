@@ -107,7 +107,9 @@ fun LiveTvThreeColumnView(
     val categorySourceItems = if (selectedAddonSection != null) selectedAddonItems else unifiedLiveItems
     val effectiveActiveGroup = activeGroup?.let { ChannelAutoClassifier.classifyGroup("", it) }
     val effectiveGroups = remember(categorySourceItems) {
-        categorySourceItems.map { it.groupName.ifBlank { "قنوات أخرى" } }.distinct()
+        ChannelAutoClassifier.sortGroups(
+            categorySourceItems.map { it.groupName.ifBlank { "قنوات أخرى" } }
+        )
     }
 
     LaunchedEffect(isSearchDropdownExpanded) {
