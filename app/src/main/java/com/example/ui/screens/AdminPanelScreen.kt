@@ -464,7 +464,7 @@ fun AdminPanelScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = tab.label,
-                                color = if (selected) Color.White else Color.White,
+                                color = Color.White,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
