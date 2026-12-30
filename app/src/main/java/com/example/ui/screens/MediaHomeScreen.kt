@@ -102,7 +102,7 @@ fun MediaHomeScreen(
                 )
             }
         }
-        (pluginItems + extractedItems).distinctBy { it.id }
+        (pluginItems + extractedItems).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
 
     LaunchedEffect(searchQuery, completePluginCatalog) {
