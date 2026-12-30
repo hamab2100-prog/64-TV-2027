@@ -154,8 +154,7 @@ fun LiveTvThreeColumnView(
         activeGroup?.let { ChannelAutoClassifier.classifyGroup("", it) }
     }
 
-    // Automatically select the first CS3 addon section when Room liveItems is empty so enabled Live TV plugins appear immediately.
-
+    
 
     val selectedAddonSection = remember(addonSections, selectedAddonId) {
         selectedAddonId?.let { id -> addonSections.firstOrNull { it.addon.id == id } }
@@ -879,7 +878,7 @@ fun LiveTvThreeColumnView(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Refresh,
-                                                        contentDescription = "إعادة محاولة تحميل الإضافة",
+                                                        contentDescription = "إعادة تحميل القنوات",
                                                         tint = Color(0xFF020303),
                                                         modifier = Modifier.size(18.dp)
                                                     )
