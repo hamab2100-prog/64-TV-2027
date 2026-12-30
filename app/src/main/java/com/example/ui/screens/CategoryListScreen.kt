@@ -226,7 +226,7 @@ fun CategoryListScreen(
             // Show locally loaded CS3 channels immediately; Supabase publication is optional
             // and must not be a prerequisite for the main Live TV screen.
             val mergedLiveChannels = remember(supabaseLiveChannels, localLiveChannels) {
-                (supabaseLiveChannels + localLiveChannels).distinctBy {
+                (localLiveChannels + supabaseLiveChannels).distinctBy {
                     "${it.title.trim().lowercase()}|${it.groupName.trim().lowercase()}"
                 }
             }
@@ -252,7 +252,7 @@ fun CategoryListScreen(
                 onBack = onBack,
                 isPortrait = isPortrait,
                 isFullPlayerActive = (nowPlaying != null),
-                isLoading = catalogLoading,
+                isLoading = catalogLoading && mergedLiveChannels.isEmpty(),
                 syncStatus = syncStatus,
                 onRetry = {
                     viewModel.loadSupabaseLiveCatalog(forceRefresh = true)
