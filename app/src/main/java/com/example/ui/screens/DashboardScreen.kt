@@ -729,7 +729,7 @@ fun DashboardScreen(
                     tag = "btn_app_refresh",
                     onClick = {
                         viewModel.checkForUpdates()
-                        viewModel.refreshLivePlugins(force = true)
+                        viewModel.loadSelectedContentOnce(forceRefresh = true)
                         showMenuDrawer = false
                     }
                 )
