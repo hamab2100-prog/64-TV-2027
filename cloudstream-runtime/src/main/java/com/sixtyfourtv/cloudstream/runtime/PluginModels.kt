@@ -75,6 +75,21 @@ object PluginRoutingResolver {
         return raw.lowercase().filter { it.isLetterOrDigit() }
     }
 
+    fun hasMatchingProfile(
+        displayName: String,
+        internalName: String = "",
+        profiles: List<PluginRoutingProfile>
+    ): Boolean {
+        val candidateKeys = listOf(displayName, internalName)
+            .map(::normalizeMatchKey)
+            .filter { it.isNotEmpty() }
+            .toSet()
+        return profiles.any { profile ->
+            val key = normalizeMatchKey(profile.matchKey)
+            key.isNotEmpty() && key in candidateKeys
+        }
+    }
+
     /**
      * Resolves `(detectedSections, assignedSections)` for a plugin without mutating manual overrides.
      * - `detectedSections` always reflects declared `tvTypes` truthfully.
@@ -155,6 +170,8 @@ data class RegisteredPluginRecord(
     val detectedSections: Set<PluginSectionKey> = emptySet(),
     val assignedSections: Set<PluginSectionKey> = emptySet(),
     val isManualRouting: Boolean = false,
+    // Profile routing is a preset restriction, distinct from a user-edited manual override.
+    val isProfileRouting: Boolean = false,
     val compatibilityStatus: PluginCompatibilityStatus = PluginCompatibilityStatus.UNKNOWN,
     val missingDependencies: List<String> = emptyList(),
     val optionalMissingDependencies: List<String> = emptyList(),
