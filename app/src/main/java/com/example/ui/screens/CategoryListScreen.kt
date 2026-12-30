@@ -838,7 +838,7 @@ fun CategoryListScreen(
                     ) {
                         Text(
                             text = contextHeader,
-                            color = Color(0xFFFFD700),
+                            color = Color(0xFFC4B5FD),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(end = 8.dp)
