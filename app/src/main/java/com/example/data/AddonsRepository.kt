@@ -214,6 +214,10 @@ class AddonsRepository {
         activeAddons: List<SupabaseAddon>
     ): List<LiveAddonSection> = withContext(Dispatchers.IO) {
         val normalizedSection = section.trim().lowercase()
+        if (normalizedSection == "live_tv") {
+            // Live TV is sourced only from the protected Supabase live catalog / local CS3 runtime.
+            return@withContext emptyList()
+        }
         if (normalizedSection == "movies" || normalizedSection == "series") {
             return@withContext try {
                 fetchPublishedMediaSection(supabaseUrl, supabaseKey, normalizedSection)
@@ -275,6 +279,13 @@ class AddonsRepository {
         section: String
     ): LiveAddonSection = withContext(Dispatchers.IO) {
         val normalizedSection = section.trim().lowercase()
+        if (normalizedSection == "live_tv") {
+            return@withContext LiveAddonSection(
+                addon = addon.copy(sourceUrl = "", headersJson = emptyMap()),
+                displayTitle = formatAddonDisplayTitle(addon),
+                state = AddonChannelLoadState.PendingSource("تُدار القنوات عبر كتالوج البث المباشر المحمي.")
+            )
+        }
         if (normalizedSection == "movies" || normalizedSection == "series") {
             return@withContext try {
                 fetchPublishedMediaSection(supabaseUrl, supabaseKey, normalizedSection).first()
