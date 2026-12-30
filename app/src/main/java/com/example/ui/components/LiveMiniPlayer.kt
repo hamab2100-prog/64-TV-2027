@@ -181,6 +181,11 @@ fun LiveMiniPlayer(
 
     val rawUrl = activeCandidate?.url.orEmpty()
     val activeHeaders = activeCandidate?.headers ?: emptyMap()
+    val activeRequestKey = remember(rawUrl, activeHeaders) {
+        rawUrl + "|" + activeHeaders.entries
+            .sortedBy { it.key.lowercase(java.util.Locale.ROOT) }
+            .joinToString("&") { "${it.key}=${it.value}" }
+    }
 
     val isEmbed = remember(rawUrl) {
         rawUrl.contains("flixer") || rawUrl.contains("vidsrc") || rawUrl.contains("embed") || rawUrl.contains("multiembed") ||
@@ -545,7 +550,7 @@ fun LiveMiniPlayer(
             }
 
             // Switch stream cleanly whenever channel URL or retry changes
-            LaunchedEffect(exoPlayer, rawUrl, retryTrigger) {
+            LaunchedEffect(exoPlayer, rawUrl, activeHeaders, retryTrigger) {
                 bufferingJobRef[0]?.cancel()
                 bufferingJobRef[0] = null
                 retryJobRef[0]?.cancel()
@@ -560,8 +565,8 @@ fun LiveMiniPlayer(
                     isError = false
                     return@LaunchedEffect
                 }
-                val isNewUrl = lastLoadedUrl != rawUrl
-                lastLoadedUrl = rawUrl
+                val isNewUrl = lastLoadedUrl != activeRequestKey
+                lastLoadedUrl = activeRequestKey
                 if (isNewUrl) {
                     hasRenderedFirstFrame = false
                     isLoading = effectiveIsPlaying
