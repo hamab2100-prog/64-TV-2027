@@ -865,7 +865,9 @@ internal fun AdminLiveChannelsSection(
             putAll(ChannelVisibilityStore.visibilitySnapshot(context, channels.map { it.title }))
         }
     }
-    val visibleCount = channels.count { visibilityByTitle[it.title] ?: true }
+    var visibleCount by remember(channels) {
+        mutableIntStateOf(channels.count { visibilityByTitle[it.title] ?: true })
+    }
     val filtered = remember(channels, search) {
         channels.filter {
             search.isBlank() || it.title.contains(search, ignoreCase = true) ||
