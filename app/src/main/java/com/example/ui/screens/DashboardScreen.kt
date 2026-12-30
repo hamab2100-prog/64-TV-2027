@@ -1350,8 +1350,12 @@ private fun HomeNavAction(
             .background(if (selected) AppAccentGold.copy(alpha = 0.16f) else Color.Transparent)
             .onFocusChanged { if (it.isFocused) onExpand() }
             .clickable {
-                onExpand()
-                onClick()
+                if (!expanded) {
+                    // First touch opens the rail so the section labels become visible.
+                    onExpand()
+                } else {
+                    onClick()
+                }
             }
             .tvFocus(shape = shape, scaleFactor = 1.035f, focusedBorderColor = AppAccentGold)
             .animateContentSize(animationSpec = tween(durationMillis = 150))
