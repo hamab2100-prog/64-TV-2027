@@ -130,6 +130,9 @@ internal fun AdminSubscribersScreen(adminAccessToken: String?) {
                         liveIds = selectedIds.intersect(catalog.liveChannels.map { it.id }.toSet()),
                         mediaIds = selectedIds.intersect(catalog.mediaItems.map { it.id }.toSet())
                     )
+                    accounts = repository.loadAccounts(token)
+                    password = ""
+                    resetForm()
                     message = "تم إنشاء الحساب وحفظ المحتوى المسموح به."
                 } else {
                     repository.updateAccount(token, currentId, plan, status)
@@ -140,11 +143,10 @@ internal fun AdminSubscribersScreen(adminAccessToken: String?) {
                         selectedIds.intersect(catalog.mediaItems.map { it.id }.toSet())
                     )
                     if (password.isNotBlank()) repository.resetPassword(token, currentId, password)
+                    password = ""
+                    accounts = repository.loadAccounts(token)
                     message = "تم تحديث الاشتراك والمحتوى للحساب."
                 }
-                password = ""
-                accounts = repository.loadAccounts(token)
-                if (currentId == null) resetForm()
             } catch (error: Exception) {
                 message = error.message ?: "تعذر حفظ الحساب."
             } finally {
