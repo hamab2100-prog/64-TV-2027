@@ -381,6 +381,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                     item = resolved.item,
                     playlist = filtered,
                     streamLink = resolved.streamLink,
+                    requestFocusKey = expanded,
                     onPlaybackError = { message -> playerError = message },
                     onChannelSelected = { next ->
                         selected = next
