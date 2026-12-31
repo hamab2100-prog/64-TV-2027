@@ -75,8 +75,8 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
         }
     }
     LaunchedEffect(filtered) {
-        if (selected == null || filtered.none { it.id == selected?.id && it.url == selected?.url }) {
-            selected = filtered.firstOrNull()
+        if (selected != null && filtered.none { it.id == selected?.id && it.url == selected?.url }) {
+            selected = null
         }
     }
 
