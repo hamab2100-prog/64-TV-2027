@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.AspectRatio
+import java.net.URLDecoder
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,10 +59,10 @@ fun CloudStreamNativePlayer(
     var qualityMenuExpanded by remember { mutableStateOf(false) }
     var serverMenuExpanded by remember { mutableStateOf(false) }
     var aspectMenuExpanded by remember { mutableStateOf(false) }
-    var activeLink by remember(item.id, resolvedLink.url) { mutableStateOf(resolvedLink) }
+    val serverLinks = remember(resolvedLink) { parsePlayerServers(resolvedLink) }
+    var activeLink by remember(item.id, resolvedLink.url) { mutableStateOf(serverLinks.firstOrNull() ?: resolvedLink) }
     var selectedServer by remember(item.id, resolvedLink.url) { mutableStateOf(0) }
     var resizeMode by remember(item.id) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
-    val serverUrls = remember(resolvedLink.url) { resolvedLink.url.split(Regex("\\\\|(?=https?://)")).map { it.trim() }.filter { it.startsWith("http://", true) || it.startsWith("https://", true) }.distinct() }
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
         val density = LocalDensity.current
         val screenWidthPx = with(density) { maxWidth.roundToPx() }
@@ -98,14 +99,14 @@ fun CloudStreamNativePlayer(
                     }
                 }
                 Box {
-                    IconButton(onClick = { serverMenuExpanded = true }, enabled = serverUrls.size > 1) {
+                    IconButton(onClick = { serverMenuExpanded = true }, enabled = serverLinks.size > 1) {
                         Icon(Icons.Default.Dns, contentDescription = "تغيير السيرفر", tint = if (serverUrls.size > 1) Color.White else Color.Gray)
                     }
                     DropdownMenu(expanded = serverMenuExpanded, onDismissRequest = { serverMenuExpanded = false }) {
-                        serverUrls.forEachIndexed { index, url ->
+                        serverLinks.forEachIndexed { index, server ->
                             DropdownMenuItem(text = { Text("السيرفر ${index + 1}" + if (index == selectedServer) " ✓" else "") }, onClick = {
                                 selectedServer = index
-                                activeLink = resolvedLink.copy(url = url)
+                                activeLink = server
                                 serverMenuExpanded = false
                             })
                         }
@@ -125,4 +126,29 @@ fun CloudStreamNativePlayer(
             }
         }
     }
+}
+
+
+private fun parsePlayerServers(link: LabStreamLink): List<LabStreamLink> {
+    val segments = link.url.split(Regex("\\\\|(?=https?://)"))
+        .map { it.trim() }
+        .filter { it.startsWith("http://", true) || it.startsWith("https://", true) }
+    if (segments.isEmpty()) return listOf(link)
+    return segments.mapIndexed { index, segment ->
+        val url = segment.substringBefore('|').trim()
+        val headerText = segment.substringAfter('|', "")
+        val headers = linkedMapOf<String, String>().apply {
+            putAll(link.headers)
+            headerText.split('&').forEach { pair ->
+                val separator = pair.indexOf('=')
+                if (separator > 0) {
+                    val key = runCatching { URLDecoder.decode(pair.substring(0, separator), "UTF-8") }.getOrDefault(pair.substring(0, separator))
+                    val value = runCatching { URLDecoder.decode(pair.substring(separator + 1), "UTF-8") }.getOrDefault(pair.substring(separator + 1))
+                    if (key.isNotBlank() && value.isNotBlank()) put(key, value)
+                }
+            }
+        }
+        link.copy(id = link.id + ":server:" + (index + 1), url = url, headers = headers,
+            referer = headers.entries.firstOrNull { it.key.equals("referer", true) }?.value ?: link.referer)
+    }.distinctBy { it.url }
 }
