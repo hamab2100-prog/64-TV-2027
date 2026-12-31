@@ -10,6 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -18,9 +20,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -29,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
 import coil.compose.AsyncImage
 import com.example.data.MediaModel
 import com.example.data.FreeMediaRepository
@@ -58,6 +63,18 @@ internal fun PluginMediaDetailsContent(
     var errorMessage by remember(media.streamVideoUrl) { mutableStateOf<String?>(null) }
     var retryTick by remember { mutableIntStateOf(0) }
     var selectedSeason by remember { mutableIntStateOf(1) }
+    var revealHero by remember(media.streamVideoUrl) { mutableStateOf(false) }
+    var revealContent by remember(media.streamVideoUrl) { mutableStateOf(false) }
+    LaunchedEffect(media.streamVideoUrl) {
+        revealHero = false
+        revealContent = false
+        delay(100)
+        revealHero = true
+        delay(150)
+        revealContent = true
+    }
+    val heroAlpha by animateFloatAsState(if (revealHero) 1f else 0f, tween(420), label = "plugin_hero_reveal")
+    val contentAlpha by animateFloatAsState(if (revealContent) 1f else 0f, tween(480), label = "plugin_content_reveal")
 
     val decodedRef = remember(media.streamVideoUrl) {
         PluginHostController.decodeRef(media.streamVideoUrl)
@@ -123,13 +140,14 @@ internal fun PluginMediaDetailsContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(270.dp)
+                    .graphicsLayer { alpha = heroAlpha; translationY = (1f - heroAlpha) * 24f }
             ) {
                 if (displayBackdrop.isNotBlank()) {
                     AsyncImage(
                         model = displayBackdrop,
                         contentDescription = displayTitle,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().blur(24.dp).graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }
                     )
                 }
                 Box(
@@ -165,7 +183,8 @@ internal fun PluginMediaDetailsContent(
                     .fillMaxWidth()
                     .widthIn(max = 820.dp)
                     .align(Alignment.CenterHorizontally)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .graphicsLayer { alpha = contentAlpha; translationY = (1f - contentAlpha) * 30f },
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
