@@ -266,8 +266,10 @@ Deno.serve(async (req: Request) => {
         .select("username").eq("user_id", userId).maybeSingle();
       if (lookupError || !account) return reply(404, { ok: false, error: "account_not_found" });
 
-      // Removing the Auth identity cascades to subscriber account, sessions and entitlements.
-      const { error: deleteError } = await db.auth.admin.deleteUser(userId);
+      // Subscriber identities are app-managed records, not Supabase Auth users.
+      // Deleting the account cascades to its sessions and content entitlements.
+      const { error: deleteError } = await db.from("subscriber_accounts")
+        .delete().eq("user_id", userId);
       if (deleteError) return reply(503, { ok: false, error: "account_delete_failed" });
 
       await db.rpc("log_64tv_security_event", {
