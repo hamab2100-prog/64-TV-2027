@@ -569,13 +569,31 @@ fun LiveTvThreeColumnView(
                             .fillMaxSize()
                             .padding(12.dp)
                     ) {
-                        Text(
-                            text = "البلدان والتصنيفات",
-                            color = Color.White,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = "البلدان والتصنيفات",
+                                    color = CinemaText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "${effectiveGroups.size} تصنيف",
+                                    color = CinemaTextMuted,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            IconButton(
+                                onClick = { isSearchDropdownExpanded = true },
+                                modifier = Modifier.size(42.dp).tvFocus(shape = CircleShape, scaleFactor = 1.10f)
+                            ) {
+                                Icon(Icons.Default.Search, contentDescription = "بحث عن قناة", tint = CinemaAccentWarm)
+                            }
+                        }
 
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
@@ -1020,10 +1038,18 @@ fun LiveTvThreeColumnView(
                                     fontSize = 12.sp
                                 )
                                 Text(
-                                    text = "المعاينة المباشرة ومعلومات القناة المختارة"
+                                    text = getEpgSnippet(previewChannel.title),
+                                    color = CinemaText,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "اضغط مرتين على القناة لفتح المشغل الكامل",
                                     color = CinemaTextMuted,
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp
+                                    fontSize = 10.sp,
+                                    lineHeight = 15.sp
                                 )
                             }
                         }
