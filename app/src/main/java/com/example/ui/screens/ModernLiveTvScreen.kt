@@ -338,6 +338,14 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                             },
                             color = LiveMuted, fontSize = 10.sp
                         )
+                    } else if (!playerError.isNullOrBlank()) {
+                        Text(
+                            playerError.orEmpty(),
+                            color = Color(0xFFFFB4A9),
+                            fontSize = 10.sp,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     } else {
                         Text(if (isArabic) "جارٍ تشغيل المعاينة..." else "Starting preview...", color = LiveMuted, fontSize = 10.sp)
                     }
