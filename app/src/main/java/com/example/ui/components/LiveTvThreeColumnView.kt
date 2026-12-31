@@ -678,11 +678,20 @@ fun LiveTvThreeColumnView(
                                         Text(previewResolveError.orEmpty(), color = Color(0xFFFF8A8F), fontSize = 12.sp)
                                     }
                                 }
+                            } else if (isFullscreenPlayer && playablePreview != null) {
+                                // Full-screen live playback is routed through the new CloudStream-aware
+                                // player. The legacy LiveMiniPlayer is retained only as the embedded preview.
+                                com.example.ui.components.CloudStreamNativePlayer(
+                                    item = playablePreview,
+                                    playlist = sameSectionChannels.ifEmpty { listOf(playablePreview) },
+                                    onChannelSelected = { selected -> selectedChannelForPreview = selected },
+                                    onClose = { isFullscreenPlayer = false }
+                                )
                             } else {
                                 LiveMiniPlayer(
                                     item = playablePreview,
                                     onExpandFullscreen = { isFullscreenPlayer = true },
-                                    isFullscreen = isFullscreenPlayer,
+                                    isFullscreen = false,
                                     onCloseFullscreen = { isFullscreenPlayer = false },
                                     onNextChannel = { playNextChannel() },
                                     onPreviousChannel = { playPreviousChannel() },
