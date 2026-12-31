@@ -332,7 +332,7 @@ fun AdminPanelScreen(
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(12.dp))
                         .background(adminSurfaceElevated)
-                        .tvFocus(shape = RoundedCornerShape(12.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
                         .testTag("admin_back_btn")
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = adminGold)
@@ -610,7 +610,7 @@ fun AdminPanelScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
-                                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                             .testTag("admin_check_update_btn")
                                     ) {
                                         Text("فحص التحديث", color = adminGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -653,7 +653,7 @@ fun AdminPanelScreen(
                                         modifier = Modifier
                                             .weight(1.4f)
                                             .heightIn(min = 48.dp)
-                                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                             .testTag("admin_save_btn")
                                     ) {
                                         if (isSaving) {
@@ -748,7 +748,7 @@ fun AdminPanelScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 46.dp)
-                            .tvFocus(shape = RoundedCornerShape(11.dp))
+                            .tvDashboardFocus(shape = RoundedCornerShape(11.dp))
                             .clickable {
                                 activeTab = tab
                                 viewModel.clearPluginMessages()
