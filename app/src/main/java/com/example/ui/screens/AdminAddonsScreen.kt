@@ -49,7 +49,8 @@ private data class ManagedRepository(
     val lastSyncedAt: String
 )
 private data class ManagedAddon(
-    val id: String, val name: String, val version: String, val section: String,
+    val id: String, val repositoryId: String, val repositoryName: String,
+    val name: String, val version: String, val section: String,
     val sourceType: String, val approved: Boolean, val enabled: Boolean,
     val sourceUrl: String, val iconUrl: String
 )
@@ -154,8 +155,10 @@ fun AdminAddonsScreen(
         val loadedAddons = buildList {
             for (i in 0 until addonJson.length()) {
                 val x = addonJson.optJSONObject(i) ?: continue
+                val repositoryId = x.optString("repository_id")
+                val repositoryName = repositories.firstOrNull { it.id == repositoryId }?.name.orEmpty()
                 add(ManagedAddon(
-                    x.optString("id"), x.optString("name"), x.optString("version"),
+                    x.optString("id"), repositoryId, repositoryName, x.optString("name"), x.optString("version"),
                     x.optString("target_section"), x.optString("source_type"),
                     x.optBoolean("is_approved"), x.optBoolean("is_enabled"),
                     x.optString("source_url"), x.optString("icon_url")
@@ -194,13 +197,13 @@ fun AdminAddonsScreen(
         error = null
         try {
             reload()
-            // Discover every enabled repository on first entry, not only repositories
-            // whose last_synced_at is blank. This refreshes repository contents added later.
+            // Discover every configured repository on first entry, including disabled repositories.
+            // Discovery stores metadata only; approval and activation remain explicit admin actions.
             val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
             if (!hasDiscoveredRepositories) {
-                val enabledRepositories = repositories.filter { it.enabled }
+                val allRepositories = repositories
                 var discovered = 0
-                for (repository in enabledRepositories) {
+                for (repository in allRepositories) {
                     try {
                         val result = api.syncRepository(repository.id)
                         discovered += result.optJSONObject("result")?.optInt("saved") ?: 0
@@ -216,8 +219,8 @@ fun AdminAddonsScreen(
                     }
                 }
                 hasDiscoveredRepositories = true
-                if (enabledRepositories.isNotEmpty()) reload()
-                if (discovered > 0) status = "تم فحص ${enabledRepositories.size} مستودعاً واكتشاف أو تحديث $discovered إضافة. راجع الاعتماد والتفعيل."
+                if (allRepositories.isNotEmpty()) reload()
+                if (discovered > 0) status = "تم فحص ${allRepositories.size} مستودعاً واكتشاف أو تحديث $discovered إضافة. راجع الاعتماد والتفعيل."
             }
         } catch (e: Exception) {
             error = e.message ?: "تعذر تحميل بيانات Supabase"
@@ -560,11 +563,11 @@ fun AdminAddonsScreen(
                         status = null
                         try {
                             val api = client ?: throw IllegalStateException("جلسة المدير غير متاحة")
-                            val enabledRepos = repositories.filter { it.enabled }
-                            if (enabledRepos.isEmpty()) throw IllegalStateException("لا توجد مستودعات مفعّلة.")
+                            val allRepos = repositories
+                            if (allRepos.isEmpty()) throw IllegalStateException("لا توجد مستودعات محفوظة.")
                             var savedTotal = 0
                             var synced = 0
-                            enabledRepos.forEach { repository ->
+                            allRepos.forEach { repository ->
                                 val result = api.syncRepository(repository.id)
                                 savedTotal += result.optJSONObject("result")?.optInt("saved") ?: 0
                                 synced++
@@ -578,7 +581,7 @@ fun AdminAddonsScreen(
                         }
                     }
                 },
-                enabled = client != null && repositories.any { it.enabled } && busyId != "sync_all_repositories",
+                enabled = client != null && repositories.isNotEmpty() && busyId != "sync_all_repositories",
                 colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
                 modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))
             ) {
@@ -636,7 +639,7 @@ fun AdminAddonsScreen(
                                 }
                                 busyId = null
                             }
-                        }, enabled = repository.enabled && busyId != repository.id,
+                        }, enabled = busyId != repository.id,
                             colors = ButtonDefaults.buttonColors(containerColor = AdminPalette.SurfaceWarm, contentColor = gold), modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))) {
                             Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
                             Text("مزامنة من المستودع", modifier = Modifier.padding(start = 6.dp))
@@ -759,16 +762,16 @@ fun AdminAddonsScreen(
                         status = null
                         try {
                             val api = client ?: throw IllegalStateException("جلسة المدير غير متاحة")
-                            val enabledRepos = repositories.filter { it.enabled }
-                            if (enabledRepos.isEmpty()) throw IllegalStateException("لا توجد مستودعات مفعّلة.")
+                            val allRepos = repositories
+                            if (allRepos.isEmpty()) throw IllegalStateException("لا توجد مستودعات محفوظة.")
                             var discovered = 0
-                            enabledRepos.forEach { repository ->
+                            allRepos.forEach { repository ->
                                 val result = api.syncRepository(repository.id)
                                 discovered += result.optJSONObject("result")?.optInt("saved") ?: 0
                             }
                             reload()
                             hasDiscoveredRepositories = true
-                            status = "اكتمل فحص ${enabledRepos.size} مستودعاً. تم اكتشاف أو تحديث $discovered إضافة. تظهر الإضافات غير المعتمدة أيضاً للمراجعة."
+                            status = "اكتمل فحص ${allRepos.size} مستودعاً. تم اكتشاف أو تحديث $discovered إضافة. تظهر الإضافات غير المعتمدة أيضاً للمراجعة."
                         } catch (e: Exception) {
                             error = e.message ?: "تعذر اكتشاف إضافات المستودعات."
                         } finally {
@@ -776,7 +779,7 @@ fun AdminAddonsScreen(
                         }
                     }
                 },
-                enabled = client != null && repositories.any { it.enabled } && busyId != "discover_repository_addons",
+                enabled = client != null && repositories.isNotEmpty() && busyId != "discover_repository_addons",
                 colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
                 modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))
             ) {
@@ -814,7 +817,7 @@ fun AdminAddonsScreen(
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(addon.name, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("${addon.sourceType.uppercase()} · ${addon.version.ifBlank { "بدون إصدار" }}", color = Color.LightGray, fontSize = 10.sp)
+                                Text("${addon.repositoryName.ifBlank { "مستودع غير معروف" }} · ${addon.sourceType.uppercase()} · ${addon.version.ifBlank { "بدون إصدار" }}", color = Color.LightGray, fontSize = 10.sp)
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Checkbox(
