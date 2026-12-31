@@ -249,8 +249,8 @@ class MultiPluginManagerTest {
     }
 
     @Test
-    fun emitsPage1BeforeRemainingPagesAndGuardsInfiniteLoops() = runBlocking {
-        val observedPage1BeforeComplete = AtomicBoolean(false)
+    fun publishesCompleteCatalogOnlyAfterRemainingPagesAndGuardsInfiniteLoops() = runBlocking {
+        val observedPartialCatalog = AtomicBoolean(false)
 
         val fake = FakeProvider(
             name = "PagedSource",
@@ -320,9 +320,9 @@ class MultiPluginManagerTest {
             manager.states.collect { map ->
                 val state = map["p_paged"]
                 if (state?.stage == PluginLoadStage.SYNCING_REMAINING &&
-                    (state.sections[PluginSectionKey.MOVIE]?.items?.size ?: 0) == 1
+                    (state.sections[PluginSectionKey.MOVIE]?.items?.isNotEmpty() == true)
                 ) {
-                    observedPage1BeforeComplete.set(true)
+                    observedPartialCatalog.set(true)
                 }
             }
         }
@@ -336,7 +336,7 @@ class MultiPluginManagerTest {
             "TELEMETRY progressive_paging page1Ms=${telemetry.page1CompleteMs} fullMs=${telemetry.fullSyncDurationMs} " +
                 "pages=${telemetry.pagesFetched} unique=${telemetry.uniqueItemsCount} dups=${telemetry.duplicatesDropped} stop=${telemetry.stopReason}"
         )
-        assertTrue("Expected page 1 emission before page 2+ completed", observedPage1BeforeComplete.get())
+        assertFalse("Partial page-1 catalog must not be exposed while pagination is running", observedPartialCatalog.get())
         assertEquals(2, manager.getMergedSectionItems(PluginSectionKey.MOVIE).size)
         assertTrue(telemetry.duplicatesDropped >= 2)
         assertTrue("Expected page 2+ requests after an overlapping page", telemetry.pagesFetched >= 4)
