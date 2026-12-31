@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -50,12 +55,12 @@ import com.example.ui.components.CloudStreamNativePlayer
 import com.example.ui.theme.tvFocus
 
 // The mini/fullscreen surface is measured once and resized in-place to retain the same player instance.
-private val LiveBg = Color(0xFF090B0D)
-private val LivePanel = Color(0xFF151719)
-private val LivePanelSoft = Color(0xFF1D2022)
-private val LiveGold = Color(0xFFC18A4A)
-private val LiveText = Color(0xFFF1F0ED)
-private val LiveMuted = Color(0xFF9B9B97)
+private val LiveBg = Color(0xFF0E0728)
+private val LivePanel = Color(0xFF171033)
+private val LivePanelSoft = Color(0xFF29204D)
+private val LiveGold = Color(0xFF8065D8)
+private val LiveText = Color(0xFFF5F2FF)
+private val LiveMuted = Color(0xFFB8B1D0)
 
 @Composable
 fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
@@ -73,6 +78,16 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     var miniBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val density = LocalDensity.current
     val isArabic = language == "ar"
+    val view = LocalView.current
+    DisposableEffect(expanded, view) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        if (expanded) {
+            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        } else controller?.show(WindowInsetsCompat.Type.systemBars())
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
 
     val addonItems = remember(addonSections) {
         addonSections.flatMap { section ->
