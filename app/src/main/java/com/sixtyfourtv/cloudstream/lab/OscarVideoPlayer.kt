@@ -82,7 +82,7 @@ fun OscarVideoPlayer(
         }
     }
 
-    LaunchedEffect(link.url, link.headers, link.referer, link.format, retryNonce) {
+    LaunchedEffect(link.url, link.headers, link.referer, retryNonce) {
         onStateChanged(PlaybackPhase.BUFFERING, null)
 
         val trimmedUrl = link.url.trim()
