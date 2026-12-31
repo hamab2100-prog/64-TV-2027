@@ -46,49 +46,94 @@ class SupabaseMediaCatalogRepository {
         item: PlaylistItem,
         accessToken: String,
         pluginHost: com.example.plugins.PluginHostController
-    ): Result<PlaylistItem> = withContext(Dispatchers.IO) {
+    ): Result<Pair<PlaylistItem, com.sixtyfourtv.cloudstream.lab.LabStreamLink>> = withContext(Dispatchers.IO) {
         try {
             val contentId = item.url.removePrefix("64tv://content/").substringBefore('?')
             require(item.url.startsWith("64tv://content/") &&
                 contentId.matches(Regex("[0-9a-fA-F-]{36}"))) { "مرجع المحتوى غير صالح." }
             require(accessToken.isNotBlank()) { "جلسة الحساب غير متاحة." }
-            val issued = postPlayback(JSONObject().put("action", "issue_content").put("content_id", contentId), accessToken)
+
+            val issued = postPlayback(
+                JSONObject().put("action", "issue_content").put("content_id", contentId),
+                accessToken
+            )
             val token = issued.optString("token").trim()
             if (token.isBlank()) throw IOException("تعذر إصدار تصريح تشغيل المحتوى.")
-            val resolved = postPlayback(JSONObject().put("action", "resolve_content").put("token", token), accessToken)
+
+            val resolved = postPlayback(
+                JSONObject().put("action", "resolve_content").put("token", token),
+                accessToken
+            )
             val servers = resolved.optJSONArray("servers") ?: org.json.JSONArray()
-            val candidates = mutableListOf<String>()
+            var selected: com.sixtyfourtv.cloudstream.lab.LabStreamLink? = null
+
             for (i in 0 until minOf(servers.length(), 8)) {
                 val server = servers.optJSONObject(i) ?: continue
                 val stream = server.optString("url").trim()
                 val streamKind = server.optString("type").trim().lowercase()
+
                 if (streamKind == "plugin_ref") {
                     val ref = com.example.plugins.PluginHostController.decodeRef(stream) ?: continue
-                    val pluginPlayback = pluginHost.resolvePlayableLinks(
+                    val playback = pluginHost.resolvePlayableLinks(
                         pluginId = ref.pluginId,
                         targetUrl = ref.targetUrl,
                         isEpisodeData = ref.isEpisodeData
                     ).getOrNull() ?: continue
-                    if (pluginPlayback.combinedStreamUrl.isNotBlank()) candidates.add(pluginPlayback.combinedStreamUrl)
-                    continue
+                    val playbackUrl = playback.primaryUrl.ifBlank { playback.combinedStreamUrl.substringBefore('|') }.trim()
+                    if (playbackUrl.isBlank()) continue
+                    val format = when {
+                        playback.isM3u8 -> com.sixtyfourtv.cloudstream.lab.StreamFormat.HLS
+                        playback.isDash -> com.sixtyfourtv.cloudstream.lab.StreamFormat.DASH
+                        else -> com.sixtyfourtv.cloudstream.lab.StreamFormat.VIDEO
+                    }
+                    selected = com.sixtyfourtv.cloudstream.lab.LabStreamLink(
+                        id = playback.pluginId + ":" + playbackUrl.hashCode(),
+                        label = playback.title.ifBlank { item.title },
+                        source = playback.pluginId,
+                        url = playbackUrl,
+                        quality = 0,
+                        qualityLabel = "Auto",
+                        format = format,
+                        referer = playback.headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value.orEmpty(),
+                        headers = playback.headers
+                    )
+                    break
                 }
-                if (!stream.startsWith("https://", true)) continue
-                val candidate = StringBuilder(stream)
-                val headers = server.optJSONObject("headers")
-                if (headers != null) {
-                    val keys = headers.keys()
+
+                if (!stream.startsWith("http://", true) && !stream.startsWith("https://", true)) continue
+                val headers = linkedMapOf<String, String>()
+                val headerObject = server.optJSONObject("headers")
+                if (headerObject != null) {
+                    val keys = headerObject.keys()
                     while (keys.hasNext()) {
                         val name = keys.next()
-                        val value = headers.optString(name).trim()
-                        if (name.isNotBlank() && value.isNotBlank()) candidate.append('|')
-                            .append(java.net.URLEncoder.encode(name, "UTF-8"))
-                            .append('=').append(java.net.URLEncoder.encode(value, "UTF-8"))
+                        val value = headerObject.optString(name).trim()
+                        if (name.isNotBlank() && value.isNotBlank()) headers[name] = value
                     }
                 }
-                candidates.add(candidate.toString())
+                val format = when {
+                    streamKind.contains("hls") || stream.substringBefore('?').endsWith(".m3u8", true) ->
+                        com.sixtyfourtv.cloudstream.lab.StreamFormat.HLS
+                    streamKind.contains("dash") || stream.substringBefore('?').endsWith(".mpd", true) ->
+                        com.sixtyfourtv.cloudstream.lab.StreamFormat.DASH
+                    else -> com.sixtyfourtv.cloudstream.lab.StreamFormat.VIDEO
+                }
+                selected = com.sixtyfourtv.cloudstream.lab.LabStreamLink(
+                    id = "supabase:$contentId:$i",
+                    label = item.title,
+                    source = "Supabase",
+                    url = stream,
+                    quality = 0,
+                    qualityLabel = "Auto",
+                    format = format,
+                    referer = headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value.orEmpty(),
+                    headers = headers
+                )
+                break
             }
-            if (candidates.isEmpty()) throw IOException("لا توجد مصادر تشغيل متاحة لهذا العمل.")
-            Result.success(item.copy(url = candidates.joinToString("|")))
+
+            val streamLink = selected ?: throw IOException("لا توجد مصادر تشغيل صالحة لهذا العمل.")
+            Result.success(item.copy(url = streamLink.url) to streamLink)
         } catch (e: Exception) {
             Result.failure(e)
         }
