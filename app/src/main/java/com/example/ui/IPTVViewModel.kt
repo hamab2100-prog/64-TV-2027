@@ -86,6 +86,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _nowPlaying = MutableStateFlow<PlaylistItem?>(null)
     val nowPlaying: StateFlow<PlaylistItem?> = _nowPlaying.asStateFlow()
+    private val _nowPlayingStreamLink = MutableStateFlow<com.sixtyfourtv.cloudstream.lab.LabStreamLink?>(null)
+    val nowPlayingStreamLink: StateFlow<com.sixtyfourtv.cloudstream.lab.LabStreamLink?> = _nowPlayingStreamLink.asStateFlow()
 
     // Subscription reactive properties
     private val _username = MutableStateFlow(subscriptionManager.getUsername())
@@ -420,6 +422,12 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setNowPlaying(item: PlaylistItem?) {
         _nowPlaying.value = item
+        _nowPlayingStreamLink.value = null
+    }
+
+    private fun setNowPlaying(item: PlaylistItem, streamLink: com.sixtyfourtv.cloudstream.lab.LabStreamLink) {
+        _nowPlaying.value = item
+        _nowPlayingStreamLink.value = streamLink
     }
 
     fun toggleFavorite(item: PlaylistItem) {
@@ -1211,11 +1219,29 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             )
             _isResolvingPluginLink.value = false
             res.onSuccess { playback ->
+                val format = when {
+                    playback.isM3u8 -> com.sixtyfourtv.cloudstream.lab.StreamFormat.HLS
+                    playback.isDash -> com.sixtyfourtv.cloudstream.lab.StreamFormat.DASH
+                    else -> com.sixtyfourtv.cloudstream.lab.StreamFormat.VIDEO
+                }
+                val originalUrl = playback.primaryUrl.ifBlank { playback.combinedStreamUrl }
+                val streamLink = com.sixtyfourtv.cloudstream.lab.LabStreamLink(
+                    id = playback.pluginId + ":" + originalUrl.hashCode(),
+                    label = playback.title,
+                    source = playback.pluginId,
+                    url = originalUrl,
+                    quality = 0,
+                    qualityLabel = "Auto",
+                    format = format,
+                    referer = playback.headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value.orEmpty(),
+                    headers = playback.headers
+                )
                 setNowPlaying(
                     item.copy(
-                        url = playback.combinedStreamUrl,
+                        url = originalUrl,
                         title = item.title.ifBlank { playback.title }
-                    )
+                    ),
+                    streamLink
                 )
             }.onFailure { err ->
                 _pluginPlaybackError.value = "تعذر استخراج رابط البث: ${err.message ?: "خطأ غير معروف"}"
