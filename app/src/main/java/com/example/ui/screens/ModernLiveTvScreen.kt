@@ -76,9 +76,10 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val previewError by viewModel.livePreviewError.collectAsState()
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<PlaylistItem?>(null) }
-    // Selecting a channel must not initialize Media3/plugin playback automatically.
-    // Playback starts only after the user confirms the same channel a second time.
+    // Resolve and start the selected channel on the first activation.
+    // A second activation expands an already playing preview to full screen.
     var playRequested by remember { mutableStateOf(false) }
+    var playerError by remember { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf(false) }
     var miniBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val density = LocalDensity.current
@@ -269,7 +270,8 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                                                 else if (!playRequested) playRequested = true
                                             } else {
                                                 selected = channel
-                                                playRequested = false
+                                                playRequested = true
+                                                playerError = null
                                                 expanded = false
                                             }
                                         },
@@ -371,9 +373,11 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                     item = resolved.item,
                     playlist = filtered,
                     streamLink = resolved.streamLink,
+                    onPlaybackError = { message -> playerError = message },
                     onChannelSelected = { next ->
                         selected = next
                         playRequested = true
+                        playerError = null
                         expanded = true
                     },
                     onClose = {
