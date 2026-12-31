@@ -49,6 +49,9 @@ import com.example.data.ChannelAutoClassifier
 import com.example.data.LiveAddonSection
 import com.example.data.PlaylistItem
 import com.example.ui.theme.tvFocus
+import com.example.ui.theme.CinemaAccentWarm
+import com.example.ui.theme.CinemaSurface
+import com.example.ui.theme.CinemaTextMuted
 import com.example.ui.components.cinematicParallaxFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
