@@ -15,7 +15,6 @@ on:
       - 'settings.gradle.kts'
       - 'app/**'
       - 'cloudstream-runtime/**'
-      - 'CloudStreamPluginLab/**'
   pull_request:
     branches: [main, feature/central-selected-content]
     paths:
