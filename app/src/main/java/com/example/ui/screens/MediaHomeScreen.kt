@@ -1180,7 +1180,7 @@ fun MovieCardItem(
     onClick: () -> Unit
 ) {
     val configuration = LocalConfiguration.current
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val localDensity = androidx.compose.ui.platform.LocalDensity.current
     var carouselProximity by remember(media.id) { mutableFloatStateOf(0f) }
     val interactionSource = remember(media.id) { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -1205,7 +1205,7 @@ fun MovieCardItem(
                     if (isCarousel) {
                         val bounds = coordinates.boundsInWindow()
                         val centerX = bounds.center.x
-                        val screenCenterX = with(density) { configuration.screenWidthDp.dp.toPx() / 2f }
+                        val screenCenterX = with(localDensity) { configuration.screenWidthDp.dp.toPx() / 2f }
                         val influenceRadius = (bounds.width * 1.25f).coerceAtLeast(1f)
                         carouselProximity = (1f - kotlin.math.abs(centerX - screenCenterX) / influenceRadius).coerceIn(0f, 1f)
                     } else {
