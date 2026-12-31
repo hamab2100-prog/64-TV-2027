@@ -29,6 +29,8 @@ import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.DataStore
 import com.lagradost.cloudstream3.utils.DataStore.getSharedPrefs
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.AtomicList
+import com.lagradost.cloudstream3.utils.AtomicMutableList
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.INFER_TYPE
 import com.lagradost.cloudstream3.utils.PREFERENCES_NAME
@@ -67,6 +69,30 @@ class CloudStreamAbiCompatibilityTest {
     fun tearDown() {
         APIHolder.clearAllForTest()
         CloudStreamApp.clearContext()
+    }
+
+    @Test
+    fun verifyApiHolderAtomicListAbiAndRegistryLifecycle() {
+        val holder = APIHolder::class.java
+        assertEquals(AtomicMutableList::class.java, holder.getMethod("getAllProviders").returnType)
+        assertEquals(AtomicList::class.java, holder.getMethod("getApis").returnType)
+
+        val provider = object : MainAPI() {
+            override var name = "ABI Registry Provider"
+            override var mainUrl = "https://abi-registry.example.invalid"
+            override var hasMainPage = false
+        }
+        provider.sourcePlugin = "abi-test-plugin"
+
+        APIHolder.registerProvider(provider)
+        assertTrue(APIHolder.allProviders.withLock { provider in APIHolder.allProviders })
+        assertTrue(APIHolder.apis.withLock { provider in APIHolder.apis })
+        assertEquals(provider, APIHolder.getApiFromNameNull(provider.name))
+        assertEquals(provider, APIHolder.getApiFromUrlNull(provider.mainUrl + "/path"))
+
+        APIHolder.unregisterByPlugin("abi-test-plugin")
+        assertFalse(APIHolder.allProviders.withLock { provider in APIHolder.allProviders })
+        assertFalse(APIHolder.apis.withLock { provider in APIHolder.apis })
     }
 
     @Test
