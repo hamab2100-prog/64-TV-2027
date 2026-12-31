@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Offset
@@ -1148,46 +1149,60 @@ private fun PosterCardItem(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    Box(
-        modifier = modifier
-            .aspectRatio(2f / 3f)
-            .clip(RoundedCornerShape(10.dp))
-            .background(AppSurface)
-            .border(1.dp, AppBorder.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            .tvFocus(
-                shape = RoundedCornerShape(10.dp),
-                scaleFactor = 1.06f,
-                focusedBorderColor = AppAccentGold,
-                focusedBorderWidth = 2.dp
-            )
-            .clickable(onClick = onClick)
-    ) {
-        if (media.posterUrl.isNotBlank()) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(media.posterUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = media.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = media.title,
-                    color = AppTextPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+    Column(modifier = modifier.widthIn(min = 112.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(9.dp))
+                .background(AppSurface)
+                .border(1.dp, AppBorder.copy(alpha = 0.42f), RoundedCornerShape(9.dp))
+                .tvFocus(
+                    shape = RoundedCornerShape(9.dp),
+                    scaleFactor = 1.085f,
+                    focusedBorderColor = AppAccentGold,
+                    focusedBorderWidth = 1.8.dp,
+                    elevationDp = 14.dp
                 )
+                .clickable(onClick = onClick)
+        ) {
+            if (media.posterUrl.isNotBlank()) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context).data(media.posterUrl).crossfade(true).build(),
+                    contentDescription = media.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+                    Text(media.title, color = AppTextPrimary, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 3)
+                }
+            }
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(54.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f))))
+            )
+            Text(
+                text = media.title,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 7.dp, vertical = 6.dp)
+            )
+        }
+        if (media.posterUrl.isNotBlank()) {
+            Box(
+                Modifier.fillMaxWidth().height(27.dp).clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
+            ) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context).data(media.posterUrl).build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleY = -1f; alpha = 0.20f }
+                )
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, AppBgDeep))))
             }
         }
     }
