@@ -802,7 +802,7 @@ fun DashboardScreen(
 
                 Text(
                     text = if (isArabic) "صلاحية الباقة : لا منتهي" else "Subscription Validity: Unlimited",
-                    color = Color(0xFFA6A3A4),
+                    color = Color(0xFFB8B1D0),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -830,7 +830,7 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF020303).copy(alpha = 0.98f))
+                    .background(Color(0xFF0E0728).copy(alpha = 0.98f))
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -905,8 +905,8 @@ fun DashboardScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF020303))
-                                .border(1.dp, Color(0xFF58544B), RoundedCornerShape(12.dp))
+                                .background(Color(0xFF0E0728))
+                                .border(1.dp, Color(0xFF514477), RoundedCornerShape(12.dp))
                                 .padding(8.dp)
                         ) {
                             if (searchTempQuery.isEmpty()) {
@@ -949,7 +949,7 @@ fun DashboardScreen(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(Color.White.copy(alpha = 0.05f))
-                                                .border(0.5.dp, Color(0xFF58544B), RoundedCornerShape(8.dp))
+                                                .border(0.5.dp, Color(0xFF514477), RoundedCornerShape(8.dp))
                                                 .clickable {
                                                     viewModel.setNowPlaying(channel)
                                                     viewModel.setSearchActive(false)
@@ -977,7 +977,7 @@ fun DashboardScreen(
                                                     modifier = Modifier
                                                         .size(36.dp)
                                                         .clip(RoundedCornerShape(4.dp))
-                                                        .background(Color(0xFF17110D)),
+                                                        .background(Color(0xFF171033)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
@@ -1362,7 +1362,7 @@ private fun LiveChannelPreviewCard(
                     .padding(4.dp)
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFB30201))
+                    .background(Color(0xFF8065D8))
             )
         }
 
@@ -1498,7 +1498,7 @@ private fun HomeSideNavigationRail(
         modifier = Modifier
             .width(154.dp)
             .fillMaxHeight()
-            .background(Color(0xFF020303))
+            .background(Color(0xFF0E0728))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1528,8 +1528,8 @@ private fun SideNavigationItem(
             .fillMaxWidth()
             .heightIn(min = 54.dp)
             .clip(shape)
-            .background(if (selected) Color(0xFF17110D) else Color.Transparent)
-            .tvFocus(shape = shape, scaleFactor = 1.025f, focusedBorderColor = Color(0xFFA6A3A4))
+            .background(if (selected) Color(0xFF171033) else Color.Transparent)
+            .tvFocus(shape = shape, scaleFactor = 1.025f, focusedBorderColor = Color(0xFFB8B1D0))
             .clickable(onClick = onClick)
             .testTag(tag)
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1539,12 +1539,12 @@ private fun SideNavigationItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) Color.White else Color(0xFFA6A3A4),
+            tint = if (selected) Color.White else Color(0xFFB8B1D0),
             modifier = Modifier.size(23.dp)
         )
         Text(
             text = label,
-            color = if (selected) Color.White else Color(0xFFA6A3A4),
+            color = if (selected) Color.White else Color(0xFFB8B1D0),
             fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
@@ -1714,8 +1714,8 @@ fun RightActionBlock(
             .fillMaxWidth()
             .height(52.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF020303).copy(alpha = 0.4f))
-            .tvFocus(shape = RoundedCornerShape(8.dp), unfocusedBorderColor = Color(0xFF58544B), unfocusedBorderWidth = 1.dp)
+            .background(Color(0xFF0E0728).copy(alpha = 0.4f))
+            .tvFocus(shape = RoundedCornerShape(8.dp), unfocusedBorderColor = Color(0xFF514477), unfocusedBorderWidth = 1.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1748,8 +1748,8 @@ fun IconButtonLayout(
     label: String,
     tag: String = "",
     containerColor: Color = Color.White,
-    borderColor: Color = Color(0xFF58544B),
-    tint: Color = Color(0xFFE8E8E8),
+    borderColor: Color = Color(0xFF514477),
+    tint: Color = Color(0xFFF5F2FF),
     onClick: () -> Unit
 ) {
     Box(
