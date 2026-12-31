@@ -52,6 +52,10 @@ import com.example.data.LiveAddonSection
 import com.example.data.PlaylistItem
 import com.example.ui.theme.tvFocus
 import com.example.ui.theme.CinemaAccentWarm
+import com.example.ui.theme.CinemaBackground
+import com.example.ui.theme.CinemaBorder
+import com.example.ui.theme.CinemaText
+import com.example.ui.theme.CinemaSurfaceWarm
 import com.example.ui.theme.CinemaSurface
 import com.example.ui.theme.CinemaTextMuted
 import com.example.ui.components.cinematicParallaxFocus
