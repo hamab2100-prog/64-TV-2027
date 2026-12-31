@@ -218,7 +218,7 @@ internal fun AdminSubscribersScreen(
             verticalAlignment = Alignment.Top
         ) {
             Card(
-                modifier = Modifier.weight(0.95f),
+                modifier = Modifier.adminSectionMotion().weight(0.95f),
                 colors = CardDefaults.cardColors(containerColor = SubscriberSurface),
                 border = BorderStroke(1.dp, SubscriberGold.copy(alpha = 0.25f)),
                 shape = RoundedCornerShape(16.dp)
@@ -324,7 +324,7 @@ internal fun AdminSubscribersScreen(
             }
 
             Card(
-                modifier = Modifier.weight(1.35f),
+                modifier = Modifier.adminSectionMotion().weight(1.35f),
                 colors = CardDefaults.cardColors(containerColor = SubscriberSurface),
                 border = BorderStroke(1.dp, SubscriberGold.copy(alpha = 0.25f)),
                 shape = RoundedCornerShape(16.dp)
@@ -397,7 +397,7 @@ internal fun AdminSubscribersScreen(
         }
 
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = SubscriberSurface),
             border = BorderStroke(1.dp, SubscriberGold.copy(alpha = 0.2f)),
             shape = RoundedCornerShape(16.dp)
