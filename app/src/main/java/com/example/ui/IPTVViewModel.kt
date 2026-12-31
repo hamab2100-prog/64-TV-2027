@@ -682,7 +682,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         "لا توجد إضافة بث مباشر (CS3) مفعّلة حالياً. تم بدء مزامنة إضافات الأفلام/المسلسلات."
                     }
-                    pluginHost.syncEnabledPlugins()
+                    pluginHost.syncEnabledPluginsAndAwait()
                     lastPlaylistSyncMs = System.currentTimeMillis()
                     if (enabledLivePlugins.isNotEmpty()) {
                         _syncStatus.value = ""
