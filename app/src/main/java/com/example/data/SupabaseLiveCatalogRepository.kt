@@ -17,6 +17,14 @@ data class SupabaseLiveCatalog(
     val groups: List<String>
 )
 
+data class AdminManagedLiveChannel(
+    val id: String,
+    val title: String,
+    val categoryName: String,
+    val isActive: Boolean,
+    val isPublished: Boolean
+)
+
 data class LiveCatalogIngestItem(
     val pluginId: String,
     val itemUrl: String,
@@ -49,6 +57,78 @@ class SupabaseLiveCatalogRepository {
 
     private val baseUrl = SupabaseAdminAuthRepository.PROJECT_URL.trimEnd('/')
     private val apiKey = SupabaseAdminAuthRepository.PUBLISHABLE_KEY
+
+
+    suspend fun fetchAdminChannels(accessToken: String): Result<List<AdminManagedLiveChannel>> = withContext(Dispatchers.IO) {
+        try {
+            require(accessToken.isNotBlank()) { "جلسة المدير غير متاحة." }
+            val payload = JSONObject().put("action", "live_channels.list").put("payload", JSONObject())
+            val request = Request.Builder()
+                .url("$baseUrl/functions/v1/admin-api")
+                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .header("apikey", apiKey)
+                .header("Authorization", "Bearer $accessToken")
+                .header("Content-Type", "application/json")
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IOException("تعذر تحميل إدارة القنوات (HTTP ${response.code}).")
+                val root = JSONObject(body)
+                if (!root.optBoolean("ok")) throw IOException("رفض Supabase تحميل قائمة القنوات.")
+                val array = root.optJSONArray("data") ?: org.json.JSONArray()
+                val channels = ArrayList<AdminManagedLiveChannel>(array.length())
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val id = item.optString("id").trim()
+                    val title = item.optString("title").trim()
+                    if (id.isBlank() || title.isBlank()) continue
+                    channels.add(AdminManagedLiveChannel(
+                        id = id,
+                        title = title,
+                        categoryName = item.optString("category_name").ifBlank { "قنوات أخرى" },
+                        isActive = item.optBoolean("is_active", true),
+                        isPublished = item.optBoolean("is_published", true)
+                    ))
+                }
+                Result.success(channels)
+            }
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    suspend fun setAdminChannelVisibility(
+        channelId: String,
+        visible: Boolean,
+        accessToken: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            require(accessToken.isNotBlank()) { "جلسة المدير غير متاحة." }
+            require(channelId.matches(Regex("[0-9a-fA-F-]{36}"))) { "مرجع القناة غير صالح." }
+            val payload = JSONObject()
+                .put("action", "live_channels.set_status")
+                .put("payload", JSONObject()
+                    .put("channel_id", channelId)
+                    .put("is_active", visible)
+                    .put("is_published", visible))
+            val request = Request.Builder()
+                .url("$baseUrl/functions/v1/admin-api")
+                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .header("apikey", apiKey)
+                .header("Authorization", "Bearer $accessToken")
+                .header("Content-Type", "application/json")
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IOException("تعذر حفظ ظهور القناة في Supabase (HTTP ${response.code}).")
+                val root = JSONObject(body)
+                if (!root.optBoolean("ok")) throw IOException("رفض Supabase تحديث حالة القناة.")
+                Result.success(Unit)
+            }
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
 
     suspend fun fetchCatalog(): Result<SupabaseLiveCatalog> = withContext(Dispatchers.IO) {
         try {
