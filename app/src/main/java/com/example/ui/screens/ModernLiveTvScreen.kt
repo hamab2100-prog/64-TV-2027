@@ -49,6 +49,7 @@ import com.example.ui.IPTVViewModel
 import com.example.ui.components.CloudStreamNativePlayer
 import com.example.ui.theme.tvFocus
 
+// The mini/fullscreen surface is measured once and resized in-place to retain the same player instance.
 private val LiveBg = Color(0xFF090B0D)
 private val LivePanel = Color(0xFF151719)
 private val LivePanelSoft = Color(0xFF1D2022)
