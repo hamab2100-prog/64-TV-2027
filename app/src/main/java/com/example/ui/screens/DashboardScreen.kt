@@ -1293,7 +1293,7 @@ private fun CinematicMediaCarousel(
                         // Only move the lazy viewport; never steal focus back to a stale index.
                         listState.animateScrollToItem(
                             index = focusedIndex,
-                            scrollOffset = -((maxWidth - cardWidth) / 2).roundToPx()
+                            scrollOffset = 0
                         )
                     }
                 }
