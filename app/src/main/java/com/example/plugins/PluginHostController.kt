@@ -1039,8 +1039,31 @@ class PluginHostController(private val appContext: Context) {
             url = encodeRef(pluginId, itemUrl, isEpisode = false),
             logoUrl = posterUrl,
             category = cat,
-            groupName = categoryName.ifBlank { "قنوات أخرى" }
+            groupName = if (section == PluginSectionKey.LIVE) {
+                inferLiveChannelBundle(title, categoryName)
+            } else {
+                categoryName.ifBlank { "قنوات أخرى" }
+            }
         )
+    }
+
+    private fun inferLiveChannelBundle(title: String, sourceCategory: String): String {
+        val text = "$title $sourceCategory".trim().lowercase()
+        return when {
+            Regex("""\bbein(?:\s*[-._]?\s*sports?)?\b|beinsports|بي\s*إن|بين\s*سبورت""").containsMatchIn(text) ->
+                "beIN SPORTS"
+            Regex("""\bmbc(?:\s*\d+)?\b|إم\s*بي\s*سي|ام\s*بي\s*سي""").containsMatchIn(text) ->
+                "MBC"
+            Regex("""الجزائرية|الجزائر|algeria|algerie|entv|canal\s*alg[eé]rie|الشروق|النهار|البلاد|الهداف|سميرة|الأمازيغية""").containsMatchIn(text) ->
+                "القنوات الجزائرية"
+            Regex("""\b(ssc|abu\s*dhabi\s*sports?|alkass|الكأس|أبوظبي الرياضية|الرياضية)\b|قنوات رياضية|sports?""").containsMatchIn(text) ->
+                "قنوات رياضية أخرى"
+            Regex("""\b(arabia|arab)\b|العربية""").containsMatchIn(text) ->
+                "قنوات عربية أخرى"
+            sourceCategory.isBlank() || sourceCategory.equals("default", true) ->
+                "قنوات أخرى"
+            else -> sourceCategory.trim()
+        }
     }
 
     private fun PluginCatalogItem.toMediaModel(): MediaModel {
