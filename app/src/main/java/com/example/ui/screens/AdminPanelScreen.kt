@@ -183,8 +183,11 @@ fun AdminPanelScreen(
         }
     }
 
+    // One back action always leaves the Admin Room, regardless of the selected admin section.
     BackHandler(enabled = !showAddonsScreen) {
-        if (activeTab != null) activeTab = null else onBack()
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        onBack()
     }
 
     if (!isUserAdmin) {
@@ -326,7 +329,7 @@ fun AdminPanelScreen(
                     onClick = {
                         focusManager.clearFocus()
                         keyboardController?.hide()
-                        if (activeTab != null) activeTab = null else onBack()
+                        onBack()
                     },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
