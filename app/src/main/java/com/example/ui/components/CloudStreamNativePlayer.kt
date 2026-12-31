@@ -105,14 +105,14 @@ fun CloudStreamNativePlayer(
                             DropdownMenuItem(text = { Text("تلقائي") }, onClick = {
                                 selectedHeight = null
                                 activeLink = qualityLinks.firstOrNull() ?: resolvedLink
-                                selectedServer = 0
+                                selectedQualityIndex = 0
                                 qualityMenuExpanded = false
                             })
-                            serverLinks.forEachIndexed { index, quality ->
+                            qualityLinks.forEachIndexed { index, quality ->
                                 val label = qualityLabel(quality, index)
-                                DropdownMenuItem(text = { Text(label + if (index == selectedServer) " ✓" else "") }, onClick = {
+                                DropdownMenuItem(text = { Text(label + if (index == selectedQualityIndex) " ✓" else "") }, onClick = {
                                     activeLink = quality
-                                    selectedServer = index
+                                    selectedQualityIndex = index
                                     selectedHeight = null
                                     qualityMenuExpanded = false
                                 })
