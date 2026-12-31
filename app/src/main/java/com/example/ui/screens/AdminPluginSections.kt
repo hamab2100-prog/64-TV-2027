@@ -38,13 +38,13 @@ import com.sixtyfourtv.cloudstream.runtime.RegisteredPluginRecord
 import com.sixtyfourtv.cloudstream.runtime.SecurityDecision
 import java.util.Locale
 
-internal val AdminBgBlack = Color(0xFF07080B)
-internal val AdminSurfaceDark = Color(0xFF111319)
-internal val AdminSurfaceElevated = Color(0xFF1A1D26)
-internal val AdminBorderDark = Color(0xFF2B2F3D)
-internal val AdminGold = Color(0xFFFFD700)
-internal val AdminGoldSoft = Color(0x28FFD700)
-internal val AdminTextMuted = Color(0xFFA7AEC0)
+internal val AdminBgBlack = AdminPalette.Background
+internal val AdminSurfaceDark = AdminPalette.Surface
+internal val AdminSurfaceElevated = AdminPalette.SurfaceElevated
+internal val AdminBorderDark = AdminPalette.BorderSubtle
+internal val AdminGold = AdminPalette.AccentRed
+internal val AdminGoldSoft = AdminPalette.AccentRedSoft
+internal val AdminTextMuted = AdminPalette.TextMuted
 internal val AdminSuccessGreen = Color(0xFF2DD47E)
 internal val AdminDangerRed = Color(0xFFFF5A5F)
 internal val AdminWarningAmber = Color(0xFFFFB020)
@@ -99,7 +99,7 @@ internal fun AdminUploadCs3Section(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .tvFocus(shape = RoundedCornerShape(12.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
                         .testTag("admin_pick_cs3_button")
                 ) {
                     if (isBusy) {
