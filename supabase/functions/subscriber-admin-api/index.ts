@@ -259,6 +259,26 @@ Deno.serve(async (req: Request) => {
       return reply(200, { ok: true, account: safeAccount(data) });
     }
 
+    if (action === "accounts.delete") {
+      const userId = String(payload.user_id ?? "").trim();
+      if (!userId) return reply(400, { ok: false, error: "account_not_found" });
+      const { data: account, error: lookupError } = await db.from("subscriber_accounts")
+        .select("username").eq("user_id", userId).maybeSingle();
+      if (lookupError || !account) return reply(404, { ok: false, error: "account_not_found" });
+
+      // Removing the Auth identity cascades to subscriber account, sessions and entitlements.
+      const { error: deleteError } = await db.auth.admin.deleteUser(userId);
+      if (deleteError) return reply(503, { ok: false, error: "account_delete_failed" });
+
+      await db.rpc("log_64tv_security_event", {
+        p_actor_id: userData.user.id,
+        p_action: "subscriber.account.delete",
+        p_reason: "username=" + String(account.username),
+        p_role: role,
+      });
+      return reply(200, { ok: true });
+    }
+
     if (action === "accounts.set_content") {
       const userId = String(payload.user_id ?? "");
       const liveIds = stringArray(payload.live_channel_ids ?? []);
