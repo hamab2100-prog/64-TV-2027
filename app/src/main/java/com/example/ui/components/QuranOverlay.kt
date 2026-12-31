@@ -348,12 +348,7 @@ fun QuranOverlay(
     fun setSpeed(speed: Float) {
         playbackSpeed = speed
         try {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                mediaPlayer?.let { mp ->
-                    val params = mp.playbackParams
-                    mp.setPlaybackParameters(PlaybackParameters(speed))
-                }
-            }
+            mediaPlayer?.setPlaybackParameters(PlaybackParameters(speed))
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -1293,7 +1288,7 @@ fun QuranOverlay(
                                                 mp.pause()
                                                 isPlaying = false
                                             } else {
-                                                mp.start()
+                                                mp.play()
                                                 isPlaying = true
                                             }
                                         } else {
