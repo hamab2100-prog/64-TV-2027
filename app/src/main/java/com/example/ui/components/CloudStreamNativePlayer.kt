@@ -132,6 +132,7 @@ private fun parsePlayerServers(link: LabStreamLink): List<LabStreamLink> {
     return segments.mapIndexed { index, segment ->
         val url = segment.substringBefore('|').trim()
         val headerText = segment.substringAfter('|', "")
+        var candidateQuality = link.quality
         val headers = linkedMapOf<String, String>().apply {
             putAll(link.headers)
             headerText.split('&').forEach { pair ->
@@ -139,11 +140,22 @@ private fun parsePlayerServers(link: LabStreamLink): List<LabStreamLink> {
                 if (separator > 0) {
                     val key = runCatching { URLDecoder.decode(pair.substring(0, separator), "UTF-8") }.getOrDefault(pair.substring(0, separator))
                     val value = runCatching { URLDecoder.decode(pair.substring(separator + 1), "UTF-8") }.getOrDefault(pair.substring(separator + 1))
-                    if (key.isNotBlank() && value.isNotBlank()) put(key, value)
+                    if (key.equals("64TV-Quality", ignoreCase = true)) {
+                        candidateQuality = value.toIntOrNull() ?: candidateQuality
+                    } else if (key.isNotBlank() && value.isNotBlank()) {
+                        put(key, value)
+                    }
                 }
             }
         }
-        link.copy(id = link.id + ":quality:" + (index + 1), label = qualityLabel(link.copy(url = url), index), url = url, headers = headers,
-            referer = headers.entries.firstOrNull { it.key.equals("referer", true) }?.value ?: link.referer)
+        val candidate = link.copy(url = url, quality = candidateQuality)
+        link.copy(
+            id = link.id + ":quality:" + (index + 1),
+            label = qualityLabel(candidate, index),
+            quality = candidateQuality,
+            url = url,
+            headers = headers,
+            referer = headers.entries.firstOrNull { it.key.equals("referer", true) }?.value ?: link.referer
+        )
     }.distinctBy { it.url }
 }
