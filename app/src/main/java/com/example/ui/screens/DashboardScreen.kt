@@ -345,7 +345,7 @@ fun DashboardScreen(
                 HomeRailAction(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
                 HomeRailAction(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
                 HomeRailAction(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
-                HomeRailAction(Icons.Default.MenuBook, if (isArabic) "قرآن" else "Quran", currentCategory.equals("QURAN", true)) { onNavigateToCategory("QURAN") }
+                HomeRailAction(Icons.Default.MenuBook, if (isArabic) "قرآن" else "Quran", currentCategory.equals("QURAN", true)) { showMatchesOverlay = true }
             }
             Column(modifier = Modifier.fillMaxSize().weight(1f)) {
             // Reference layout: cinematic feature panel followed by independently scrolling content rows.
@@ -675,7 +675,7 @@ fun DashboardScreen(
                         onMovies = { onNavigateToCategory("MOVIE") },
                         onSeries = { onNavigateToCategory("SERIES") },
                         onLive = { onNavigateToCategory("LIVE") },
-                        onQuran = { onNavigateToCategory("QURAN") }
+                        onQuran = { showMatchesOverlay = true }
                     )
                 }
                 item(key = "latest_movies_row") {
