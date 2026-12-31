@@ -47,6 +47,7 @@ import com.example.data.ChannelAutoClassifier
 import com.example.data.LiveAddonSection
 import com.example.data.PlaylistItem
 import com.example.ui.theme.tvFocus
+import com.example.ui.components.cinematicParallaxFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1093,6 +1094,7 @@ private fun ChannelRowCard(
             .onFocusChanged { state ->
                 isFocused = state.isFocused
             }
+            .cinematicParallaxFocus(isFocused, scale = 1.045f, liftDp = 3f)
             .clickable { onClick() },
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = activeBg),
