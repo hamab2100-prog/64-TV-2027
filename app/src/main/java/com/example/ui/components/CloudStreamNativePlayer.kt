@@ -60,8 +60,8 @@ fun CloudStreamNativePlayer(
     var qualityMenuExpanded by remember { mutableStateOf(false) }
     var settingsMenuExpanded by remember { mutableStateOf(false) }
     var aspectMenuExpanded by remember { mutableStateOf(false) }
-    val qualityLinks = remember(resolvedLink) { parsePlayerQualities(resolvedLink) }
-    var activeLink by remember(item.id, resolvedLink.url) { mutableStateOf(serverLinks.firstOrNull() ?: resolvedLink) }
+    val qualityLinks = remember(resolvedLink) { parsePlayerServers(resolvedLink) }
+    var activeLink by remember(item.id, resolvedLink.url) { mutableStateOf(qualityLinks.firstOrNull() ?: resolvedLink) }
     var selectedQualityIndex by remember(item.id, resolvedLink.url) { mutableStateOf(0) }
     var resizeMode by remember(item.id) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL) }
     var controlsVisible by remember(item.id) { mutableStateOf(true) }
@@ -99,12 +99,12 @@ fun CloudStreamNativePlayer(
                         TextButton(onClick = { qualityMenuExpanded = true }) {
                             Icon(Icons.Default.HighQuality, contentDescription = null, tint = Color.White)
                             Spacer(Modifier.width(6.dp))
-                            Text(if (selectedHeight != null) "${selectedHeight}p" else qualityLabel(activeLink, selectedServer), color = Color.White)
+                            Text(if (selectedHeight != null) "${selectedHeight}p" else qualityLabel(activeLink, selectedQualityIndex), color = Color.White)
                         }
                         DropdownMenu(expanded = qualityMenuExpanded, onDismissRequest = { qualityMenuExpanded = false }) {
                             DropdownMenuItem(text = { Text("تلقائي") }, onClick = {
                                 selectedHeight = null
-                                activeLink = serverLinks.firstOrNull() ?: resolvedLink
+                                activeLink = qualityLinks.firstOrNull() ?: resolvedLink
                                 selectedServer = 0
                                 qualityMenuExpanded = false
                             })
