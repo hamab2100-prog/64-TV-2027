@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Settings
 import java.net.URLDecoder
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
@@ -57,12 +58,13 @@ fun CloudStreamNativePlayer(
     var availableHeights by remember(item.id, resolvedLink.url) { mutableStateOf(emptyList<Int>()) }
     var selectedHeight by remember(item.id, resolvedLink.url) { mutableStateOf<Int?>(null) }
     var qualityMenuExpanded by remember { mutableStateOf(false) }
-    var serverMenuExpanded by remember { mutableStateOf(false) }
+    var settingsMenuExpanded by remember { mutableStateOf(false) }
     var aspectMenuExpanded by remember { mutableStateOf(false) }
     val serverLinks = remember(resolvedLink) { parsePlayerServers(resolvedLink) }
     var activeLink by remember(item.id, resolvedLink.url) { mutableStateOf(serverLinks.firstOrNull() ?: resolvedLink) }
     var selectedServer by remember(item.id, resolvedLink.url) { mutableStateOf(0) }
-    var resizeMode by remember(item.id) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var resizeMode by remember(item.id) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL) }
+    var controlsVisible by remember(item.id) { mutableStateOf(true) }
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
         val density = LocalDensity.current
         val screenWidthPx = with(density) { maxWidth.roundToPx() }
@@ -78,52 +80,74 @@ fun CloudStreamNativePlayer(
                 modifier = Modifier.fillMaxSize(),
                 selectedVideoHeight = selectedHeight,
                 resizeMode = resizeMode,
-                onAvailableVideoHeights = { availableHeights = it }
+                onAvailableVideoHeights = { availableHeights = it },
+                onControllerVisibilityChanged = { controlsVisible = it }
             )
-            Row(
-                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
-                    .background(Color.Black.copy(alpha = 0.58f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Box {
-                    IconButton(onClick = { qualityMenuExpanded = true }, enabled = availableHeights.isNotEmpty()) {
-                        Icon(Icons.Default.HighQuality, contentDescription = "تغيير الجودة", tint = if (availableHeights.isNotEmpty()) Color.White else Color.Gray)
-                    }
-                    DropdownMenu(expanded = qualityMenuExpanded, onDismissRequest = { qualityMenuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("تلقائي") }, onClick = { selectedHeight = null; qualityMenuExpanded = false })
-                        availableHeights.forEach { height ->
-                            DropdownMenuItem(text = { Text("${height}p") }, onClick = { selectedHeight = height; qualityMenuExpanded = false })
+            if (controlsVisible) {
+                Row(
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 58.dp)
+                        .background(Color.Black.copy(alpha = 0.72f), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box {
+                        TextButton(onClick = { qualityMenuExpanded = true }) {
+                            Icon(Icons.Default.HighQuality, contentDescription = null, tint = Color.White)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (selectedHeight != null) "${selectedHeight}p" else "الجودة", color = Color.White)
                         }
-                    }
-                }
-                Box {
-                    IconButton(onClick = { serverMenuExpanded = true }) {
-                        Icon(Icons.Default.Dns, contentDescription = "تغيير السيرفر", tint = Color.White)
-                    }
-                    DropdownMenu(expanded = serverMenuExpanded, onDismissRequest = { serverMenuExpanded = false }) {
-                        if (serverLinks.size <= 1) {
-                            DropdownMenuItem(enabled = false, text = { Text("لا توجد سيرفرات بديلة") }, onClick = {})
-                        }
-                        serverLinks.forEachIndexed { index, server ->
-                            DropdownMenuItem(text = { Text("السيرفر ${index + 1}" + if (index == selectedServer) " ✓" else "") }, onClick = {
-                                selectedServer = index
-                                activeLink = server
-                                serverMenuExpanded = false
+                        DropdownMenu(expanded = qualityMenuExpanded, onDismissRequest = { qualityMenuExpanded = false }) {
+                            DropdownMenuItem(text = { Text("تلقائي") }, onClick = {
+                                selectedHeight = null
+                                activeLink = serverLinks.firstOrNull() ?: resolvedLink
+                                selectedServer = 0
+                                qualityMenuExpanded = false
                             })
+                            serverLinks.forEachIndexed { index, quality ->
+                                val label = qualityLabel(quality, index)
+                                DropdownMenuItem(text = { Text(label + if (index == selectedServer) " ✓" else "") }, onClick = {
+                                    activeLink = quality
+                                    selectedServer = index
+                                    selectedHeight = null
+                                    qualityMenuExpanded = false
+                                })
+                            }
+                            availableHeights.forEach { height ->
+                                DropdownMenuItem(text = { Text("${height}p · مسار الفيديو") }, onClick = {
+                                    selectedHeight = height
+                                    qualityMenuExpanded = false
+                                })
+                            }
                         }
                     }
-                }
-                Box {
-                    IconButton(onClick = { aspectMenuExpanded = true }) {
-                        Icon(Icons.Default.AspectRatio, contentDescription = "أبعاد العرض", tint = Color.White)
+                    Box {
+                        IconButton(onClick = { aspectMenuExpanded = true }) {
+                            Icon(Icons.Default.AspectRatio, contentDescription = "أبعاد العرض", tint = Color.White)
+                        }
+                        DropdownMenu(expanded = aspectMenuExpanded, onDismissRequest = { aspectMenuExpanded = false }) {
+                            DropdownMenuItem(text = { Text("ملء الإطار · افتراضي") }, onClick = {
+                                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                aspectMenuExpanded = false
+                            })
+                            DropdownMenuItem(text = { Text("ملاءمة كاملة") }, onClick = {
+                                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                aspectMenuExpanded = false
+                            })
+                            DropdownMenuItem(text = { Text("تكبير مع قص") }, onClick = {
+                                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                aspectMenuExpanded = false
+                            })
+                            DropdownMenuItem(enabled = false, text = { Text("أبعاد الإطار: ${screenWidthPx} × ${screenHeightPx} px") }, onClick = {})
+                        }
                     }
-                    DropdownMenu(expanded = aspectMenuExpanded, onDismissRequest = { aspectMenuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("ملاءمة تلقائية") }, onClick = { resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT; aspectMenuExpanded = false })
-                        DropdownMenuItem(text = { Text("ملء الإطار") }, onClick = { resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL; aspectMenuExpanded = false })
-                        DropdownMenuItem(text = { Text("تكبير مع قص") }, onClick = { resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM; aspectMenuExpanded = false })
-                        DropdownMenuItem(enabled = false, text = { Text("أبعاد الشاشة: ${screenWidthPx} × ${screenHeightPx} px") }, onClick = {})
+                    Box {
+                        IconButton(onClick = { settingsMenuExpanded = true }) {
+                            Icon(Icons.Default.Settings, contentDescription = "إعدادات المشغل", tint = Color.White)
+                        }
+                        DropdownMenu(expanded = settingsMenuExpanded, onDismissRequest = { settingsMenuExpanded = false }) {
+                            DropdownMenuItem(enabled = false, text = { Text("إعدادات الصوت من شريط المشغل") }, onClick = {})
+                        }
                     }
                 }
             }
@@ -131,6 +155,11 @@ fun CloudStreamNativePlayer(
     }
 }
 
+
+private fun qualityLabel(link: LabStreamLink, index: Int): String {
+    val match = Regex("(?i)(\\d{3,4})\\s*p?").find(link.label + " " + link.url)
+    return match?.groupValues?.getOrNull(1)?.let { it + "p" } ?: "جودة " + (index + 1)
+}
 
 private fun parsePlayerServers(link: LabStreamLink): List<LabStreamLink> {
     val segments = link.url.split(Regex("\\|(?=https?://)"))
@@ -151,7 +180,7 @@ private fun parsePlayerServers(link: LabStreamLink): List<LabStreamLink> {
                 }
             }
         }
-        link.copy(id = link.id + ":server:" + (index + 1), url = url, headers = headers,
+        link.copy(id = link.id + ":quality:" + (index + 1), label = qualityLabel(link.copy(url = url), index), url = url, headers = headers,
             referer = headers.entries.firstOrNull { it.key.equals("referer", true) }?.value ?: link.referer)
     }.distinctBy { it.url }
 }
