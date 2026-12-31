@@ -251,7 +251,7 @@ fun AdminAddonsScreen(
         Card(
             colors = CardDefaults.cardColors(containerColor = AdminPalette.Surface),
             border = BorderStroke(1.dp, gold.copy(alpha = 0.28f)),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.adminSectionMotion().fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
@@ -286,7 +286,7 @@ fun AdminAddonsScreen(
         Card(
             colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
             border = BorderStroke(1.dp, gold.copy(alpha = 0.35f)),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.adminSectionMotion().fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
