@@ -64,7 +64,7 @@ internal fun AdminUploadCs3Section(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
             border = BorderStroke(1.dp, AdminBorderDark),
             shape = RoundedCornerShape(16.dp)
@@ -186,7 +186,7 @@ internal fun AdminPluginLinksSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
             border = BorderStroke(1.dp, AdminBorderDark),
             shape = RoundedCornerShape(16.dp)
@@ -270,7 +270,7 @@ internal fun AdminPluginLinksSection(
             )
             repositories.forEach { repo ->
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
                     border = BorderStroke(1.dp, AdminBorderDark),
                     shape = RoundedCornerShape(14.dp)
@@ -436,7 +436,7 @@ private fun PluginManagementCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.adminSectionMotion().fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
         border = BorderStroke(1.dp, if (plugin.enabled) AdminGold.copy(alpha = 0.35f) else AdminBorderDark),
         shape = RoundedCornerShape(14.dp)
@@ -829,7 +829,7 @@ internal fun StatusBanner(message: String) {
 @Composable
 private fun EmptyPluginsCard(title: String, subtitle: String) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.adminSectionMotion().fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
         border = BorderStroke(1.dp, AdminBorderDark),
         shape = RoundedCornerShape(14.dp)
@@ -904,7 +904,7 @@ internal fun AdminLiveChannelsSection(
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
             border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.4f)),
             shape = RoundedCornerShape(18.dp)
@@ -983,7 +983,7 @@ internal fun AdminLiveChannelsSection(
                     val visibilityKey = channelVisibilityKey(channel.title)
                     val visible = visibilityByTitle[visibilityKey] ?: true
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
                         border = BorderStroke(1.dp, if (visible) AdminGold.copy(alpha = 0.28f) else AdminBorderDark),
                         shape = RoundedCornerShape(13.dp)
