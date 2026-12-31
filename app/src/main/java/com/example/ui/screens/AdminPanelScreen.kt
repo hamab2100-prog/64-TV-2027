@@ -306,7 +306,7 @@ fun AdminPanelScreen(
             .testTag("admin_panel_root")
     ) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-            colors = listOf(Color(0x44D6B25E), Color(0x181B2028), Color.Transparent),
+            colors = listOf(AdminPalette.AccentRedSoft, AdminPalette.SurfaceElevated.copy(alpha = 0.09f), Color.Transparent),
             radius = 1050f
         )))
         Column(
@@ -371,7 +371,7 @@ fun AdminPanelScreen(
                 metrics.forEach { (label, value, icon) ->
                     Card(
                         modifier = Modifier.weight(1f),
-                        colors = CardDefaults.cardColors(containerColor = Color(0x9911161D)),
+                        colors = CardDefaults.cardColors(containerColor = AdminPalette.Surface.copy(alpha = 0.60f)),
                         border = BorderStroke(1.dp, adminGold.copy(alpha = 0.18f)),
                         shape = RoundedCornerShape(16.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
@@ -730,7 +730,7 @@ fun AdminPanelScreen(
                     .widthIn(min = 126.dp, max = 154.dp)
                     .fillMaxHeight()
                     .background(
-                        color = Color(0x6611161D),
+                        color = AdminPalette.Surface.copy(alpha = 0.40f),
                         shape = RoundedCornerShape(16.dp)
                     )
                     .padding(horizontal = 6.dp, vertical = 8.dp),
@@ -765,7 +765,7 @@ fun AdminPanelScreen(
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.title,
-                                tint = if (selected) adminGold else Color(0xFFB8C0CA),
+                                tint = if (selected) adminGold else AdminPalette.TextMuted,
                                 modifier = Modifier.size(17.dp)
                             )
                             Text(
