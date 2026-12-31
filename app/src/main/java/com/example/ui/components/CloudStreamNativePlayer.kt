@@ -81,6 +81,8 @@ fun CloudStreamNativePlayer(
     item: PlaylistItem,
     playlist: List<PlaylistItem> = listOf(item),
     onChannelSelected: (PlaylistItem) -> Unit = {},
+    compact: Boolean = false,
+    onExpand: () -> Unit = {},
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -243,8 +245,14 @@ fun CloudStreamNativePlayer(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    IconButton(onClick = onClose, modifier = Modifier.clip(CircleShape).background(CinematicPanel)) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
+                    if (compact) {
+                        IconButton(onClick = onExpand, modifier = Modifier.clip(CircleShape).background(CinematicPanel)) {
+                            Icon(Icons.Default.Fullscreen, contentDescription = "ملء الشاشة", tint = Color.White)
+                        }
+                    } else {
+                        IconButton(onClick = onClose, modifier = Modifier.clip(CircleShape).background(CinematicPanel)) {
+                            Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
+                        }
                     }
                     Column(Modifier.weight(1f)) {
                         Text(item.title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
