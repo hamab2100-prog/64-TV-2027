@@ -572,7 +572,7 @@ fun AdminAddonsScreen(
                                 savedTotal += result.optJSONObject("result")?.optInt("saved") ?: 0
                                 synced++
                             }
-                            status = "اكتملت مزامنة جميع المستودعات المفعّلة: $synced مستودع، $savedTotal إضافة مكتشفة."
+                            status = "اكتملت مزامنة جميع المستودعات: $synced مستودع، $savedTotal إضافة مكتشفة."
                             refreshKey++
                         } catch (e: Exception) {
                             error = e.message ?: "تعذرت مزامنة المستودعات."
