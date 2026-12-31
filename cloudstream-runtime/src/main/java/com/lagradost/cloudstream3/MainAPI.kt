@@ -263,6 +263,12 @@ data class Episode(
     var runTime: Int? = null
 )
 
+interface IDownloadableMinimum {
+    val url: String
+    val referer: String
+    val headers: Map<String, String>
+}
+
 interface LoadResponse {
     var name: String
     var url: String
