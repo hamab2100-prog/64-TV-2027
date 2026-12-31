@@ -579,7 +579,13 @@ abstract class MainAPI {
     open val instantLinkLoading: Boolean = false
     open val hasChromecastSupport: Boolean = true
     open val hasDownloadSupport: Boolean = true
-    open var supportedTypes: Set<TvType> = setOf(TvType.Live, TvType.Movie, TvType.TvSeries)
+    open val usesWebView: Boolean = false
+    open val loadLinksTimeoutMs: Long? = null
+    open val getMainPageTimeoutMs: Long? = null
+    open val searchTimeoutMs: Long? = null
+    open val quickSearchTimeoutMs: Long? = null
+    open val loadTimeoutMs: Long? = null
+    open var supportedTypes: Set<TvType> = setOf(TvType.Movie, TvType.TvSeries, TvType.Cartoon, TvType.Anime, TvType.OVA)
     open val vpnStatus: VPNStatus = VPNStatus.None
     open val mainPage: List<MainPageData> = listOf(MainPageData("", "", false))
     var sourcePlugin: String? = null
