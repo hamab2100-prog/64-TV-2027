@@ -108,7 +108,7 @@ fun AdminAddonsScreen(
     BackHandler { onBack() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val gold = Color(0xFFA66131)
+    val gold = AdminPalette.AccentRed
     val client = remember(adminAccessToken, supabaseAnonKey) {
         adminAccessToken?.takeIf { it.isNotBlank() }?.let { SupabaseAdminCatalogClient(supabaseAnonKey, it) }
     }
@@ -226,10 +226,10 @@ fun AdminAddonsScreen(
         isLoading = false
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF020303)).verticalScroll(rememberScrollState()).padding(14.dp),
+    Column(Modifier.fillMaxSize().background(AdminPalette.Background).verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = onBack, modifier = Modifier.tvFocus(shape = RoundedCornerShape(10.dp))) {
+            IconButton(onClick = onBack, modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = gold)
             }
             Column(Modifier.weight(1f)) {
@@ -249,7 +249,7 @@ fun AdminAddonsScreen(
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111319)),
+            colors = CardDefaults.cardColors(containerColor = AdminPalette.Surface),
             border = BorderStroke(1.dp, gold.copy(alpha = 0.28f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -284,7 +284,7 @@ fun AdminAddonsScreen(
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D)),
+            colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
             border = BorderStroke(1.dp, gold.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -420,7 +420,7 @@ fun AdminAddonsScreen(
 
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D)),
-            border = BorderStroke(1.dp, Color(0xFF58544B).copy(alpha = 0.55f)),
+            border = BorderStroke(1.dp, AdminPalette.Border.copy(alpha = 0.55f)),
             shape = RoundedCornerShape(18.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
@@ -466,7 +466,7 @@ fun AdminAddonsScreen(
                 items(liveChannels, key = { it.id }) { channel ->
                     var categoryMenu by remember(channel.id) { mutableStateOf(false) }
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF512D1B)),
+                        colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceWarm),
                         border = BorderStroke(1.dp, Color(0xFF58544B).copy(alpha = 0.5f)),
                         shape = RoundedCornerShape(14.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
