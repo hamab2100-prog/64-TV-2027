@@ -666,9 +666,49 @@ fun DashboardScreen(
                     }
                 }
 
+                item(key = "category_tiles") {
+                    CategoryTilesRow(
+                        isArabic = isArabic,
+                        moviesImage = displayedMovies.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedMovies.firstOrNull()?.posterUrl.orEmpty() },
+                        seriesImage = displayedSeries.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedSeries.firstOrNull()?.posterUrl.orEmpty() },
+                        liveImage = mostWatchedChannels.firstOrNull()?.logoUrl.orEmpty(),
+                        onMovies = { onNavigateToCategory("MOVIE") },
+                        onSeries = { onNavigateToCategory("SERIES") },
+                        onLive = { onNavigateToCategory("LIVE") },
+                        onQuran = { onNavigateToCategory("QURAN") }
+                    )
+                }
+                item(key = "latest_movies_row") {
+                    CategoryRowWidget(
+                        title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
+                        items = displayedMovies.take(24),
+                        onItemClick = onOpenMediaDetails
+                    )
+                }
+                item(key = "latest_series_row") {
+                    CategoryRowWidget(
+                        title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
+                        items = displayedSeries.take(24),
+                        onItemClick = onOpenMediaDetails
+                    )
+                }
+                item(key = "popular_live_channels_row") {
+                    MostWatchedChannelsSection(
+                        title = if (isArabic) "القنوات المميزة" else "Featured Channels",
+                        seeAllLabel = if (isArabic) "عرض الكل" else "See All",
+                        emptyLabel = if (isArabic) "لا توجد قنوات متاحة حالياً" else "No channels available",
+                        channels = mostWatchedChannels,
+                        isPortrait = isPortrait,
+                        onSeeAll = { onNavigateToCategory("LIVE") },
+                        onChannelClick = { channel ->
+                            viewModel.setNowPlaying(channel)
+                            onNavigateToCategory("LIVE")
+                        }
+                    )
+                }
             }
 
-            // Portrait devices retain a compact bottom bar; TV/landscape uses the persistent text rail.
+            // The content catalog scrolls vertically; each shelf retains its own horizontal carousel.
             }
         }
 
@@ -1203,6 +1243,88 @@ private fun PosterCardItem(
                     modifier = Modifier.fillMaxSize().graphicsLayer { scaleY = -1f; alpha = 0.20f }
                 )
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, AppBgDeep))))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryTilesRow(
+    isArabic: Boolean,
+    moviesImage: String,
+    seriesImage: String,
+    liveImage: String,
+    onMovies: () -> Unit,
+    onSeries: () -> Unit,
+    onLive: () -> Unit,
+    onQuran: () -> Unit
+) {
+    val tiles = listOf(
+        Triple(if (isArabic) "الأفلام" else "MOVIES", moviesImage, Icons.Default.Movie),
+        Triple(if (isArabic) "المسلسلات" else "TV SHOWS", seriesImage, Icons.Default.Theaters),
+        Triple(if (isArabic) "البث المباشر" else "LIVE TV", liveImage, Icons.Default.LiveTv),
+        Triple(if (isArabic) "القرآن الكريم" else "QURAN", "", Icons.Default.MenuBook)
+    )
+    val actions = listOf(onMovies, onSeries, onLive, onQuran)
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+        Text(
+            text = if (isArabic) "استكشف الأقسام" else "EXPLORE CATEGORIES",
+            color = AppTextMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp,
+            modifier = Modifier.padding(start = 18.dp, bottom = 10.dp)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            itemsIndexed(tiles) { index, tile ->
+                val shape = RoundedCornerShape(12.dp)
+                Column(modifier = Modifier.width(178.dp)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(104.dp)
+                            .clip(shape)
+                            .background(AppSurface)
+                            .border(1.dp, AppBorder.copy(alpha = 0.7f), shape)
+                            .tvFocus(shape = shape, scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
+                            .clickable(onClick = actions[index])
+                    ) {
+                        if (tile.second.isNotBlank()) {
+                            AsyncImage(
+                                model = tile.second,
+                                contentDescription = tile.first,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(AppSurface, AppBgTop, AppAccentGold.copy(alpha = 0.18f)))))
+                        }
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.72f)))))
+                        Icon(tile.third, contentDescription = null, tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(21.dp))
+                        Text(
+                            tile.first,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.1.sp,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(11.dp)
+                        )
+                    }
+                    if (tile.second.isNotBlank()) {
+                        Box(Modifier.fillMaxWidth().height(23.dp).clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))) {
+                            AsyncImage(
+                                model = tile.second,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().graphicsLayer { scaleY = -1f; alpha = 0.17f }
+                            )
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, AppBgDeep))))
+                        }
+                    }
+                }
             }
         }
     }
