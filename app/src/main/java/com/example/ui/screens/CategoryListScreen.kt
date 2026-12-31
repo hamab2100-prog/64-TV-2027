@@ -696,6 +696,7 @@ fun CategoryListScreen(
                                                         .onFocusChanged { state ->
                                                             isFocused = state.isFocused
                                                         }
+                                                        .cinematicParallaxFocus(isFocused, scale = 1.035f, liftDp = 3f)
                                                         .clickable { viewModel.selectGroup(null) }
                                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -738,6 +739,7 @@ fun CategoryListScreen(
                                                         .onFocusChanged { state ->
                                                             isFocused = state.isFocused
                                                         }
+                                                        .cinematicParallaxFocus(isFocused, scale = 1.035f, liftDp = 3f)
                                                         .clickable { viewModel.selectGroup(groupName) }
                                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
