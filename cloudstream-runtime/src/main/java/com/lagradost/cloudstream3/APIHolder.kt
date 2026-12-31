@@ -78,7 +78,8 @@ object APIHolder {
         return allProviders.withLock {
             apis.withLock {
                 apiMap?.get(apiName)?.let { apis.getOrNull(it) }
-                    ?: allProviders.firstOrNull { it.name == apiName }
+                    ?: apis.firstOrNull { it.name.equals(apiName, ignoreCase = true) }
+                    ?: allProviders.firstOrNull { it.name.equals(apiName, ignoreCase = true) }
             }
         }
     }
