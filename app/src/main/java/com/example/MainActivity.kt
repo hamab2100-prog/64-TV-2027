@@ -427,6 +427,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val nowPlaying by viewModel.nowPlaying.collectAsState()
+                val nowPlayingStreamLink by viewModel.nowPlayingStreamLink.collectAsState()
 
                 // Dynamically manage immersive mode and system bars visibility
                 // Always force hiding the status/navigation system bars for full immersive cinematic display.
@@ -883,6 +884,7 @@ class MainActivity : ComponentActivity() {
                                 com.example.ui.components.CloudStreamNativePlayer(
                                     item = activeChannel,
                                     playlist = completeList,
+                                    streamLink = nowPlayingStreamLink,
                                     onChannelSelected = { nextChannel ->
                                         viewModel.setNowPlaying(nextChannel)
                                     },
