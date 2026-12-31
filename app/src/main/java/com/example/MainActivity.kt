@@ -733,13 +733,7 @@ class MainActivity : ComponentActivity() {
                                         addonSections = sectionAddons,
                                         pluginItems = sectionPluginItems,
                                         onRefreshAddons = {
-                                            viewModel.pluginHost.syncEnabledPlugins()
-                                            if (isSeriesRoute || !isMovieRoute) {
-                                                viewModel.loadAddonsForSection("series", forceRefresh = true)
-                                            }
-                                            if (isMovieRoute || !isSeriesRoute) {
-                                                viewModel.loadAddonsForSection("movies", forceRefresh = true)
-                                            }
+                                            viewModel.loadSelectedContentOnce(forceRefresh = true)
                                         },
                                         onRetryAddon = { addonId ->
                                             viewModel.retryAddonForSection(addonSectionKey, addonId)
