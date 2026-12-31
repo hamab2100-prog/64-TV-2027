@@ -1247,7 +1247,21 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                     ) to streamLink
                 }
             }
-        } catch (error: Exception) {
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (fatal: VirtualMachineError) {
+            throw fatal
+        } catch (fatal: ThreadDeath) {
+            throw fatal
+        } catch (error: Throwable) {
+            // CS3 providers can throw LinkageError/NoClassDefFoundError while resolving a
+            // channel. Convert plugin faults to a recoverable playback result instead of
+            // letting an uncaught Error terminate the Android process.
+            android.util.Log.e(
+                "IPTVViewModel",
+                "Live/plugin playback resolution failed safely: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}",
+                error
+            )
             Result.failure(error)
         }
     }
@@ -1268,6 +1282,20 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                         _livePreviewError.value =
                             "تعذر تجهيز معاينة القناة: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
                     }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (fatal: VirtualMachineError) {
+                throw fatal
+            } catch (fatal: ThreadDeath) {
+                throw fatal
+            } catch (error: Throwable) {
+                android.util.Log.e(
+                    "IPTVViewModel",
+                    "Live preview failed safely for ${item.title}: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}",
+                    error
+                )
+                _livePreviewError.value =
+                    "تعذر تجهيز القناة، لكن التطبيق سيبقى مفتوحاً: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
             } finally {
                 _isResolvingLivePreview.value = false
             }
