@@ -332,7 +332,7 @@ private fun LiveGroupCard(title: String, count: Int, onClick: () -> Unit, modifi
 @Composable
 private fun LiveChannelCard(item: PlaylistItem, selected: Boolean, onClick: () -> Unit, onDoubleClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember(item.id) { mutableStateOf(false) }
-    var lastTapAt by remember(item.id) { mutableLongStateOf(0L) }
+    var lastTapAt by remember(item.id) { mutableStateOf(0L) }
     Surface(
         onClick = {
             val now = android.os.SystemClock.elapsedRealtime()
