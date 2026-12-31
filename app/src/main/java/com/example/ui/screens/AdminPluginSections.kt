@@ -38,13 +38,13 @@ import com.sixtyfourtv.cloudstream.runtime.RegisteredPluginRecord
 import com.sixtyfourtv.cloudstream.runtime.SecurityDecision
 import java.util.Locale
 
-internal val AdminBgBlack = Color(0xFF07080B)
-internal val AdminSurfaceDark = Color(0xFF111319)
-internal val AdminSurfaceElevated = Color(0xFF1A1D26)
-internal val AdminBorderDark = Color(0xFF2B2F3D)
-internal val AdminGold = Color(0xFFFFD700)
-internal val AdminGoldSoft = Color(0x28FFD700)
-internal val AdminTextMuted = Color(0xFFA7AEC0)
+internal val AdminBgBlack = AdminPalette.Background
+internal val AdminSurfaceDark = AdminPalette.Surface
+internal val AdminSurfaceElevated = AdminPalette.SurfaceElevated
+internal val AdminBorderDark = AdminPalette.BorderSubtle
+internal val AdminGold = AdminPalette.AccentRed
+internal val AdminGoldSoft = AdminPalette.AccentRedSoft
+internal val AdminTextMuted = AdminPalette.TextMuted
 internal val AdminSuccessGreen = Color(0xFF2DD47E)
 internal val AdminDangerRed = Color(0xFFFF5A5F)
 internal val AdminWarningAmber = Color(0xFFFFB020)
@@ -64,7 +64,7 @@ internal fun AdminUploadCs3Section(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
             border = BorderStroke(1.dp, AdminBorderDark),
             shape = RoundedCornerShape(16.dp)
@@ -99,7 +99,7 @@ internal fun AdminUploadCs3Section(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .tvFocus(shape = RoundedCornerShape(12.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
                         .testTag("admin_pick_cs3_button")
                 ) {
                     if (isBusy) {
@@ -186,7 +186,7 @@ internal fun AdminPluginLinksSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
             border = BorderStroke(1.dp, AdminBorderDark),
             shape = RoundedCornerShape(16.dp)
@@ -244,7 +244,7 @@ internal fun AdminPluginLinksSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .tvFocus(shape = RoundedCornerShape(12.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
                         .testTag("admin_connect_plugin_url_btn")
                 ) {
                     if (isBusy) {
@@ -270,7 +270,7 @@ internal fun AdminPluginLinksSection(
             )
             repositories.forEach { repo ->
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
                     border = BorderStroke(1.dp, AdminBorderDark),
                     shape = RoundedCornerShape(14.dp)
@@ -308,7 +308,7 @@ internal fun AdminPluginLinksSection(
                                 enabled = !isBusy,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .tvFocus(shape = RoundedCornerShape(10.dp))
+                                    .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                     .testTag("admin_refresh_repo_${repo.repoUrl.hashCode()}")
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = "تحديث المستودع", tint = AdminGold)
@@ -318,7 +318,7 @@ internal fun AdminPluginLinksSection(
                                 enabled = !isBusy,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .tvFocus(shape = RoundedCornerShape(10.dp))
+                                    .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                     .testTag("admin_delete_repo_${repo.repoUrl.hashCode()}")
                             ) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "حذف المستودع", tint = AdminDangerRed)
@@ -365,7 +365,7 @@ internal fun AdminPluginLinksSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .tvFocus(shape = RoundedCornerShape(14.dp))
+                .tvDashboardFocus(shape = RoundedCornerShape(14.dp))
                 .testTag("admin_addons_card")
         ) {
             Row(
@@ -436,7 +436,7 @@ private fun PluginManagementCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.adminSectionMotion().fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
         border = BorderStroke(1.dp, if (plugin.enabled) AdminGold.copy(alpha = 0.35f) else AdminBorderDark),
         shape = RoundedCornerShape(14.dp)
@@ -610,7 +610,7 @@ private fun PluginManagementCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .tvFocus(shape = RoundedCornerShape(10.dp))
+                                    .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                     .semantics {
                                         contentDescription = "$label: ${if (isSelected) "مرتبط" else "غير مرتبط"}"
                                     }
@@ -640,7 +640,7 @@ private fun PluginManagementCard(
                             modifier = Modifier
                                 .align(Alignment.End)
                                 .heightIn(min = 48.dp)
-                                .tvFocus(shape = RoundedCornerShape(8.dp))
+                                .tvDashboardFocus(shape = RoundedCornerShape(8.dp))
                                 .testTag("admin_route_reset_${plugin.pluginId}")
                         ) {
                             Icon(Icons.Default.RestartAlt, contentDescription = null, tint = AdminGold, modifier = Modifier.size(16.dp))
@@ -702,7 +702,7 @@ private fun PluginManagementCard(
                         onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(safeDiag)) },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                             .testTag("admin_copy_diag_${plugin.pluginId}")
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = "نسخ التشخيص الآمن", tint = AdminGold)
@@ -733,7 +733,7 @@ private fun PluginManagementCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .tvFocus(shape = RoundedCornerShape(10.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                         .testTag("admin_approve_plugin_${plugin.pluginId}")
                 ) {
                     Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -781,7 +781,7 @@ private fun PluginManagementCard(
                         enabled = !isBusy,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = "إعادة المزامنة", tint = AdminGold)
                     }
@@ -791,7 +791,7 @@ private fun PluginManagementCard(
                     enabled = !isBusy,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .tvFocus(shape = RoundedCornerShape(10.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                         .testTag("admin_delete_plugin_${plugin.pluginId}")
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = "حذف الإضافة", tint = AdminDangerRed)
@@ -829,7 +829,7 @@ internal fun StatusBanner(message: String) {
 @Composable
 private fun EmptyPluginsCard(title: String, subtitle: String) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.adminSectionMotion().fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
         border = BorderStroke(1.dp, AdminBorderDark),
         shape = RoundedCornerShape(14.dp)
@@ -904,7 +904,7 @@ internal fun AdminLiveChannelsSection(
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AdminSurfaceDark),
             border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.4f)),
             shape = RoundedCornerShape(18.dp)
@@ -947,7 +947,7 @@ internal fun AdminLiveChannelsSection(
                                 selectedLabelColor = Color.Black,
                                 labelColor = AdminTextMuted
                             ),
-                            modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp))
+                            modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(999.dp))
                         )
                     }
                 }
@@ -955,13 +955,13 @@ internal fun AdminLiveChannelsSection(
                     OutlinedButton(
                         onClick = { applyFilteredVisibility(true) },
                         enabled = !isBusy && filtered.isNotEmpty(),
-                        modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
+                        modifier = Modifier.weight(1f).tvDashboardFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.7f))
                     ) { Text("إظهار المعروض", color = AdminGold, fontWeight = FontWeight.Bold) }
                     OutlinedButton(
                         onClick = { applyFilteredVisibility(false) },
                         enabled = !isBusy && filtered.isNotEmpty(),
-                        modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
+                        modifier = Modifier.weight(1f).tvDashboardFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminDangerRed.copy(alpha = 0.7f))
                     ) { Text("إخفاء المعروض", color = AdminDangerRed, fontWeight = FontWeight.Bold) }
                 }
@@ -983,7 +983,7 @@ internal fun AdminLiveChannelsSection(
                     val visibilityKey = channelVisibilityKey(channel.title)
                     val visible = visibilityByTitle[visibilityKey] ?: true
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = AdminSurfaceElevated),
                         border = BorderStroke(1.dp, if (visible) AdminGold.copy(alpha = 0.28f) else AdminBorderDark),
                         shape = RoundedCornerShape(13.dp)
@@ -1015,7 +1015,7 @@ internal fun AdminLiveChannelsSection(
                                     visibilityByTitle[visibilityKey] = it
                                 },
                                 enabled = !isBusy,
-                                modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp)).testTag("admin_channel_visibility_${channel.id}")
+                                modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(999.dp)).testTag("admin_channel_visibility_${channel.id}")
                             )
                         }
                     }

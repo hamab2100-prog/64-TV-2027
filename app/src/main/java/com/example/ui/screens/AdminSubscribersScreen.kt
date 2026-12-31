@@ -30,10 +30,10 @@ import com.example.data.SubscriberCatalog
 import com.example.data.SubscriberCatalogItem
 import kotlinx.coroutines.launch
 
-private val SubscriberGold = Color(0xFFD6B25E)
-private val SubscriberSurface = Color(0xFF11151B)
-private val SubscriberElevated = Color(0xFF1B2028)
-private val SubscriberMuted = Color(0xFFAAB2BE)
+private val SubscriberGold = AdminPalette.AccentRed
+private val SubscriberSurface = AdminPalette.Surface
+private val SubscriberElevated = AdminPalette.SurfaceElevated
+private val SubscriberMuted = AdminPalette.TextMuted
 
 private val subscriptionPlans = listOf(
     "month_1" to "شهر واحد",
@@ -218,7 +218,7 @@ internal fun AdminSubscribersScreen(
             verticalAlignment = Alignment.Top
         ) {
             Card(
-                modifier = Modifier.weight(0.95f),
+                modifier = Modifier.adminSectionMotion().weight(0.95f),
                 colors = CardDefaults.cardColors(containerColor = SubscriberSurface),
                 border = BorderStroke(1.dp, SubscriberGold.copy(alpha = 0.25f)),
                 shape = RoundedCornerShape(16.dp)
@@ -324,7 +324,7 @@ internal fun AdminSubscribersScreen(
             }
 
             Card(
-                modifier = Modifier.weight(1.35f),
+                modifier = Modifier.adminSectionMotion().weight(1.35f),
                 colors = CardDefaults.cardColors(containerColor = SubscriberSurface),
                 border = BorderStroke(1.dp, SubscriberGold.copy(alpha = 0.25f)),
                 shape = RoundedCornerShape(16.dp)
@@ -397,7 +397,7 @@ internal fun AdminSubscribersScreen(
         }
 
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = SubscriberSurface),
             border = BorderStroke(1.dp, SubscriberGold.copy(alpha = 0.2f)),
             shape = RoundedCornerShape(16.dp)

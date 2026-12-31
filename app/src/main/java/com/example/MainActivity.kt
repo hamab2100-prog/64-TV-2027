@@ -77,7 +77,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.ui.IPTVViewModel
-import com.example.ui.components.VideoPlayer
 import com.example.ui.screens.CategoryListScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.LoginScreen
@@ -383,6 +382,21 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                // Load enabled CS3 plugins once at app startup so Movies/Series are not
+                // dependent on visiting Admin Room or manually refreshing a shelf.
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    viewModel.loadSelectedContentOnce(forceRefresh = false).join()
+                }
+
+                // Admin sessions also publish the freshly loaded CS3 movie/series metadata
+                // through the dedicated runtime-sync endpoint (the legacy JSON sync skips CS3).
+                androidx.compose.runtime.LaunchedEffect(isAdminAuthenticated) {
+                    if (isAdminAuthenticated) {
+                        viewModel.loadSelectedContentOnce(forceRefresh = false).join()
+                        viewModel.syncInstalledMediaPluginsToSupabase()
+                    }
+                }
+
                 // Automatically synchronize navigation flow with login status securely
                 androidx.compose.runtime.LaunchedEffect(isUserLoggedIn, isAdminAuthenticated, activeUsername) {
                     if (isUserLoggedIn) {
@@ -635,17 +649,19 @@ class MainActivity : ComponentActivity() {
                                     }
                                 ),
                             transitionSpec = {
+                                // Cinematic page motion: directional horizontal travel, soft fade,
+                                // and a restrained depth change rather than an abrupt screen swap.
                                 (slideInHorizontally(
-                                    animationSpec = tween(durationMillis = 180)
-                                ) { fullWidth -> fullWidth / 5 } +
-                                    fadeIn(animationSpec = tween(durationMillis = 180)) +
-                                    scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 180)))
+                                    animationSpec = tween(durationMillis = 260)
+                                ) { fullWidth -> fullWidth / 3 } +
+                                    fadeIn(animationSpec = tween(durationMillis = 220)) +
+                                    scaleIn(initialScale = 0.975f, animationSpec = tween(durationMillis = 260)))
                                     .togetherWith(
                                         slideOutHorizontally(
-                                            animationSpec = tween(durationMillis = 180)
-                                        ) { fullWidth -> -fullWidth / 5 } +
-                                            fadeOut(animationSpec = tween(durationMillis = 180)) +
-                                            scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 180))
+                                            animationSpec = tween(durationMillis = 230)
+                                        ) { fullWidth -> -fullWidth / 4 } +
+                                            fadeOut(animationSpec = tween(durationMillis = 190)) +
+                                            scaleOut(targetScale = 1.015f, animationSpec = tween(durationMillis = 230))
                                     )
                             },
                             label = "64tv_screen_transition"
@@ -727,13 +743,7 @@ class MainActivity : ComponentActivity() {
                                         addonSections = sectionAddons,
                                         pluginItems = sectionPluginItems,
                                         onRefreshAddons = {
-                                            viewModel.pluginHost.syncEnabledPlugins()
-                                            if (isSeriesRoute || !isMovieRoute) {
-                                                viewModel.loadAddonsForSection("series", forceRefresh = true)
-                                            }
-                                            if (isMovieRoute || !isSeriesRoute) {
-                                                viewModel.loadAddonsForSection("movies", forceRefresh = true)
-                                            }
+                                            viewModel.loadSelectedContentOnce(forceRefresh = true)
                                         },
                                         onRetryAddon = { addonId ->
                                             viewModel.retryAddonForSection(addonSectionKey, addonId)
@@ -833,10 +843,15 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                  is AppScreen.Player -> {
-                                    com.example.ui.screens.PlayerScreen(
-                                        title = screen.title,
-                                        streamUrl = screen.streamUrl,
-                                        onBack = performBackNavigation
+                                    com.example.ui.components.CloudStreamNativePlayer(
+                                        item = PlaylistItem(
+                                            id = screen.streamUrl.hashCode(),
+                                            title = screen.title,
+                                            url = screen.streamUrl,
+                                            category = "MOVIE"
+                                        ),
+                                        playlist = emptyList(),
+                                        onClose = performBackNavigation
                                     )
                                 }
                             }
@@ -865,10 +880,9 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize()
                         ) {
                             lastActiveChannel?.let { activeChannel ->
-                                VideoPlayer(
+                                com.example.ui.components.CloudStreamNativePlayer(
                                     item = activeChannel,
-                                    sidebarPlaylist = completeList,
-                                    isPlayingActive = nowPlaying != null,
+                                    playlist = completeList,
                                     onChannelSelected = { nextChannel ->
                                         viewModel.setNowPlaying(nextChannel)
                                     },

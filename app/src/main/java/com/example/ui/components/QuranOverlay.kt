@@ -465,6 +465,23 @@ fun QuranOverlay(
     }
 
     var showTafsirDialog by remember { mutableStateOf(false) }
+    var cinematicEntryComplete by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        cinematicEntryComplete = false
+        delay(30)
+        cinematicEntryComplete = true
+    }
+    val quranEntryScale by animateFloatAsState(
+        targetValue = if (cinematicEntryComplete) 1f else 0.965f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "quran_cinematic_entry_scale"
+    )
+    val quranEntryAlpha by animateFloatAsState(
+        targetValue = if (cinematicEntryComplete) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "quran_cinematic_entry_alpha"
+    )
+
 
     // Auto-select initial reciter (Sheikh Sudais) & initial surah (Al-Baqarah/Al-Fatihah) for instant exact replica view
     LaunchedEffect(Unit) {
@@ -485,6 +502,11 @@ fun QuranOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    alpha = quranEntryAlpha
+                    scaleX = quranEntryScale
+                    scaleY = quranEntryScale
+                }
                 .background(Color(0xFF0B1728))
                 .clickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },

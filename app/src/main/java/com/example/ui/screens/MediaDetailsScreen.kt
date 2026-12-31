@@ -10,6 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Dvr
@@ -19,9 +21,11 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -29,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
 import coil.compose.AsyncImage
 import com.example.data.FreeMediaRepository
 import com.example.data.MediaModel
@@ -65,6 +70,18 @@ fun MediaDetailsScreen(
     }
 
     val scrollState = rememberScrollState()
+    var revealPoster by remember(media.id) { mutableStateOf(false) }
+    var revealDetails by remember(media.id) { mutableStateOf(false) }
+    LaunchedEffect(media.id) {
+        revealPoster = false
+        revealDetails = false
+        delay(90)
+        revealPoster = true
+        delay(130)
+        revealDetails = true
+    }
+    val posterAlpha by animateFloatAsState(if (revealPoster) 1f else 0f, tween(420), label = "detail_poster_reveal")
+    val detailsAlpha by animateFloatAsState(if (revealDetails) 1f else 0f, tween(480), label = "detail_text_reveal")
 
     val isSeries = media.type.equals("series", ignoreCase = true)
     val isSupabaseCatalogItem = media.streamVideoUrl.startsWith("64tv://content/")
@@ -139,7 +156,7 @@ fun MediaDetailsScreen(
             model = if (media.backdropUrl.isNotBlank()) media.backdropUrl else media.posterUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().blur(24.dp).graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }
         )
         Box(
             Modifier.fillMaxSize().background(
@@ -167,7 +184,8 @@ fun MediaDetailsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .fillMaxWidth(0.31f),
+                    .fillMaxWidth(0.31f)
+                    .graphicsLayer { alpha = posterAlpha; translationY = (1f - posterAlpha) * 28f },
                 contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
@@ -214,6 +232,7 @@ fun MediaDetailsScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .graphicsLayer { alpha = detailsAlpha; translationY = (1f - detailsAlpha) * 34f }
                     .verticalScroll(scrollState)
                     .padding(horizontal = 24.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)

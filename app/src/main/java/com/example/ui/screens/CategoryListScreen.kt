@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import com.example.ui.components.LiveTvThreeColumnView
+import com.example.ui.components.cinematicParallaxFocus
 import com.example.data.RenderMediaItem
 import com.example.ui.components.OnScreenVirtualKeyboard
 import androidx.compose.material.icons.filled.Star
@@ -695,6 +696,7 @@ fun CategoryListScreen(
                                                         .onFocusChanged { state ->
                                                             isFocused = state.isFocused
                                                         }
+                                                        .cinematicParallaxFocus(isFocused, scale = 1.035f, liftDp = 3f)
                                                         .clickable { viewModel.selectGroup(null) }
                                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -737,6 +739,7 @@ fun CategoryListScreen(
                                                         .onFocusChanged { state ->
                                                             isFocused = state.isFocused
                                                         }
+                                                        .cinematicParallaxFocus(isFocused, scale = 1.035f, liftDp = 3f)
                                                         .clickable { viewModel.selectGroup(groupName) }
                                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -991,6 +994,7 @@ fun ChannelGridCard(
             .tvFocus(shape = RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
             .onFocusChanged { isFocused = it.isFocused }
+            .cinematicParallaxFocus(isFocused, scale = 1.065f, liftDp = 5f)
             .clickable(onClick = onPlay),
         colors = CardDefaults.cardColors(
             containerColor = if (isFocused) Color(0xFF65C8E8) else Color(0xFF171033).copy(alpha = 0.8f)
