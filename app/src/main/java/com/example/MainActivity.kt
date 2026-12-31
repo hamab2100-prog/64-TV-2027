@@ -112,7 +112,7 @@ sealed class AppScreen {
     ) : AppScreen()
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : com.lagradost.cloudstream3.MainActivity() {
     
     // Instantiate our shared IPTV Business Logic ViewModel
     private val viewModel: IPTVViewModel by viewModels()
@@ -270,6 +270,7 @@ class MainActivity : ComponentActivity() {
     // Triggering a fresh build and redeployment to unfreeze and restart the emulator container.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.lagradost.cloudstream3.MainActivity.activity = this
         
         // Force the application to launch and lock in horizontal landscape layout as requested
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -1379,5 +1380,12 @@ fun OfflineScreen(
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (com.lagradost.cloudstream3.MainActivity.activity === this) {
+            com.lagradost.cloudstream3.MainActivity.activity = null
+        }
+        super.onDestroy()
     }
 }
