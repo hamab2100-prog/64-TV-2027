@@ -8,6 +8,7 @@ import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
@@ -144,6 +145,11 @@ class Score private constructor(
         fun from100(value: String?): Score? = from(value, 100)
     }
 }
+
+data class AudioFile(
+    var url: String,
+    var headers: Map<String, String>? = null
+)
 
 data class SubtitleFile(
     val lang: String,
@@ -561,27 +567,48 @@ suspend fun MainAPI.newTvSeriesLoadResponse(
 abstract class MainAPI {
     open var name: String = "NONE"
     open var mainUrl: String = "NONE"
-    open var lang: String = "ar"
+    open var storedCredentials: String? = null
+    open var canBeOverridden: Boolean = true
+    open var lang: String = "en"
     open var hasMainPage: Boolean = false
     open var hasQuickSearch: Boolean = false
+    open var sequentialMainPage: Boolean = false
+    open var sequentialMainPageDelay: Long = 0L
+    open var sequentialMainPageScrollDelay: Long = 0L
+    var lastHomepageRequest: Long = 0L
+    open val instantLinkLoading: Boolean = false
+    open val hasChromecastSupport: Boolean = true
+    open val hasDownloadSupport: Boolean = true
     open var supportedTypes: Set<TvType> = setOf(TvType.Live, TvType.Movie, TvType.TvSeries)
     open val vpnStatus: VPNStatus = VPNStatus.None
-    open val mainPage: List<MainPageData> = emptyList()
+    open val mainPage: List<MainPageData> = listOf(MainPageData("", "", false))
     var sourcePlugin: String? = null
 
-    open fun init() {
-    }
+    open fun init() {}
 
     open suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse? {
-        return null
+        throw NotImplementedError()
+    }
+
+    open suspend fun search(query: String, page: Int): SearchResponseList? {
+        val results = search(query) ?: return null
+        return newSearchResponseList(results, false)
     }
 
     open suspend fun search(query: String): List<SearchResponse>? {
-        return null
+        throw NotImplementedError()
+    }
+
+    open suspend fun quickSearch(query: String): List<SearchResponse>? {
+        throw NotImplementedError()
     }
 
     open suspend fun load(url: String): LoadResponse? {
-        return null
+        throw NotImplementedError()
+    }
+
+    open suspend fun extractorVerifierJob(extractorData: String?) {
+        throw NotImplementedError()
     }
 
     open suspend fun loadLinks(
@@ -590,6 +617,8 @@ abstract class MainAPI {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        return false
+        throw NotImplementedError()
     }
+
+    open fun getVideoInterceptor(extractorLink: ExtractorLink): Interceptor? = null
 }
