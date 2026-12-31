@@ -15,6 +15,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -1186,12 +1189,14 @@ fun MovieCardItem(
     val localDensity = androidx.compose.ui.platform.LocalDensity.current
     var carouselProximity by remember(media.id) { mutableFloatStateOf(0f) }
     val interactionSource = remember(media.id) { MutableInteractionSource() }
+    val bringIntoViewRequester = remember(media.id) { BringIntoViewRequester() }
+    val focusScrollScope = rememberCoroutineScope()
     val pressed by interactionSource.collectIsPressedAsState()
     val focused by interactionSource.collectIsFocusedAsState()
     val cinematicActive = pressed || focused
     val posterScale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = (if (isCarousel) 1f + carouselProximity * 0.09f else 1f) + if (cinematicActive) 0.09f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(durationMillis = 190, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 105, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "poster_touch_lift"
     )
     val posterLift by androidx.compose.animation.core.animateFloatAsState(
@@ -1220,12 +1225,16 @@ fun MovieCardItem(
                     translationY = posterLift * density
                 }
                 .zIndex(if (cinematicActive || carouselProximity > 0.05f) 2f else 0f)
+                .bringIntoViewRequester(bringIntoViewRequester)
+                .onFocusChanged { state ->
+                    if (state.isFocused) focusScrollScope.launch { bringIntoViewRequester.bringIntoView() }
+                }
                 .tvFocus(
                     shape = RoundedCornerShape(10.dp),
-                    scaleFactor = 1.09f,
+                    scaleFactor = 1.045f,
                     focusedBorderColor = Color(0xFF75D5F2),
                     focusedBorderWidth = 2.dp,
-                    elevationDp = 14.dp
+                    elevationDp = 6.dp
                 )
                 .clickable(
                     interactionSource = interactionSource,
