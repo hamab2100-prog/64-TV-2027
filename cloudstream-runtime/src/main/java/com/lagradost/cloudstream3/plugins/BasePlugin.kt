@@ -16,9 +16,20 @@ const val PLUGIN_TAG = "PluginInstance"
 abstract class BasePlugin {
     var filename: String? = null
 
+    /** Binary/source compatibility alias retained by CloudStream v4.9.1. */
+    @Deprecated(
+        "Renamed to filename to follow conventions",
+        replaceWith = ReplaceWith("filename"),
+        level = DeprecationLevel.ERROR
+    )
+    var __filename: String?
+        get() = filename
+        set(value) { filename = value }
+
     fun registerMainAPI(element: MainAPI) {
         element.sourcePlugin = this.filename
-        APIHolder.registerProvider(element)
+        APIHolder.allProviders.add(element)
+        APIHolder.addPluginMapping(element)
     }
 
     fun registerExtractorAPI(element: ExtractorApi) {
