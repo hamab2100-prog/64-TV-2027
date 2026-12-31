@@ -570,68 +570,96 @@ class MultiPluginManager(
                     }
                 }
 
-                // Step 4: Fetch pages 2..maxPagesPerSection with strict infinite-loop guards.
-                for (cursor in remainingCursors) {
-                    if (!cursor.hasNextAfterPage1) continue
-                    var page = 2
-                    var stopped = false
-                    while (page <= maxPagesPerSection && !stopped) {
-                        try {
-                            val resp = cursor.api.getMainPage(page, cursor.request)
-                            if (resp == null) {
-                                stopReasons.add("null_response")
-                                stopped = true
-                                continue
-                            }
-                            // A page containing only overlapping/duplicate entries is not proof
-                            // that the provider has reached its end. Some CS3 providers overlap
-                            // adjacent pages; later pages can still contain new channels.
-                            // The hard maxPagesPerSection bound below is the loop safety guard.
-                            ingestHomePageResponse(
-                                record = record,
-                                api = cursor.api,
-                                fallbackSection = cursor.defaultSection,
-                                response = resp,
-                                addItem = ::addItem
-                            )
-                            val touchedSections = resp.items
-                                .flatMap { list ->
-                                    list.list.map { classifyItemSection(it, cursor.defaultSection) }
+                // Step 4: Fetch independent category/provider cursors concurrently.
+                // Each cursor still requests its own pages sequentially to preserve provider paging semantics.
+                data class PageFetchBatch(
+                    val cursor: PageCursor,
+                    val pages: List<Pair<Int, com.lagradost.cloudstream3.HomePageResponse>>,
+                    val failureDetail: String?,
+                    val failurePage: Int?,
+                    val stopReason: String?,
+                    val maxPagesReached: Boolean
+                )
+                val pageFetchSemaphore = Semaphore(3)
+                val pageBatches = coroutineScope {
+                    remainingCursors.filter { it.hasNextAfterPage1 }.map { cursor ->
+                        async {
+                            pageFetchSemaphore.withPermit {
+                                val fetchedPages = mutableListOf<Pair<Int, com.lagradost.cloudstream3.HomePageResponse>>()
+                                var page = 2
+                                var stopped = false
+                                var failureDetail: String? = null
+                                var failurePage: Int? = null
+                                var stopReason: String? = null
+                                while (page <= maxPagesPerSection && !stopped) {
+                                    try {
+                                        val response = cursor.api.getMainPage(page, cursor.request)
+                                        if (response == null) {
+                                            stopReason = "null_response"
+                                            stopped = true
+                                        } else {
+                                            fetchedPages.add(page to response)
+                                            if (!response.hasNext) {
+                                                stopReason = "hasNext=false"
+                                                stopped = true
+                                            } else {
+                                                page++
+                                            }
+                                        }
+                                    } catch (ce: CancellationException) {
+                                        throw ce
+                                    } catch (e: Exception) {
+                                        failurePage = page
+                                        stopReason = "page_error"
+                                        failureDetail = "PAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
+                                        stopped = true
+                                    } catch (e: LinkageError) {
+                                        failurePage = page
+                                        stopReason = "linkage_error"
+                                        failureDetail = "PAGE_LINKAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
+                                        stopped = true
+                                    }
                                 }
-                                .toSet()
-                                .ifEmpty { setOf(cursor.defaultSection) }
-                            touchedSections.forEach { sec ->
-                                sectionPages[sec] = (sectionPages[sec] ?: 0) + 1
+                                PageFetchBatch(
+                                    cursor = cursor,
+                                    pages = fetchedPages,
+                                    failureDetail = failureDetail,
+                                    failurePage = failurePage,
+                                    stopReason = stopReason,
+                                    maxPagesReached = !stopped && page > maxPagesPerSection
+                                )
                             }
+                        }
+                    }.awaitAll()
+                }
 
-                            when {
-                                !resp.hasNext -> {
-                                    stopReasons.add("hasNext=false")
-                                    stopped = true
-                                }
-                                else -> page++
+                // Merge results in deterministic cursor/page order; shared catalog maps remain single-writer.
+                pageBatches.forEach { batch ->
+                    batch.pages.forEach { (_, response) ->
+                        ingestHomePageResponse(
+                            record = record,
+                            api = batch.cursor.api,
+                            fallbackSection = batch.cursor.defaultSection,
+                            response = response,
+                            addItem = ::addItem
+                        )
+                        val touchedSections = response.items
+                            .flatMap { list ->
+                                list.list.map { classifyItemSection(it, batch.cursor.defaultSection) }
                             }
-                        } catch (ce: CancellationException) {
-                            throw ce
-                        } catch (e: Exception) {
-                            partialErrors++
-                            stopReasons.add("page_error")
-                            stopped = true
-                            val detail = "PAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
-                            failureDetails.add(detail)
-                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
-                        } catch (e: LinkageError) {
-                            partialErrors++
-                            stopReasons.add("linkage_error")
-                            stopped = true
-                            val detail = "PAGE_LINKAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
-                            failureDetails.add(detail)
-                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
+                            .toSet()
+                            .ifEmpty { setOf(batch.cursor.defaultSection) }
+                        touchedSections.forEach { section ->
+                            sectionPages[section] = (sectionPages[section] ?: 0) + 1
                         }
                     }
-                    if (!stopped && page > maxPagesPerSection) {
-                        stopReasons.add("max_pages_reached")
+                    batch.stopReason?.let { stopReasons.add(it) }
+                    if (batch.failureDetail != null) {
+                        partialErrors++
+                        failureDetails.add(batch.failureDetail)
+                        log("$SYNC_TAG plugin=${record.pluginId} ${batch.failureDetail}")
                     }
+                    if (batch.maxPagesReached) stopReasons.add("max_pages_reached")
                 }
 
                 val finalCount = sectionBuckets.values.sumOf { it.size }
