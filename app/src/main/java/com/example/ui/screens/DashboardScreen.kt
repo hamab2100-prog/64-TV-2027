@@ -92,6 +92,13 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -1189,6 +1196,8 @@ private fun PosterCardItem(
     media: MediaModel,
     modifier: Modifier = Modifier,
     onFocused: () -> Unit = {},
+    focusRequester: FocusRequester? = null,
+    onMove: (Int) -> Unit = {},
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1200,7 +1209,17 @@ private fun PosterCardItem(
                 .clip(RoundedCornerShape(9.dp))
                 .background(AppSurface)
                 .border(1.dp, AppBorder.copy(alpha = 0.42f), RoundedCornerShape(9.dp))
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged { state -> if (state.isFocused) onFocused() }
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) {
+                        when (event.key) {
+                            Key.DirectionRight -> { onMove(1); true }
+                            Key.DirectionLeft -> { onMove(-1); true }
+                            else -> false
+                        }
+                    } else false
+                }
                 .tvFocus(
                     shape = RoundedCornerShape(9.dp),
                     scaleFactor = 1.085f,
@@ -1260,6 +1279,7 @@ private fun CinematicMediaCarousel(
 ) {
     val listState = rememberLazyListState()
     var focusedIndex by remember(items) { mutableIntStateOf(0) }
+    val focusRequesters = remember(items) { List(items.size) { FocusRequester() } }
     val cardWidth = 148.dp
 
     Column(Modifier.fillMaxWidth()) {
@@ -1283,6 +1303,7 @@ private fun CinematicMediaCarousel(
                 LaunchedEffect(focusedIndex, items.size) {
                     if (focusedIndex in items.indices) {
                         listState.animateScrollToItem(focusedIndex)
+                        runCatching { focusRequesters[focusedIndex].requestFocus() }
                     }
                 }
                 LazyRow(
@@ -1331,6 +1352,10 @@ private fun CinematicMediaCarousel(
                                 media = media,
                                 modifier = Modifier.width(cardWidth),
                                 onFocused = { focusedIndex = index },
+                                focusRequester = focusRequesters[index],
+                                onMove = { delta ->
+                                    focusedIndex = (focusedIndex + delta).coerceIn(items.indices)
+                                },
                                 onClick = { onItemClick(media) }
                             )
                         }
