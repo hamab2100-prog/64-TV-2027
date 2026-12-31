@@ -75,6 +75,7 @@ import kotlinx.coroutines.delay
 private val CinematicAccent = Color(0xFFB9A6FF)
 private val CinematicPanel = Color(0xE8171530)
 
+@OptIn(UnstableApi::class)
 @Composable
 fun CloudStreamNativePlayer(
     item: PlaylistItem,
@@ -97,7 +98,6 @@ fun CloudStreamNativePlayer(
     var duration by remember(item.url) { mutableLongStateOf(0L) }
     var position by remember(item.url) { mutableLongStateOf(0L) }
 
-    @OptIn(UnstableApi::class)
     val player = remember(item.url, candidateIndex) {
         candidate?.let { source ->
             val userAgent = resolveStreamUserAgent(source.url, source.headers, false)
