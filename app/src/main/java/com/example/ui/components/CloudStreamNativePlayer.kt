@@ -52,7 +52,7 @@ fun CloudStreamNativePlayer(
     val currentIndex = playlist.indexOfFirst { it.id == item.id }
     var availableHeights by remember(item.id, resolvedLink.url) { mutableStateOf(emptyList<Int>()) }
     var selectedHeight by remember(item.id, resolvedLink.url) { mutableStateOf<Int?>(null) }
-    val qualityLinks = remember(resolvedLink) { parsePlayerServers(resolvedLink) }
+    val qualityLinks = remember(resolvedLink) { parseQualityVariants(resolvedLink) }
     var activeLink by remember(item.id, resolvedLink.url) { mutableStateOf(qualityLinks.firstOrNull() ?: resolvedLink) }
     var selectedQualityIndex by remember(item.id, resolvedLink.url) { mutableStateOf(0) }
     var resizeMode by remember(item.id) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL) }
@@ -124,7 +124,7 @@ private fun qualityLabel(link: LabStreamLink, index: Int): String {
     return (declared ?: fromText)?.let { "${it}p" } ?: "جودة " + (index + 1)
 }
 
-private fun parsePlayerServers(link: LabStreamLink): List<LabStreamLink> {
+private fun parseQualityVariants(link: LabStreamLink): List<LabStreamLink> {
     val segments = link.url.split(Regex("\\|(?=https?://)"))
         .map { it.trim() }
         .filter { it.startsWith("http://", true) || it.startsWith("https://", true) }
