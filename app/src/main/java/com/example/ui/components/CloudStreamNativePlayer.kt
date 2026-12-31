@@ -9,11 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.AspectRatio
-import androidx.compose.material.icons.filled.Settings
 import java.net.URLDecoder
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
@@ -23,7 +19,6 @@ import com.example.data.PlaylistItem
 import com.sixtyfourtv.cloudstream.lab.LabStreamLink
 import com.sixtyfourtv.cloudstream.lab.OscarVideoPlayer
 import com.sixtyfourtv.cloudstream.lab.PlaybackPhase
-import com.sixtyfourtv.cloudstream.lab.PlayerAudioTrack
 import com.sixtyfourtv.cloudstream.lab.StreamFormat
 
 /**
@@ -57,118 +52,59 @@ fun CloudStreamNativePlayer(
     val currentIndex = playlist.indexOfFirst { it.id == item.id }
     var availableHeights by remember(item.id, resolvedLink.url) { mutableStateOf(emptyList<Int>()) }
     var selectedHeight by remember(item.id, resolvedLink.url) { mutableStateOf<Int?>(null) }
-    var qualityMenuExpanded by remember { mutableStateOf(false) }
-    var settingsMenuExpanded by remember { mutableStateOf(false) }
-    var aspectMenuExpanded by remember { mutableStateOf(false) }
     val qualityLinks = remember(resolvedLink) { parsePlayerServers(resolvedLink) }
     var activeLink by remember(item.id, resolvedLink.url) { mutableStateOf(qualityLinks.firstOrNull() ?: resolvedLink) }
     var selectedQualityIndex by remember(item.id, resolvedLink.url) { mutableStateOf(0) }
     var resizeMode by remember(item.id) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL) }
-    var controlsVisible by remember(item.id) { mutableStateOf(true) }
-    var availableAudioTracks by remember(item.id, resolvedLink.url) { mutableStateOf(emptyList<PlayerAudioTrack>()) }
-    var selectedAudioTrack by remember(item.id, resolvedLink.url) { mutableStateOf<PlayerAudioTrack?>(null) }
-    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
-        val density = LocalDensity.current
-        val screenWidthPx = with(density) { maxWidth.roundToPx() }
-        val screenHeightPx = with(density) { maxHeight.roundToPx() }
-        // A clean, edge-to-edge video surface: no persistent title/control strip.
-        // PlayerView keeps its FIT resize mode so the video adapts to the available
-        // phone/TV viewport without stretching or cropping the source aspect ratio.
-        Box(Modifier.fillMaxSize()) {
-            OscarVideoPlayer(
-                link = activeLink,
-                retryNonce = 0,
-                onStateChanged = { _: PlaybackPhase, _: String? -> },
-                modifier = Modifier.fillMaxSize(),
-                selectedVideoHeight = selectedHeight,
-                resizeMode = resizeMode,
-                onAvailableVideoHeights = { availableHeights = it },
-                onControllerVisibilityChanged = { controlsVisible = it },
-                selectedAudioTrack = selectedAudioTrack,
-                onAvailableAudioTracks = { availableAudioTracks = it }
-            )
-            if (controlsVisible) {
-                Row(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 58.dp)
-                        .background(Color.Black.copy(alpha = 0.72f), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Box {
-                        TextButton(onClick = { qualityMenuExpanded = true }) {
-                            Icon(Icons.Default.HighQuality, contentDescription = null, tint = Color.White)
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (selectedHeight != null) "${selectedHeight}p" else qualityLabel(activeLink, selectedQualityIndex), color = Color.White)
-                        }
-                        DropdownMenu(expanded = qualityMenuExpanded, onDismissRequest = { qualityMenuExpanded = false }) {
-                            DropdownMenuItem(text = { Text("تلقائي") }, onClick = {
-                                selectedHeight = null
-                                activeLink = qualityLinks.firstOrNull() ?: resolvedLink
-                                selectedQualityIndex = 0
-                                qualityMenuExpanded = false
-                            })
-                            qualityLinks.forEachIndexed { index, quality ->
-                                val label = qualityLabel(quality, index)
-                                DropdownMenuItem(text = { Text(label + if (index == selectedQualityIndex) " ✓" else "") }, onClick = {
-                                    activeLink = quality
-                                    selectedQualityIndex = index
-                                    selectedHeight = null
-                                    qualityMenuExpanded = false
-                                })
-                            }
-                            availableHeights.forEach { height ->
-                                DropdownMenuItem(text = { Text("${normalizeQualityHeight(height) ?: height}p · مسار الفيديو") }, onClick = {
-                                    selectedHeight = height
-                                    qualityMenuExpanded = false
-                                })
-                            }
-                        }
-                    }
-                    Box {
-                        IconButton(onClick = { aspectMenuExpanded = true }) {
-                            Icon(Icons.Default.AspectRatio, contentDescription = "أبعاد العرض", tint = Color.White)
-                        }
-                        DropdownMenu(expanded = aspectMenuExpanded, onDismissRequest = { aspectMenuExpanded = false }) {
-                            DropdownMenuItem(text = { Text("ملء الإطار · افتراضي") }, onClick = {
-                                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                aspectMenuExpanded = false
-                            })
-                            DropdownMenuItem(text = { Text("ملاءمة كاملة") }, onClick = {
-                                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                aspectMenuExpanded = false
-                            })
-                            DropdownMenuItem(text = { Text("تكبير مع قص") }, onClick = {
-                                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                aspectMenuExpanded = false
-                            })
-                            DropdownMenuItem(enabled = false, text = { Text("أبعاد الإطار: ${screenWidthPx} × ${screenHeightPx} px") }, onClick = {})
-                        }
-                    }
-                    Box {
-                        IconButton(onClick = { settingsMenuExpanded = true }) {
-                            Icon(Icons.Default.Settings, contentDescription = "إعدادات المشغل", tint = Color.White)
-                        }
-                        DropdownMenu(expanded = settingsMenuExpanded, onDismissRequest = { settingsMenuExpanded = false }) {
-                            DropdownMenuItem(enabled = false, text = { Text("مسار الصوت") }, onClick = {})
-                            if (availableAudioTracks.isEmpty()) {
-                                DropdownMenuItem(enabled = false, text = { Text("الصوت التلقائي") }, onClick = {})
-                            } else {
-                                availableAudioTracks.forEach { audio ->
-                                    DropdownMenuItem(
-                                        text = { Text(audio.label + if (selectedAudioTrack == audio) " ✓" else "") },
-                                        onClick = {
-                                            selectedAudioTrack = audio
-                                            settingsMenuExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
+    val aspectLabel = when (resizeMode) {
+        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL -> "ملء"
+        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> "ملاءمة"
+        else -> "تكبير"
+    }
+    val qualityControlLabel = when {
+        selectedHeight != null -> "${normalizeQualityHeight(selectedHeight!!) ?: selectedHeight}p"
+        qualityLinks.size > 1 || activeLink.quality > 0 -> qualityLabel(activeLink, selectedQualityIndex)
+        availableHeights.isNotEmpty() -> "تلقائي"
+        else -> "تلقائي"
+    }
+    Box(modifier.fillMaxSize().background(Color.Black)) {
+        OscarVideoPlayer(
+            link = activeLink,
+            retryNonce = 0,
+            onStateChanged = { _: PlaybackPhase, _: String? -> },
+            modifier = Modifier.fillMaxSize(),
+            selectedVideoHeight = selectedHeight,
+            resizeMode = resizeMode,
+            onAvailableVideoHeights = { availableHeights = it },
+            controllerQualityLabel = qualityControlLabel,
+            controllerAspectLabel = aspectLabel,
+            onQualityControlClick = {
+                if (qualityLinks.size > 1) {
+                    val next = (selectedQualityIndex + 1) % qualityLinks.size
+                    activeLink = qualityLinks[next]
+                    selectedQualityIndex = next
+                    selectedHeight = null
+                } else {
+                    val heights = availableHeights.distinct().sortedDescending()
+                    if (heights.isNotEmpty()) {
+                        val current = heights.indexOf(selectedHeight)
+                        selectedHeight = if (current < 0) heights.first()
+                            else if (current + 1 < heights.size) heights[current + 1] else null
+                    } else {
+                        selectedHeight = null
                     }
                 }
+            },
+            onAspectControlClick = {
+                resizeMode = when (resizeMode) {
+                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL ->
+                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT ->
+                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+                }
             }
-        }
+        )
     }
 }
 
