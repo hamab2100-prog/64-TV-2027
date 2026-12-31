@@ -76,6 +76,9 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val previewError by viewModel.livePreviewError.collectAsState()
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<PlaylistItem?>(null) }
+    // Selecting a channel must not initialize Media3/plugin playback automatically.
+    // Playback starts only after the user confirms the same channel a second time.
+    var playRequested by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     var miniBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val density = LocalDensity.current
@@ -119,15 +122,16 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
         }
     }
     val resolved = livePreview?.takeIf { current ->
-        selected != null && current.item.id == selected?.id && current.sourceUrl == selected?.url
+        playRequested && selected != null && current.item.id == selected?.id && current.sourceUrl == selected?.url
     }
 
-    LaunchedEffect(selected?.id, selected?.url) {
-        selected?.let(viewModel::resolveLivePreview)
+    LaunchedEffect(selected?.id, selected?.url, playRequested) {
+        if (playRequested) selected?.let(viewModel::resolveLivePreview)
     }
     LaunchedEffect(filtered) {
         if (selected != null && filtered.none { it.id == selected?.id && it.url == selected?.url }) {
             selected = null
+            playRequested = false
             expanded = false
         }
     }
@@ -258,10 +262,12 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                                         selected = selected?.url == channel.url,
                                         compact = compact,
                                         onClick = {
-                                            if (selected?.url == channel.url && resolved != null) {
-                                                expanded = true
+                                            if (selected?.url == channel.url) {
+                                                if (resolved != null) expanded = true
+                                                else if (!playRequested) playRequested = true
                                             } else {
                                                 selected = channel
+                                                playRequested = false
                                                 expanded = false
                                             }
                                         },
@@ -321,6 +327,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                     } else if (resolved == null) {
                         Text(
                             when {
+                                !playRequested -> if (isArabic) "اضغط القناة مرة أخرى لبدء التشغيل" else "Select this channel again to play"
                                 isResolvingPreview -> if (isArabic) "جارٍ تجهيز رابط القناة..." else "Preparing channel stream..."
                                 !previewError.isNullOrBlank() -> previewError.orEmpty()
                                 else -> if (isArabic) "جارٍ انتظار رابط التشغيل..." else "Waiting for playable stream..."
@@ -335,7 +342,14 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.PlayArrow, null, tint = LiveGold, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text(if (isArabic) "اضغط القناة مرة أخرى لملء الشاشة" else "Select the playing channel to expand", color = LiveMuted, fontSize = 9.sp, maxLines = 2)
+                    Text(
+                        if (resolved != null) {
+                            if (isArabic) "اضغط القناة مرة أخرى لملء الشاشة" else "Select the playing channel to expand"
+                        } else {
+                            if (isArabic) "اضغط القناة مرة أخرى لبدء التشغيل" else "Select the channel again to start playback"
+                        },
+                        color = LiveMuted, fontSize = 9.sp, maxLines = 2
+                    )
                 }
             }
         }
@@ -357,6 +371,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                     streamLink = resolved.streamLink,
                     onChannelSelected = { next ->
                         selected = next
+                        playRequested = true
                         expanded = true
                     },
                     onClose = {
