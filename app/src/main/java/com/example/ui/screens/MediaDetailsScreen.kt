@@ -135,49 +135,49 @@ fun MediaDetailsScreen(
             .fillMaxSize()
             .background(DarkBackgroundColor)
     ) {
+        AsyncImage(
+            model = if (media.backdropUrl.isNotBlank()) media.backdropUrl else media.posterUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    listOf(
+                        DarkBackgroundColor.copy(alpha = 0.52f),
+                        DarkBackgroundColor.copy(alpha = 0.90f),
+                        DarkBackgroundColor.copy(alpha = 0.98f)
+                    )
+                )
+            )
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(DarkBackgroundColor.copy(alpha = 0.45f), Color.Transparent, DarkBackgroundColor.copy(alpha = 0.98f))
+                )
+            )
+        )
         Row(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            // Cinematic backdrop rail: full-height artwork on the left.
+            // Portrait artwork stays in a consistent poster frame over the blurred cinematic backdrop.
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .fillMaxWidth(0.42f)
+                    .fillMaxWidth(0.31f),
+                contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
-                    model = if (media.backdropUrl.isNotBlank()) media.backdropUrl else media.posterUrl,
+                    model = media.posterUrl.ifBlank { media.backdropUrl },
                     contentDescription = media.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                Box(
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.0f to Color.Black.copy(alpha = 0.5f),
-                                    0.4f to Color.Transparent,
-                                    0.8f to DarkBackgroundColor.copy(alpha = 0.9f),
-                                    1.0f to DarkBackgroundColor
-                                )
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.Transparent,
-                                    DarkBackgroundColor.copy(alpha = 0.82f)
-                                )
-                            )
-                        )
+                        .fillMaxWidth(0.84f)
+                        .fillMaxHeight(0.78f)
+                        .clip(RoundedCornerShape(12.dp))
                 )
 
                 // Top Bar Action (Back)
