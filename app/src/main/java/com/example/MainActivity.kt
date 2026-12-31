@@ -843,7 +843,7 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                  is AppScreen.Player -> {
-                                    com.example.ui.components.CinematicPlayer(
+                                    com.example.ui.components.CloudStreamNativePlayer(
                                         item = PlaylistItem(
                                             id = screen.streamUrl.hashCode(),
                                             title = screen.title,
@@ -880,7 +880,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize()
                         ) {
                             lastActiveChannel?.let { activeChannel ->
-                                com.example.ui.components.CinematicPlayer(
+                                com.example.ui.components.CloudStreamNativePlayer(
                                     item = activeChannel,
                                     playlist = completeList,
                                     onChannelSelected = { nextChannel ->
