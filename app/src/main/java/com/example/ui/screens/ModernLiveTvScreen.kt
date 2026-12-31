@@ -69,8 +69,12 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
         (items.filter { it.category.equals("LIVE", true) } + addonItems)
             .distinctBy { it.url.ifBlank { it.title.trim().lowercase() } }
     }
-    val filtered = remember(catalog, query) {
-        if (query.isBlank()) catalog else catalog.filter {
+    val groupedCatalog = remember(catalog, activeGroup) {
+        if (activeGroup.isNullOrBlank()) catalog
+        else catalog.filter { it.groupName.equals(activeGroup, ignoreCase = true) }
+    }
+    val filtered = remember(groupedCatalog, query) {
+        if (query.isBlank()) groupedCatalog else groupedCatalog.filter {
             it.title.contains(query.trim(), true) || it.groupName.contains(query.trim(), true)
         }
     }
@@ -184,7 +188,13 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                         Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(13.dp)).background(Color.Black).testTag("live_mini_player")) {
                             if (fullScreenPlaying == null) {
                                 selected?.let { item ->
-                                    CloudStreamNativePlayer(item = item, playlist = filtered, onClose = { selected = null }, onChannelSelected = { selected = it })
+                                    if (item.url.startsWith("https://", true) || item.url.startsWith("http://", true)) {
+                                        CloudStreamNativePlayer(item = item, playlist = filtered, onClose = { selected = null }, onChannelSelected = { selected = it })
+                                    } else {
+                                        Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
+                                            Text(if (isArabic) "هذه القناة تحتاج استخراج رابطها أولاً. استخدم زر التشغيل الكامل." else "This channel needs link resolution. Use full playback.", color = LiveMuted, fontSize = 11.sp)
+                                        }
+                                    }
                                 } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Icon(Icons.Default.Tv, null, tint = LiveMuted, modifier = Modifier.size(42.dp))
                                 }
@@ -197,7 +207,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                         Text(selected?.groupName?.ifBlank { if (isArabic) "بث مباشر" else "Live channel" } ?: "", color = LiveMuted, fontSize = 11.sp, maxLines = 1)
                         Spacer(Modifier.weight(1f))
                         Surface(
-                            onClick = { selected?.let { viewModel.setNowPlaying(it) } },
+                            onClick = { selected?.let { viewModel.playPluginItem(it) } },
                             enabled = selected != null,
                             shape = RoundedCornerShape(13.dp),
                             color = LiveGold,
