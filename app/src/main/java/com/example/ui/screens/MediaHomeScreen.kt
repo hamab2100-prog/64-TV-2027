@@ -1166,7 +1166,9 @@ fun CategoryRowWidget(
         )
 
         LazyRow(
-            modifier = Modifier.onGloballyPositioned { viewportCenterX = it.boundsInWindow().center.x },
+            modifier = Modifier
+                .onGloballyPositioned { viewportCenterX = it.boundsInWindow().center.x }
+                .focusGroup(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
