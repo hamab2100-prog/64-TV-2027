@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Star
 import com.example.ui.components.OnScreenVirtualKeyboard
 import com.example.ui.theme.tvFocus
+import com.example.ui.components.cinematicParallaxFocus
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -1171,11 +1172,14 @@ fun MovieCardItem(
     modifier: Modifier = Modifier.width(135.dp),
     onClick: () -> Unit
 ) {
+    var cinematicFocused by remember(media.id) { mutableStateOf(false) }
     Column(modifier = modifier) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
+                .onFocusChanged { cinematicFocused = it.isFocused }
+                .cinematicParallaxFocus(cinematicFocused, scale = 1.09f, liftDp = 7f)
                 .tvFocus(
                     shape = RoundedCornerShape(10.dp),
                     scaleFactor = 1.09f,
