@@ -195,7 +195,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                         Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(13.dp)).background(Color.Black).testTag("live_mini_player")) {
                             if (fullScreenPlaying == null) {
                                 selected?.let { item ->
-                                    val resolved = livePreview?.takeIf { it.item.id == item.id && it.item.url != item.url || it.item.id == item.id && item.url.startsWith("http", true) }
+                                    val resolved = livePreview?.takeIf { it.item.id == item.id && it.sourceUrl == item.url }
                                     if (resolved != null) {
                                         CloudStreamNativePlayer(
                                             item = resolved.item,
