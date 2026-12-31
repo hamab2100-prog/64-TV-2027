@@ -541,7 +541,7 @@ fun LiveTvThreeColumnView(
             ) {
                 Card(
                     modifier = Modifier
-                         .width(if (isPortrait) 180.dp else 205.dp)
+                         .width(if (isPortrait) 180.dp else 220.dp)
                         .fillMaxHeight(),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF171033)),
                     shape = RoundedCornerShape(16.dp),
@@ -610,7 +610,7 @@ fun LiveTvThreeColumnView(
             ) {
                 Card(
                     modifier = Modifier
-                        .width(if (isPortrait) 180.dp else 350.dp)
+                        .width(if (isPortrait) 180.dp else 330.dp)
                         .fillMaxHeight(),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF171033)),
                     shape = RoundedCornerShape(16.dp),
