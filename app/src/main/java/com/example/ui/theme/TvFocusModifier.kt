@@ -27,13 +27,13 @@ import androidx.compose.foundation.border
  */
 fun Modifier.tvFocus(
     shape: Shape = RoundedCornerShape(10.dp),
-    focusedBorderColor: Color = Color(0xFFFFD700), // High visibility Bright Gold by default
+    focusedBorderColor: Color = Color(0xFF75D5F2), // High visibility Bright Gold by default
     unfocusedBorderColor: Color = Color.Transparent,
-    focusedBorderWidth: Dp = 3.5.dp,
+    focusedBorderWidth: Dp = 2.dp,
     unfocusedBorderWidth: Dp = 0.dp,
     scaleOnFocus: Boolean = true,
-    scaleFactor: Float = 1.15f,
-    translationYDp: Dp = (-8).dp,
+    scaleFactor: Float = 1.09f,
+    translationYDp: Dp = (-5).dp,
     elevationDp: Dp = 24.dp,
     cornerRadius: Dp = 10.dp
 ): Modifier = composed {
@@ -41,7 +41,7 @@ fun Modifier.tvFocus(
 
     val animatedScale by animateFloatAsState(
         targetValue = if (isFocused && scaleOnFocus) scaleFactor else 1.0f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "tvFocusScale"
     )
 

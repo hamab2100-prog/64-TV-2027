@@ -31,17 +31,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.MediaModel
+import com.example.data.FreeMediaRepository
 import com.example.data.PlaylistItem
 import com.example.plugins.PluginHostController
 import com.example.ui.theme.tvFocus
 import com.sixtyfourtv.cloudstream.runtime.PluginEpisode
 import com.sixtyfourtv.cloudstream.runtime.PluginSeriesDetail
 
-private val DetailBgBlack = Color(0xFF07080B)
-private val DetailCardDark = Color(0xFF13161E)
-private val DetailBorderDark = Color(0xFF2B2F3D)
-private val DetailGold = Color(0xFFFFD700)
-private val DetailTextMuted = Color(0xFFA7AEC0)
+private val DetailBgBlack = Color(0xFF0E0728)
+private val DetailCardDark = Color(0xFF171033)
+private val DetailBorderDark = Color(0xFF514477)
+private val DetailGold = Color(0xFF75D5F2)
+private val DetailTextMuted = Color(0xFFB8B1D0)
 
 @Composable
 internal fun PluginMediaDetailsContent(
@@ -52,7 +53,8 @@ internal fun PluginMediaDetailsContent(
 ) {
     val isSeries = media.type.equals("series", ignoreCase = true)
     var detail by remember(media.streamVideoUrl) { mutableStateOf<PluginSeriesDetail?>(null) }
-    var isLoading by remember(media.streamVideoUrl) { mutableStateOf(isSeries && loadPluginSeriesDetails != null) }
+    var tmdbMetadata by remember(media.streamVideoUrl) { mutableStateOf<MediaModel?>(null) }
+    var isLoading by remember(media.streamVideoUrl) { mutableStateOf(true) }
     var errorMessage by remember(media.streamVideoUrl) { mutableStateOf<String?>(null) }
     var retryTick by remember { mutableIntStateOf(0) }
     var selectedSeason by remember { mutableIntStateOf(1) }
@@ -61,32 +63,50 @@ internal fun PluginMediaDetailsContent(
         PluginHostController.decodeRef(media.streamVideoUrl)
     }
 
-    LaunchedEffect(media.streamVideoUrl, isSeries, retryTick) {
-        if (!isSeries || loadPluginSeriesDetails == null) {
-            isLoading = false
-            return@LaunchedEffect
-        }
+    LaunchedEffect(media.streamVideoUrl, media.title, isSeries, retryTick) {
         isLoading = true
         errorMessage = null
-        val res = loadPluginSeriesDetails(media.streamVideoUrl)
-        isLoading = false
-        res.onSuccess { loaded ->
-            detail = loaded
-            selectedSeason = loaded.seasons.keys.firstOrNull() ?: 1
-        }.onFailure { err ->
-            errorMessage = err.message ?: "تعذر جلب تفاصيل المسلسل والحلقات"
+        if (isSeries) {
+            if (loadPluginSeriesDetails == null) {
+                isLoading = false
+                return@LaunchedEffect
+            }
+            val res = loadPluginSeriesDetails(media.streamVideoUrl)
+            res.onSuccess { loaded ->
+                detail = loaded
+                selectedSeason = loaded.seasons.keys.firstOrNull() ?: 1
+            }.onFailure { err ->
+                errorMessage = err.message ?: "تعذر جلب تفاصيل المسلسل والحلقات"
+            }
+        } else {
+            // CS3 movie entries often contain only a title and stream reference.
+            // Enrich the details view with title-matched public metadata without changing
+            // the add-on's original playback reference.
+            try {
+                val matches = FreeMediaRepository().searchMediaFromTmdb(media.title)
+                tmdbMetadata = matches.firstOrNull {
+                    it.type.equals("movie", ignoreCase = true) &&
+                        it.title.trim().equals(media.title.trim(), ignoreCase = true)
+                } ?: matches.firstOrNull { it.type.equals("movie", ignoreCase = true) }
+            } catch (error: Exception) {
+                errorMessage = "تعذر جلب معلومات إضافية لهذا الفيلم"
+            }
         }
+        isLoading = false
     }
 
     BackHandler(enabled = true) { onBack() }
 
-    val displayTitle = detail?.title?.ifBlank { media.title } ?: media.title
-    val displayPlot = detail?.plot?.ifBlank { media.overview } ?: media.overview
+    val displayTitle = detail?.title?.ifBlank { media.title } ?: tmdbMetadata?.title?.ifBlank { media.title } ?: media.title
+    val displayPlot = detail?.plot?.ifBlank { tmdbMetadata?.overview?.ifBlank { media.overview } ?: media.overview }
+        ?: tmdbMetadata?.overview?.ifBlank { media.overview } ?: media.overview
     val displayBackdrop = detail?.backgroundUrl?.ifBlank { detail?.posterUrl.orEmpty() }.orEmpty()
-        .ifBlank { media.backdropUrl.ifBlank { media.posterUrl } }
-    val displayPoster = detail?.posterUrl?.ifBlank { media.posterUrl } ?: media.posterUrl
-    val displayYear = detail?.year?.toString() ?: media.releaseDate
-    val displayRating: Double = detail?.rating?.toDouble() ?: media.rating
+        .ifBlank { tmdbMetadata?.backdropUrl?.ifBlank { media.backdropUrl.ifBlank { media.posterUrl } } ?: media.backdropUrl.ifBlank { media.posterUrl } }
+    val displayPoster = detail?.posterUrl?.ifBlank { tmdbMetadata?.posterUrl ?: media.posterUrl }
+        ?: tmdbMetadata?.posterUrl?.ifBlank { media.posterUrl } ?: media.posterUrl
+    val displayYear = detail?.year?.toString()?.takeIf { it.isNotBlank() }
+        ?: tmdbMetadata?.releaseDate?.takeIf { it.isNotBlank() } ?: media.releaseDate
+    val displayRating: Double = detail?.rating?.toDouble() ?: tmdbMetadata?.rating ?: media.rating
 
     Box(
         modifier = Modifier

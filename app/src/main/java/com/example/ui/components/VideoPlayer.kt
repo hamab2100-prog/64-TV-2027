@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -148,7 +149,7 @@ fun VideoPlayer(
     // Auto-hide controls timer (5s)
     LaunchedEffect(showControls, isPlaying, showAspectPopupMenu, showChannelsDrawer, showServerPicker) {
         if (showControls && isPlaying && !showAspectPopupMenu && !showChannelsDrawer && !showServerPicker) {
-            delay(5500)
+            delay(4200)
             showControls = false
         }
     }
@@ -437,7 +438,7 @@ fun VideoPlayer(
     }
 
     // Load / switch stream cleanly without rebuilding ExoPlayer
-    LaunchedEffect(exoPlayer, activeUrl, retryCount, isEmbedUrl) {
+    LaunchedEffect(exoPlayer, activeUrl, activeHeaders, retryCount, isEmbedUrl) {
         bufferingJobRef[0]?.cancel()
         bufferingJobRef[0] = null
         reconnectJobRef[0]?.cancel()
@@ -603,7 +604,7 @@ fun VideoPlayer(
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = "Retry",
-                        tint = Color(0xFFA6A3A4),
+                        tint = Color(0xFFB8B1D0),
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -619,8 +620,8 @@ fun VideoPlayer(
         // UI Controls Overlay
         AnimatedVisibility(
             visible = showControls,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(tween(durationMillis = 220)),
+            exit = fadeOut(tween(durationMillis = 180)),
             modifier = Modifier.fillMaxSize()
         ) {
             Box(
@@ -629,9 +630,9 @@ fun VideoPlayer(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.Black.copy(alpha = 0.65f),
+                                Color(0xFF0E0728).copy(alpha = 0.78f),
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.85f)
+                                Color(0xFF0E0728).copy(alpha = 0.92f)
                             )
                         )
                     )
@@ -678,8 +679,8 @@ fun VideoPlayer(
                                 modifier = Modifier
                                     .padding(top = 4.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF512D1B).copy(alpha = 0.85f))
-                                    .border(1.dp, Color(0xFFB30201).copy(alpha = 0.85f), RoundedCornerShape(14.dp))
+                                    .background(Color(0xFF29204D).copy(alpha = 0.85f))
+                                    .border(1.dp, Color(0xFF8065D8).copy(alpha = 0.85f), RoundedCornerShape(14.dp))
                                     .tvFocus(RoundedCornerShape(14.dp))
                                     .clickable { showServerPicker = true }
                                     .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -687,12 +688,12 @@ fun VideoPlayer(
                                 Icon(
                                     imageVector = Icons.Default.Dns,
                                     contentDescription = "تغيير السيرفر",
-                                    tint = Color(0xFFB30201),
+                                    tint = Color(0xFF8065D8),
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = "السيرفر ${currentServerIndex + 1} من ${candidateUrls.size}",
-                                    color = Color(0xFFB30201),
+                                    color = Color(0xFF8065D8),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -715,7 +716,7 @@ fun VideoPlayer(
                                 Icon(
                                     imageVector = Icons.Default.Dns,
                                     contentDescription = "السيرفرات",
-                                    tint = Color(0xFFB30201)
+                                    tint = Color(0xFF8065D8)
                                 )
                             }
                         }
@@ -776,8 +777,8 @@ fun VideoPlayer(
                         modifier = Modifier
                             .size(60.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
-                            .tvFocus(CircleShape)
+                            .background(Color(0xFF29204D).copy(alpha = 0.92f))
+                            .tvFocus(CircleShape, focusedBorderColor = Color(0xFF75D5F2))
                             .clickable {
                                 exoPlayer?.let { p ->
                                     if (p.isPlaying) p.pause() else p.play()
@@ -788,7 +789,7 @@ fun VideoPlayer(
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.Black,
+                            tint = Color(0xFFF5F2FF),
                             modifier = Modifier.size(36.dp)
                         )
                     }
@@ -841,9 +842,9 @@ fun VideoPlayer(
                         },
                         valueRange = 0f..maxVal,
                         colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.35f)
+                            thumbColor = Color(0xFF75D5F2),
+                            activeTrackColor = Color(0xFF75D5F2),
+                            inactiveTrackColor = Color(0xFFB8B1D0).copy(alpha = 0.30f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -889,7 +890,7 @@ fun VideoPlayer(
                                     Icon(
                                         imageVector = Icons.Default.FormatListBulleted,
                                         contentDescription = "تغيير القنوات",
-                                        tint = if (showChannelsDrawer) Color(0xFFA6A3A4) else Color.White,
+                                        tint = if (showChannelsDrawer) Color(0xFFB8B1D0) else Color.White,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -920,7 +921,7 @@ fun VideoPlayer(
                                 Icon(
                                     imageVector = Icons.Default.Settings,
                                     contentDescription = "Settings",
-                                    tint = if (showAspectPopupMenu) Color(0xFFA6A3A4) else Color.White,
+                                    tint = if (showAspectPopupMenu) Color(0xFFB8B1D0) else Color.White,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -1053,7 +1054,7 @@ fun VideoPlayer(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
-                            focusedBorderColor = Color(0xFFA6A3A4),
+                            focusedBorderColor = Color(0xFFB8B1D0),
                             unfocusedBorderColor = Color.Gray
                         )
                     )
@@ -1074,7 +1075,7 @@ fun VideoPlayer(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isCurrent) Color(0xFF34234D) else Color.Transparent)
+                                    .background(if (isCurrent) Color(0xFF35265F) else Color.Transparent)
                                     .clickable {
                                         showChannelsDrawer = false
                                         onChannelSelected(ch)
@@ -1086,7 +1087,7 @@ fun VideoPlayer(
                                 Icon(
                                     imageVector = if (isCurrent) Icons.Default.PlayArrow else Icons.Default.Tv,
                                     contentDescription = null,
-                                    tint = if (isCurrent) Color(0xFFA66131) else Color.Gray,
+                                    tint = if (isCurrent) Color(0xFF65C8E8) else Color.Gray,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(

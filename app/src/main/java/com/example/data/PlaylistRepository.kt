@@ -316,6 +316,29 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
                     lastSeenTitle = currentTitle
                     lastSeenLogoUrl = currentLogoUrl
                 }
+            } else if (contentLine.startsWith("#EXTHTTP:", ignoreCase = true)) {
+                // Kodi/OTT Navigator style JSON headers must travel with the following stream URL.
+                try {
+                    val headerJson = JSONObject(contentLine.substringAfter(":").trim())
+                    val keys = headerJson.keys()
+                    while (keys.hasNext()) {
+                        val rawKey = keys.next()
+                        val value = headerJson.optString(rawKey, "").trim()
+                        if (value.isNotEmpty()) {
+                            when (rawKey.trim().lowercase()) {
+                                "user-agent" -> currentVlcHeaders["User-Agent"] = value
+                                "referer", "referrer" -> currentVlcHeaders["Referer"] = value
+                                "origin" -> currentVlcHeaders["Origin"] = value
+                                "cookie" -> currentVlcHeaders["Cookie"] = value
+                                "accept" -> currentVlcHeaders["Accept"] = value
+                                "accept-language" -> currentVlcHeaders["Accept-Language"] = value
+                                "authorization" -> currentVlcHeaders["Authorization"] = value
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Ignore malformed metadata; keep the channel URL available for normal playback.
+                }
             } else if (contentLine.startsWith("#EXTVLCOPT:", ignoreCase = true)) {
                 val opt = contentLine.substringAfter(":").trim()
                 val eqIdx = opt.indexOf('=')
@@ -330,6 +353,7 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
                             "http-cookie" -> currentVlcHeaders["Cookie"] = value
                             "http-accept" -> currentVlcHeaders["Accept"] = value
                             "http-accept-language" -> currentVlcHeaders["Accept-Language"] = value
+                            "http-authorization" -> currentVlcHeaders["Authorization"] = value
                         }
                     }
                 }
@@ -393,7 +417,11 @@ class PlaylistRepository(private val playlistDao: PlaylistDao) {
                     }
                     
                     val urlWithHeaders = if (currentVlcHeaders.isNotEmpty() && !actualUrl.contains("|")) {
-                        val headerSpec = currentVlcHeaders.entries.joinToString("&") { "${it.key}=${it.value}" }
+                        val headerSpec = currentVlcHeaders.entries.joinToString("&") {
+                            val encodedKey = java.net.URLEncoder.encode(it.key, "UTF-8").replace("+", "%20")
+                            val encodedValue = java.net.URLEncoder.encode(it.value, "UTF-8").replace("+", "%20")
+                            "$encodedKey=$encodedValue"
+                        }
                         "$actualUrl|$headerSpec"
                     } else {
                         actualUrl

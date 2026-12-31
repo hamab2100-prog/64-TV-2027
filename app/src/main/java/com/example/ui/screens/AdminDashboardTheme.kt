@@ -48,22 +48,22 @@ import java.util.Locale
 
 /**
  * Approved 64 TV Cinema color tokens mapped strictly for the Admin Dashboard.
- * Zero purple, zero neon.
+ * Dark indigo and violet palette aligned with the supplied streaming reference.
  */
 internal object AdminPalette {
-    val Background = CinemaBackground        // #020303
-    val Surface = CinemaSurface              // #17110D
-    val SurfaceElevated = Color(0xFF211610)  // Subtle warm lift between Surface and SurfaceWarm
-    val SurfaceWarm = CinemaSurfaceWarm      // #512D1B
-    val SidebarBg = Color(0xFF0B0807)        // Deep espresso-charcoal sidebar
-    val Border = CinemaBorder                // #58544B
-    val BorderSubtle = Color(0xFF332A24)
-    val TextPrimary = CinemaText             // #E8E8E8
-    val TextMuted = CinemaTextMuted          // #A6A3A4
-    val AccentRed = CinemaAccent             // #B30201
-    val AccentCopper = CinemaAccentWarm      // #A66131
-    val AccentCopperSoft = Color(0x2EA66131)
-    val AccentRedSoft = Color(0x2EB30201)
+    val Background = CinemaBackground        // #0E0728
+    val Surface = CinemaSurface              // #171033
+    val SurfaceElevated = Color(0xFF211A40)  // Raised indigo surface
+    val SurfaceWarm = CinemaSurfaceWarm      // #29204D
+    val SidebarBg = Color(0xFF0A061C)        // Deep indigo sidebar
+    val Border = CinemaBorder                // #514477
+    val BorderSubtle = Color(0xFF352A55)
+    val TextPrimary = CinemaText             // #F5F2FF
+    val TextMuted = CinemaTextMuted          // #B8B1D0
+    val AccentRed = CinemaAccent             // #8065D8
+    val AccentCopper = CinemaAccentWarm      // #65C8E8
+    val AccentCopperSoft = Color(0x2E65C8E8)
+    val AccentRedSoft = Color(0x2E8065D8)
     val Sage = CinemaSage                    // #7C877A
     val SageSoft = Color(0x287C877A)
 }

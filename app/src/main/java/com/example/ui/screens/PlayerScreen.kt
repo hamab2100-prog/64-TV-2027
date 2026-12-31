@@ -396,7 +396,7 @@ fun PlayerScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = Color(0xFFB30201), strokeWidth = 3.dp)
+                    CircularProgressIndicator(color = Color(0xFF8065D8), strokeWidth = 3.dp)
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         "جاري تجهيز مشغل الفيديو وبدء البث...",
@@ -413,7 +413,7 @@ fun PlayerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF020303)),
+                    .background(Color(0xFF0E0728)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -436,11 +436,11 @@ fun PlayerScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Button(
                             onClick = safeExit,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB30201)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8065D8)),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.tvFocus(
                                 shape = RoundedCornerShape(8.dp),
-                                focusedBorderColor = Color(0xFFA6A3A4),
+                                focusedBorderColor = Color(0xFFB8B1D0),
                                 focusedBorderWidth = 3.dp
                             )
                         ) {
@@ -455,7 +455,7 @@ fun PlayerScreen(
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.tvFocus(
                                 shape = RoundedCornerShape(8.dp),
-                                focusedBorderColor = Color(0xFFA6A3A4),
+                                focusedBorderColor = Color(0xFFB8B1D0),
                                 focusedBorderWidth = 3.dp
                             )
                         ) {
@@ -480,12 +480,12 @@ fun PlayerScreen(
             Surface(
                 onClick = safeExit,
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF17110D).copy(alpha = 0.94f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF58544B)),
+                color = Color(0xFF171033).copy(alpha = 0.94f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF514477)),
                 modifier = Modifier.tvFocus(
                     shape = RoundedCornerShape(12.dp),
                     scaleFactor = 1.12f,
-                    focusedBorderColor = Color(0xFFA66131),
+                    focusedBorderColor = Color(0xFF65C8E8),
                     focusedBorderWidth = 3.dp
                 )
             ) {
@@ -505,12 +505,12 @@ fun PlayerScreen(
             }
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = Color(0xFF020303).copy(alpha = 0.78f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF58544B).copy(alpha = 0.8f))
+                color = Color(0xFF0E0728).copy(alpha = 0.78f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF514477).copy(alpha = 0.8f))
             ) {
                 Text(
                     text = title.ifBlank { "64 TV" },
-                    color = Color(0xFFE8E8E8),
+                    color = Color(0xFFF5F2FF),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

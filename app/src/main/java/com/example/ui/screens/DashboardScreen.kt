@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Offset
@@ -137,6 +138,19 @@ private val AppTextMuted = CinemaTextMuted
 private val AppAccentGold = CinemaAccentWarm
 private val AppAccentOrange = CinemaAccent
 
+private data class DashboardHeroSlide(
+    val key: String,
+    val kindLabel: String,
+    val title: String,
+    val imageUrl: String = "",
+    val posterUrl: String = "",
+    val year: String = "",
+    val rating: Double = 0.0,
+    val subtitle: String = "",
+    val media: MediaModel? = null,
+    val channel: PlaylistItem? = null
+)
+
 @Composable
 fun DashboardScreen(
     viewModel: IPTVViewModel,
@@ -158,6 +172,7 @@ fun DashboardScreen(
     val movieAddonSections by viewModel.movieAddonSections.collectAsState()
     val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
     val context = LocalContext.current
+    val todayMatches by viewModel.todayMatches.collectAsState()
     val mostWatchedChannels by produceState(
         initialValue = emptyList<PlaylistItem>(),
         allPlaylistItems,
@@ -241,16 +256,55 @@ fun DashboardScreen(
         (pluginSeries + addonSeriesModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
 
-    // The home hero rotates through exactly five series; movies are never included.
-    val heroItems = remember(displayedSeries) {
-        displayedSeries
-            .filter { it.backdropUrl.isNotBlank() || it.posterUrl.isNotBlank() }
-            .take(5)
-            .ifEmpty { displayedSeries.take(5) }
+    // Four curated home spotlights: newest movie, newest series, a featured live channel,
+    // and a currently-live match. The spotlight changes every four seconds.
+    val heroItems = remember(displayedMovies, displayedSeries, mostWatchedChannels, todayMatches, allPlaylistItems, isArabic) {
+        buildList {
+            displayedMovies.maxByOrNull { it.releaseDate }?.let { media ->
+                add(DashboardHeroSlide(
+                    key = "movie:${media.id}", kindLabel = if (isArabic) "أحدث فيلم" else "LATEST MOVIE",
+                    title = media.title, imageUrl = media.backdropUrl, posterUrl = media.posterUrl,
+                    year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
+                ))
+            }
+            displayedSeries.maxByOrNull { it.releaseDate }?.let { media ->
+                add(DashboardHeroSlide(
+                    key = "series:${media.id}", kindLabel = if (isArabic) "أحدث مسلسل" else "LATEST SERIES",
+                    title = media.title, imageUrl = media.backdropUrl, posterUrl = media.posterUrl,
+                    year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
+                ))
+            }
+            mostWatchedChannels.firstOrNull()?.let { channel ->
+                add(DashboardHeroSlide(
+                    key = "channel:${channel.id}", kindLabel = if (isArabic) "أفضل قناة" else "FEATURED CHANNEL",
+                    title = channel.title, posterUrl = channel.logoUrl, subtitle = channel.groupName, channel = channel
+                ))
+            }
+            todayMatches.firstOrNull { it.status.uppercase(Locale.ROOT) in setOf("LIVE", "1H", "HT", "2H", "ET", "P", "BT", "INT") }?.let { match ->
+                val matchChannel = allPlaylistItems.firstOrNull {
+                    it.category.equals("LIVE", true) && match.channel.isNotBlank() &&
+                        (it.title.contains(match.channel, true) || match.channel.contains(it.title, true))
+                }
+                add(DashboardHeroSlide(
+                    key = "match:${match.id}", kindLabel = if (isArabic) "مباراة مباشرة" else "LIVE MATCH",
+                    title = "${match.homeTeam}  •  ${match.awayTeam}",
+                    subtitle = listOf(match.leagueName, match.score, match.matchMinute).filter { it.isNotBlank() }.joinToString("  •  "),
+                    channel = matchChannel
+                ))
+            }
+        }
     }
-    // Keep the dashboard stable: rotating this state here used to recompose the entire
-    // screen every six seconds, including all navigation and content rows.
-    val activeHero = heroItems.firstOrNull()
+    var heroIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(heroItems.size) { heroIndex = 0 }
+    LaunchedEffect(heroItems.size) {
+        if (heroItems.size > 1) {
+            while (true) {
+                delay(4_000)
+                heroIndex = (heroIndex + 1) % heroItems.size
+            }
+        }
+    }
+    val activeHero = heroItems.getOrNull(heroIndex)
 
     var searchTempQuery by remember { mutableStateOf("") }
     var showMenuDrawer by remember { mutableStateOf(false) }
@@ -277,66 +331,38 @@ fun DashboardScreen(
             .testTag("dashboard_root")
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
-            val navigationRailWidth by animateDpAsState(
-                targetValue = if (isNavigationExpanded) 184.dp else 64.dp,
-                animationSpec = tween(durationMillis = 220),
-                label = "home_navigation_rail_width"
-            )
+            // Slim icon-only navigation rail, matching the reference's left edge navigation.
             Column(
                 modifier = Modifier
-                    .width(navigationRailWidth)
+                    .width(58.dp)
                     .fillMaxHeight()
-                    .padding(start = 8.dp, top = 86.dp, bottom = 22.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xD907080B))
-                    .border(1.dp, AppBorder.copy(alpha = if (isNavigationExpanded) 0.72f else 0.30f), RoundedCornerShape(20.dp))
-                    .onFocusChanged { isNavigationExpanded = it.hasFocus }
-                    .focusGroup()
-                    .padding(horizontal = 7.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(start = 5.dp, top = 66.dp, bottom = 18.dp)
+                    .focusGroup(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterVertically)
             ) {
-                HomeNavAction(
-                    Icons.Default.LiveTv, if (isArabic) "البث المباشر" else "Live TV",
-                    isNavigationExpanded, currentCategory.equals("LIVE", true),
-                    onExpand = { isNavigationExpanded = true },
-                    onClick = { onNavigateToCategory("LIVE") }
-                )
-                HomeNavAction(
-                    Icons.Default.Movie, if (isArabic) "الأفلام" else "Movies",
-                    isNavigationExpanded, currentCategory.equals("MOVIE", true),
-                    onExpand = { isNavigationExpanded = true },
-                    onClick = { onNavigateToCategory("MOVIE") }
-                )
-                HomeNavAction(
-                    Icons.Default.Theaters, if (isArabic) "المسلسلات" else "Series",
-                    isNavigationExpanded, currentCategory.equals("SERIES", true),
-                    onExpand = { isNavigationExpanded = true },
-                    onClick = { onNavigateToCategory("SERIES") }
-                )
-                HomeNavAction(
-                    Icons.Default.MenuBook, if (isArabic) "القرآن الكريم" else "Quran",
-                    isNavigationExpanded, currentCategory.equals("QURAN", true),
-                    onExpand = { isNavigationExpanded = true },
-                    onClick = { showMatchesOverlay = true }
-                )
+                HomeRailAction(Icons.Default.Home, "Home", true) { scope.launch { homeListState.animateScrollToItem(0) } }
+                HomeRailAction(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
+                HomeRailAction(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
+                HomeRailAction(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
+                HomeRailAction(Icons.Default.MenuBook, if (isArabic) "قرآن" else "Quran", currentCategory.equals("QURAN", true)) { showMatchesOverlay = true }
             }
             Column(modifier = Modifier.fillMaxSize().weight(1f)) {
-            // Scrollable Hero + Horizontal Poster Carousels
+            // Reference layout: cinematic feature panel followed by independently scrolling content rows.
             LazyColumn(
                 state = homeListState,
-                userScrollEnabled = false,
+                userScrollEnabled = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 // 1. FULL-BLEED HERO BANNER WITH OVERLAY TOP BAR
                 item(key = "hero_section") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .fillParentMaxHeight()
+                            .heightIn(min = 270.dp, max = 430.dp)
                     ) {
                         // Backdrop image with crossfade
                         Crossfade(
@@ -345,30 +371,42 @@ fun DashboardScreen(
                             label = "hero_crossfade",
                             modifier = Modifier.fillMaxSize()
                         ) { featured ->
-                            val imageUrl = featured?.let {
-                                it.backdropUrl.ifBlank { it.posterUrl }
-                            }.orEmpty()
-                            if (imageUrl.isNotBlank()) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(context)
-                                        .data(imageUrl)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = featured?.title ?: "Featured",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.radialGradient(
-                                                colors = listOf(AppBgTop, AppBgMid, AppBgDeep),
-                                                radius = 1200f
-                                            )
+                            val imageUrl = featured?.imageUrl.orEmpty()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(AppBgTop, AppBgMid, AppBgDeep),
+                                            radius = 1200f
                                         )
-                                )
+                                    )
+                            ) {
+                                if (imageUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(imageUrl)
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = featured?.title ?: "64 TV spotlight",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else if (!featured?.posterUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(featured?.posterUrl)
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = featured?.title ?: "64 TV spotlight",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .fillMaxHeight(0.88f)
+                                            .width(250.dp)
+                                            .padding(end = 44.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -522,9 +560,17 @@ fun DashboardScreen(
                                 )
                             )
 
-                            val yearText = activeHero?.releaseDate?.take(4).orEmpty()
+                            Text(
+                                text = activeHero?.kindLabel ?: if (isArabic) "منصة 64 TV" else "64 TV",
+                                color = AppAccentGold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            )
+                            val yearText = activeHero?.year.orEmpty()
                             val ratingVal = activeHero?.rating ?: 0.0
-                            if (yearText.isNotBlank() || ratingVal > 0.0) {
+                            val heroSubtitle = activeHero?.subtitle.orEmpty()
+                            if (yearText.isNotBlank() || ratingVal > 0.0 || heroSubtitle.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -558,6 +604,15 @@ fun DashboardScreen(
                                         }
                                     }
                                 }
+                                if (heroSubtitle.isNotBlank()) {
+                                    Text(
+                                        text = heroSubtitle,
+                                        color = AppTextMuted,
+                                        fontSize = 12.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(14.dp))
@@ -578,10 +633,13 @@ fun DashboardScreen(
                                         .weight(1f)
                                         .testTag("hero_watch_btn"),
                                     onClick = {
-                                        if (activeHero != null) {
-                                            onOpenMediaDetails(activeHero)
-                                        } else {
-                                            onNavigateToCategory("LIVE")
+                                        when {
+                                            activeHero?.media != null -> onOpenMediaDetails(activeHero.media)
+                                            activeHero?.channel != null -> {
+                                                viewModel.setNowPlaying(activeHero.channel)
+                                                onNavigateToCategory("LIVE")
+                                            }
+                                            else -> onNavigateToCategory("LIVE")
                                         }
                                     }
                                 )
@@ -594,10 +652,10 @@ fun DashboardScreen(
                                         .weight(1f)
                                         .testTag("hero_info_btn"),
                                     onClick = {
-                                        if (activeHero != null) {
-                                            onOpenMediaDetails(activeHero)
-                                        } else {
-                                            onNavigateToCategory("MOVIE")
+                                        when {
+                                            activeHero?.media != null -> onOpenMediaDetails(activeHero.media)
+                                            activeHero?.channel != null -> onNavigateToCategory("LIVE")
+                                            else -> onNavigateToCategory("MOVIE")
                                         }
                                     }
                                 )
@@ -608,9 +666,49 @@ fun DashboardScreen(
                     }
                 }
 
+                item(key = "category_tiles") {
+                    CategoryTilesRow(
+                        isArabic = isArabic,
+                        moviesImage = displayedMovies.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedMovies.firstOrNull()?.posterUrl.orEmpty() },
+                        seriesImage = displayedSeries.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedSeries.firstOrNull()?.posterUrl.orEmpty() },
+                        liveImage = mostWatchedChannels.firstOrNull()?.logoUrl.orEmpty(),
+                        onMovies = { onNavigateToCategory("MOVIE") },
+                        onSeries = { onNavigateToCategory("SERIES") },
+                        onLive = { onNavigateToCategory("LIVE") },
+                        onQuran = { showMatchesOverlay = true }
+                    )
+                }
+                item(key = "latest_movies_row") {
+                    CategoryRowWidget(
+                        title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
+                        items = displayedMovies.take(24),
+                        onItemClick = onOpenMediaDetails
+                    )
+                }
+                item(key = "latest_series_row") {
+                    CategoryRowWidget(
+                        title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
+                        items = displayedSeries.take(24),
+                        onItemClick = onOpenMediaDetails
+                    )
+                }
+                item(key = "popular_live_channels_row") {
+                    MostWatchedChannelsSection(
+                        title = if (isArabic) "القنوات المميزة" else "Featured Channels",
+                        seeAllLabel = if (isArabic) "عرض الكل" else "See All",
+                        emptyLabel = if (isArabic) "لا توجد قنوات متاحة حالياً" else "No channels available",
+                        channels = mostWatchedChannels,
+                        isPortrait = isPortrait,
+                        onSeeAll = { onNavigateToCategory("LIVE") },
+                        onChannelClick = { channel ->
+                            viewModel.setNowPlaying(channel)
+                            onNavigateToCategory("LIVE")
+                        }
+                    )
+                }
             }
 
-            // Portrait devices retain a compact bottom bar; TV/landscape uses the persistent text rail.
+            // The content catalog scrolls vertically; each shelf retains its own horizontal carousel.
             }
         }
 
@@ -744,7 +842,7 @@ fun DashboardScreen(
 
                 Text(
                     text = if (isArabic) "صلاحية الباقة : لا منتهي" else "Subscription Validity: Unlimited",
-                    color = Color(0xFFA6A3A4),
+                    color = Color(0xFFB8B1D0),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -772,7 +870,7 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF020303).copy(alpha = 0.98f))
+                    .background(Color(0xFF0E0728).copy(alpha = 0.98f))
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -847,8 +945,8 @@ fun DashboardScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF020303))
-                                .border(1.dp, Color(0xFF58544B), RoundedCornerShape(12.dp))
+                                .background(Color(0xFF0E0728))
+                                .border(1.dp, Color(0xFF514477), RoundedCornerShape(12.dp))
                                 .padding(8.dp)
                         ) {
                             if (searchTempQuery.isEmpty()) {
@@ -891,7 +989,7 @@ fun DashboardScreen(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(Color.White.copy(alpha = 0.05f))
-                                                .border(0.5.dp, Color(0xFF58544B), RoundedCornerShape(8.dp))
+                                                .border(0.5.dp, Color(0xFF514477), RoundedCornerShape(8.dp))
                                                 .clickable {
                                                     viewModel.setNowPlaying(channel)
                                                     viewModel.setSearchActive(false)
@@ -919,7 +1017,7 @@ fun DashboardScreen(
                                                     modifier = Modifier
                                                         .size(36.dp)
                                                         .clip(RoundedCornerShape(4.dp))
-                                                        .background(Color(0xFF17110D)),
+                                                        .background(Color(0xFF171033)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
@@ -1091,46 +1189,142 @@ private fun PosterCardItem(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    Box(
-        modifier = modifier
-            .aspectRatio(2f / 3f)
-            .clip(RoundedCornerShape(10.dp))
-            .background(AppSurface)
-            .border(1.dp, AppBorder.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            .tvFocus(
-                shape = RoundedCornerShape(10.dp),
-                scaleFactor = 1.06f,
-                focusedBorderColor = AppAccentGold,
-                focusedBorderWidth = 2.dp
-            )
-            .clickable(onClick = onClick)
-    ) {
-        if (media.posterUrl.isNotBlank()) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(media.posterUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = media.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = media.title,
-                    color = AppTextPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+    Column(modifier = modifier.widthIn(min = 112.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(9.dp))
+                .background(AppSurface)
+                .border(1.dp, AppBorder.copy(alpha = 0.42f), RoundedCornerShape(9.dp))
+                .tvFocus(
+                    shape = RoundedCornerShape(9.dp),
+                    scaleFactor = 1.085f,
+                    focusedBorderColor = AppAccentGold,
+                    focusedBorderWidth = 1.8.dp,
+                    elevationDp = 14.dp
                 )
+                .clickable(onClick = onClick)
+        ) {
+            if (media.posterUrl.isNotBlank()) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context).data(media.posterUrl).crossfade(true).build(),
+                    contentDescription = media.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+                    Text(media.title, color = AppTextPrimary, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 3)
+                }
+            }
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(54.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f))))
+            )
+            Text(
+                text = media.title,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 7.dp, vertical = 6.dp)
+            )
+        }
+        if (media.posterUrl.isNotBlank()) {
+            Box(
+                Modifier.fillMaxWidth().height(27.dp).clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
+            ) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context).data(media.posterUrl).build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleY = -1f; alpha = 0.20f }
+                )
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, AppBgDeep))))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryTilesRow(
+    isArabic: Boolean,
+    moviesImage: String,
+    seriesImage: String,
+    liveImage: String,
+    onMovies: () -> Unit,
+    onSeries: () -> Unit,
+    onLive: () -> Unit,
+    onQuran: () -> Unit
+) {
+    val tiles = listOf(
+        Triple(if (isArabic) "الأفلام" else "MOVIES", moviesImage, Icons.Default.Movie),
+        Triple(if (isArabic) "المسلسلات" else "TV SHOWS", seriesImage, Icons.Default.Theaters),
+        Triple(if (isArabic) "البث المباشر" else "LIVE TV", liveImage, Icons.Default.LiveTv),
+        Triple(if (isArabic) "القرآن الكريم" else "QURAN", "", Icons.Default.MenuBook)
+    )
+    val actions = listOf(onMovies, onSeries, onLive, onQuran)
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+        Text(
+            text = if (isArabic) "استكشف الأقسام" else "EXPLORE CATEGORIES",
+            color = AppTextMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp,
+            modifier = Modifier.padding(start = 18.dp, bottom = 10.dp)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            itemsIndexed(tiles) { index, tile ->
+                val shape = RoundedCornerShape(12.dp)
+                Column(modifier = Modifier.width(178.dp)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(104.dp)
+                            .clip(shape)
+                            .background(AppSurface)
+                            .border(1.dp, AppBorder.copy(alpha = 0.7f), shape)
+                            .tvFocus(shape = shape, scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
+                            .clickable(onClick = actions[index])
+                    ) {
+                        if (tile.second.isNotBlank()) {
+                            AsyncImage(
+                                model = tile.second,
+                                contentDescription = tile.first,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(AppSurface, AppBgTop, AppAccentGold.copy(alpha = 0.18f)))))
+                        }
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.72f)))))
+                        Icon(tile.third, contentDescription = null, tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(21.dp))
+                        Text(
+                            tile.first,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.1.sp,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(11.dp)
+                        )
+                    }
+                    if (tile.second.isNotBlank()) {
+                        Box(Modifier.fillMaxWidth().height(23.dp).clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))) {
+                            AsyncImage(
+                                model = tile.second,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().graphicsLayer { scaleY = -1f; alpha = 0.17f }
+                            )
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, AppBgDeep))))
+                        }
+                    }
+                }
             }
         }
     }
@@ -1290,7 +1484,7 @@ private fun LiveChannelPreviewCard(
                     .padding(4.dp)
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFB30201))
+                    .background(Color(0xFF8065D8))
             )
         }
 
@@ -1306,6 +1500,54 @@ private fun LiveChannelPreviewCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@Composable
+private fun HomeRailAction(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val tint = if (selected) AppAccentGold else AppTextPrimary.copy(alpha = 0.72f)
+    Column(
+        modifier = Modifier
+            .width(48.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .tvFocus(shape = RoundedCornerShape(13.dp), scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(23.dp))
+        if (selected) {
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.width(12.dp).height(2.dp).clip(CircleShape).background(AppAccentGold))
+        }
+    }
+}
+
+@Composable
+private fun HomeFloatingNavItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val tint = if (selected) AppAccentGold else AppTextPrimary.copy(alpha = 0.82f)
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .tvFocus(shape = RoundedCornerShape(12.dp), scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(29.dp))
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(label, color = tint, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -1378,7 +1620,7 @@ private fun HomeSideNavigationRail(
         modifier = Modifier
             .width(154.dp)
             .fillMaxHeight()
-            .background(Color(0xFF020303))
+            .background(Color(0xFF0E0728))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1408,8 +1650,8 @@ private fun SideNavigationItem(
             .fillMaxWidth()
             .heightIn(min = 54.dp)
             .clip(shape)
-            .background(if (selected) Color(0xFF17110D) else Color.Transparent)
-            .tvFocus(shape = shape, scaleFactor = 1.025f, focusedBorderColor = Color(0xFFA6A3A4))
+            .background(if (selected) Color(0xFF171033) else Color.Transparent)
+            .tvFocus(shape = shape, scaleFactor = 1.025f, focusedBorderColor = Color(0xFFB8B1D0))
             .clickable(onClick = onClick)
             .testTag(tag)
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1419,12 +1661,12 @@ private fun SideNavigationItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) Color.White else Color(0xFFA6A3A4),
+            tint = if (selected) Color.White else Color(0xFFB8B1D0),
             modifier = Modifier.size(23.dp)
         )
         Text(
             text = label,
-            color = if (selected) Color.White else Color(0xFFA6A3A4),
+            color = if (selected) Color.White else Color(0xFFB8B1D0),
             fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
@@ -1594,8 +1836,8 @@ fun RightActionBlock(
             .fillMaxWidth()
             .height(52.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF020303).copy(alpha = 0.4f))
-            .tvFocus(shape = RoundedCornerShape(8.dp), unfocusedBorderColor = Color(0xFF58544B), unfocusedBorderWidth = 1.dp)
+            .background(Color(0xFF0E0728).copy(alpha = 0.4f))
+            .tvFocus(shape = RoundedCornerShape(8.dp), unfocusedBorderColor = Color(0xFF514477), unfocusedBorderWidth = 1.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1628,8 +1870,8 @@ fun IconButtonLayout(
     label: String,
     tag: String = "",
     containerColor: Color = Color.White,
-    borderColor: Color = Color(0xFF58544B),
-    tint: Color = Color(0xFFE8E8E8),
+    borderColor: Color = Color(0xFF514477),
+    tint: Color = Color(0xFFF5F2FF),
     onClick: () -> Unit
 ) {
     Box(
