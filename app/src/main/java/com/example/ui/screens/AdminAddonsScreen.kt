@@ -15,6 +15,10 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,7 +50,7 @@ private data class ManagedRepository(
 private data class ManagedAddon(
     val id: String, val name: String, val version: String, val section: String,
     val sourceType: String, val approved: Boolean, val enabled: Boolean,
-    val sourceUrl: String
+    val sourceUrl: String, val iconUrl: String
 )
 private data class ManagedLiveCategory(val id: String, val name: String)
 private data class ManagedLiveChannel(
@@ -115,6 +119,7 @@ fun AdminAddonsScreen(
 
     var repositories by remember { mutableStateOf<List<ManagedRepository>>(emptyList()) }
     var addons by remember { mutableStateOf<List<ManagedAddon>>(emptyList()) }
+    var selectedAddonIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var liveChannels by remember { mutableStateOf<List<ManagedLiveChannel>>(emptyList()) }
     var liveCategories by remember { mutableStateOf<List<ManagedLiveCategory>>(emptyList()) }
     var showChannelCatalog by remember { mutableStateOf(false) }
@@ -143,14 +148,19 @@ fun AdminAddonsScreen(
                     x.optString("last_synced_at")))
             }
         }
-        addons = buildList {
+        val loadedAddons = buildList {
             for (i in 0 until addonJson.length()) {
                 val x = addonJson.optJSONObject(i) ?: continue
-                add(ManagedAddon(x.optString("id"), x.optString("name"), x.optString("version"),
+                add(ManagedAddon(
+                    x.optString("id"), x.optString("name"), x.optString("version"),
                     x.optString("target_section"), x.optString("source_type"),
-                    x.optBoolean("is_approved"), x.optBoolean("is_enabled"), x.optString("source_url")))
+                    x.optBoolean("is_approved"), x.optBoolean("is_enabled"),
+                    x.optString("source_url"), x.optString("icon_url")
+                ))
             }
-        }
+        }.distinctBy { it.id }
+        addons = loadedAddons
+        selectedAddonIds = loadedAddons.filter { it.approved && it.enabled }.map { it.id }.toSet()
         liveChannels = buildList {
             for (i in 0 until channelJson.length()) {
                 val x = channelJson.optJSONObject(i) ?: continue
@@ -184,14 +194,10 @@ fun AdminAddonsScreen(
             // Older saved repositories may never have been synced. Import them once on entry,
             // then reload the saved add-ons so the manager immediately reflects the database.
             val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
-            // Auto-import only the two repositories explicitly selected for this build.
-            // NetMirror remains untouched until its internal categories are reviewed and approved.
-            val selectedRepositoryIds = setOf(
-                "cc47d597-6536-4cd6-8f12-23efd49b1eb0",
-                "d27156f4-48b1-4273-a06f-8681a92a4f67"
-            )
+            // Discover every enabled repository from Supabase; do not whitelist repository IDs.
+            // Approval and per-plugin activation remain explicit security decisions after discovery.
             val neverSynced = repositories.filter {
-                it.enabled && it.lastSyncedAt.isBlank() && it.id in selectedRepositoryIds
+                it.enabled && it.lastSyncedAt.isBlank()
             }
             var autoSaved = 0
             for (repository in neverSynced) {
@@ -619,8 +625,68 @@ fun AdminAddonsScreen(
             }
         }
 
-        Text("الإضافات في Supabase (${addons.size})", color = gold, fontWeight = FontWeight.Bold)
-        LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
+            border = BorderStroke(1.dp, gold.copy(alpha = 0.42f)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Extension, contentDescription = null, tint = gold)
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text("مكتبة إضافات Supabase", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("كل الإضافات المسجلة في قاعدة البيانات — اختر ما تريد تفعيله ثم احفظ.", color = Color.LightGray, fontSize = 10.sp)
+                    }
+                    Text("${selectedAddonIds.size}/${addons.count { it.approved }}", color = gold, fontWeight = FontWeight.Bold)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = { selectedAddonIds = addons.filter { it.approved }.map { it.id }.toSet() },
+                        enabled = addons.any { it.approved },
+                        modifier = Modifier.weight(1f).tvDashboardFocus(shape = RoundedCornerShape(10.dp))
+                    ) { Text("اختيار المعتمدة", color = gold, fontSize = 11.sp) }
+                    OutlinedButton(
+                        onClick = { selectedAddonIds = emptySet() },
+                        enabled = selectedAddonIds.isNotEmpty(),
+                        modifier = Modifier.weight(1f).tvDashboardFocus(shape = RoundedCornerShape(10.dp))
+                    ) { Text("إلغاء الكل", color = gold, fontSize = 11.sp) }
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                busyId = "save_addon_selection"
+                                error = null
+                                try {
+                                    val api = client ?: throw IllegalStateException("جلسة المدير غير متاحة")
+                                    addons.filter { it.approved }.forEach { addon ->
+                                        val checked = addon.id in selectedAddonIds
+                                        api.adminAction("addons.set_status", JSONObject()
+                                            .put("id", addon.id)
+                                            .put("is_approved", true)
+                                            .put("is_enabled", checked))
+                                    }
+                                    status = "تم حفظ اختيار ${selectedAddonIds.size} إضافة معتمدة."
+                                    refreshKey++
+                                } catch (e: Exception) {
+                                    error = e.message ?: "تعذر حفظ اختيار الإضافات."
+                                } finally {
+                                    busyId = null
+                                }
+                            }
+                        },
+                        enabled = client != null && busyId != "save_addon_selection",
+                        colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
+                        modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))
+                    ) {
+                        if (busyId == "save_addon_selection") CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text("حفظ", modifier = Modifier.padding(start = 5.dp), fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        Text("كل الإضافات المحفوظة في Supabase (${addons.size})", color = gold, fontWeight = FontWeight.Bold)
+        LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(addons, key = { it.id }) { addon ->
                 var sectionMenu by remember(addon.id) { mutableStateOf(false) }
                 Card(
@@ -630,7 +696,37 @@ fun AdminAddonsScreen(
                         elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
                     ) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(addon.name, color = Color.White, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (addon.iconUrl.startsWith("https://")) {
+                                AsyncImage(
+                                    model = addon.iconUrl,
+                                    contentDescription = "أيقونة ${addon.name}",
+                                    modifier = Modifier.size(42.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Surface(color = AdminPalette.Surface, shape = RoundedCornerShape(10.dp), modifier = Modifier.size(42.dp)) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Extension, contentDescription = null, tint = gold, modifier = Modifier.size(24.dp))
+                                    }
+                                }
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(addon.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("${addon.sourceType.uppercase()} · ${addon.version.ifBlank { "بدون إصدار" }}", color = Color.LightGray, fontSize = 10.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Checkbox(
+                                    checked = addon.id in selectedAddonIds,
+                                    onCheckedChange = { checked ->
+                                        selectedAddonIds = if (checked) selectedAddonIds + addon.id else selectedAddonIds - addon.id
+                                    },
+                                    enabled = addon.approved && busyId != "save_addon_selection",
+                                    colors = CheckboxDefaults.colors(checkedColor = gold, uncheckedColor = Color.LightGray)
+                                )
+                                Text("اختيار", color = Color.LightGray, fontSize = 9.sp)
+                            }
+                        }
 
                         if (addon.sourceUrl.startsWith("https://")) {
                             Button(
