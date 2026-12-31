@@ -103,3 +103,5 @@ jobs:
 # Ensure the latest player-quality and touch-interaction commits are validated together.
 
 # Validate player toolbar, server switching, display modes, and admin channel visibility.
+
+# Final validation after all requested player and channel-visibility repairs.
