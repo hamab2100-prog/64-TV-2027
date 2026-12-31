@@ -192,6 +192,13 @@ fun LiveTvThreeColumnView(
         searchableLiveItems.take(15)
     }
 
+    LaunchedEffect(selectedAddonId, selectedSpecialTab, effectiveActiveGroup) {
+        // Switching a category never carries playback into the newly displayed channel list.
+        selectedChannelForPreview = null
+        resolvedPreviewChannel = null
+        previewResolveError = null
+    }
+
     val currentChannelsList = remember(selectedSpecialTab, selectedAddonSection, effectiveActiveGroup, unifiedLiveItems, favorites, recentChannels) {
         when {
             selectedAddonSection != null -> {
