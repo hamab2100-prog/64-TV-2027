@@ -38,11 +38,11 @@ import com.example.ui.theme.tvFocus
 import com.sixtyfourtv.cloudstream.runtime.PluginEpisode
 import com.sixtyfourtv.cloudstream.runtime.PluginSeriesDetail
 
-private val DetailBgBlack = Color(0xFF07080B)
-private val DetailCardDark = Color(0xFF13161E)
-private val DetailBorderDark = Color(0xFF2B2F3D)
-private val DetailGold = Color(0xFFFFD700)
-private val DetailTextMuted = Color(0xFFA7AEC0)
+private val DetailBgBlack = Color(0xFF0E0728)
+private val DetailCardDark = Color(0xFF171033)
+private val DetailBorderDark = Color(0xFF514477)
+private val DetailGold = Color(0xFF75D5F2)
+private val DetailTextMuted = Color(0xFFB8B1D0)
 
 @Composable
 internal fun PluginMediaDetailsContent(
