@@ -670,7 +670,14 @@ class MultiPluginManager(
                 // A partial refresh must not replace a previously complete catalog with only
                 // the subset fetched before one provider/page failed.
                 val snapshotsToPersist = if (partialErrors > 0) {
-                    mergeSnapshotsPreservingPartial(previousSnapshots, finalSnapshots)
+                    // A partial refresh may be merged only with a previously complete cache.
+                    // Never publish a first-run subset (for example the first 30 channels)
+                    // as if it were the full catalog when a later page failed.
+                    if (previousSnapshots.isNotEmpty()) {
+                        mergeSnapshotsPreservingPartial(previousSnapshots, finalSnapshots)
+                    } else {
+                        emptyMap()
+                    }
                 } else {
                     finalSnapshots
                 }
@@ -695,8 +702,8 @@ class MultiPluginManager(
                 updateState(record) { prev ->
                     val merged = if (snapshotsToPersist.isNotEmpty()) snapshotsToPersist else prev.sections
                     prev.copy(
-                        stage = if (finalCount == 0 && partialErrors > 0) PluginLoadStage.ERROR else PluginLoadStage.READY,
-                        sections = merged,
+                        stage = if (partialErrors > 0 && previousSnapshots.isEmpty()) PluginLoadStage.ERROR else PluginLoadStage.READY,
+                        sections = if (partialErrors > 0 && previousSnapshots.isEmpty()) prev.sections else merged,
                         detectedSections = runtimeDetectedSections.toSet(),
                         errorMessage = if (partialErrors > 0) {
                             buildDiagnosticReport(record, failureDetails, partialErrors, stopReasons)
