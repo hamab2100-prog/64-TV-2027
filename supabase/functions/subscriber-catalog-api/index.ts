@@ -64,8 +64,8 @@ Deno.serve(async (req: Request) => {
     await db.from("subscriber_sessions").update({ last_used_at: new Date().toISOString() }).eq("id", session.id);
 
     const [liveAccess, mediaAccess] = await Promise.all([
-      db.from("subscriber_live_access").select("live_channel_id").eq("user_id", userData.user.id),
-      db.from("subscriber_media_access").select("content_item_id").eq("user_id", userData.user.id),
+      db.from("subscriber_live_access").select("live_channel_id").eq("user_id", session.user_id),
+      db.from("subscriber_media_access").select("content_item_id").eq("user_id", session.user_id),
     ]);
     if (liveAccess.error || mediaAccess.error) return out(503, { ok: false, error: "entitlements_unavailable" });
     const liveIds = (liveAccess.data ?? []).map((row) => row.live_channel_id);

@@ -1,6 +1,7 @@
 package com.example
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
@@ -12,6 +13,8 @@ class SoloIPTVApplication : Application(), ImageLoaderFactory {
         lateinit var instance: SoloIPTVApplication
             private set
     }
+
+    private lateinit var appImageLoader: ImageLoader
 
     override fun onCreate() {
         super.onCreate()
@@ -28,21 +31,34 @@ class SoloIPTVApplication : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
             .memoryCache {
+                // Bound in-memory poster/backdrop bitmaps for low-memory TV boxes.
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.25) // Use up to 25% of available application memory
+                    .maxSizePercent(0.12)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(100 * 1024 * 1024) // 100 Megabytes disk cache
+                    .maxSizeBytes(100L * 1024L * 1024L)
                     .build()
             }
-            .respectCacheHeaders(false) // Always cache everything aggressively for maximum offline speed
+            .respectCacheHeaders(false)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .networkCachePolicy(CachePolicy.ENABLED)
-            .crossfade(true) // Smooth fade transitions
+            .crossfade(false)
             .build()
+            .also { appImageLoader = it }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::appImageLoader.isInitialized &&
+            (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        ) {
+            // Clear RAM copies only; disk cache and catalog/plugin data remain intact.
+            appImageLoader.memoryCache?.clear()
+        }
     }
 }

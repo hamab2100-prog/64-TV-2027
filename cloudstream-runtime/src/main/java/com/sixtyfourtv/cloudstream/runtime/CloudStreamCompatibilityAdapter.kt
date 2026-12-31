@@ -56,7 +56,10 @@ object CloudStreamCompatibilityAdapter {
         val sorted = sortLinksByQuality(links)
         if (sorted.isEmpty()) return ""
         return sorted.joinToString("|") { link ->
-            formatHeadersFor64TvPlayer(link.url, link.getAllHeaders())
+            val formatted = formatHeadersFor64TvPlayer(link.url, link.getAllHeaders())
+            val qualityMetadata = "64TV-Quality=${link.quality}"
+            if (formatted.contains("|")) "${formatted}&${qualityMetadata}"
+            else "${formatted}|${qualityMetadata}"
         }
     }
 

@@ -4,11 +4,13 @@ import android.net.Uri
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -19,6 +21,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
@@ -27,6 +30,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 
 private const val PLAYER_TAG = "OscarVideoPlayer"
+
+data class PlayerAudioTrack(val groupIndex: Int, val trackIndex: Int, val label: String)
 
 /**
  * In-app Media3 ExoPlayer surface supporting HLS, DASH, and progressive streams with
@@ -38,10 +43,25 @@ fun OscarVideoPlayer(
     link: LabStreamLink,
     retryNonce: Int,
     onStateChanged: (PlaybackPhase, String?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedVideoHeight: Int? = null,
+    resizeMode: Int = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
+    onAvailableVideoHeights: (List<Int>) -> Unit = {},
+    onControllerVisibilityChanged: (Boolean) -> Unit = {},
+    selectedAudioTrack: PlayerAudioTrack? = null,
+    onAvailableAudioTracks: (List<PlayerAudioTrack>) -> Unit = {},
+    controllerQualityLabel: String = "تلقائي",
+    controllerAspectLabel: String = "ملء",
+    onQualityControlClick: () -> Unit = {},
+    onAspectControlClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnAvailableVideoHeights = rememberUpdatedState(onAvailableVideoHeights)
+    val currentOnControllerVisibilityChanged = rememberUpdatedState(onControllerVisibilityChanged)
+    val currentOnAvailableAudioTracks = rememberUpdatedState(onAvailableAudioTracks)
+    val currentOnQualityControlClick = rememberUpdatedState(onQualityControlClick)
+    val currentOnAspectControlClick = rememberUpdatedState(onAspectControlClick)
 
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -58,6 +78,32 @@ fun OscarVideoPlayer(
                     Player.STATE_ENDED -> onStateChanged(PlaybackPhase.ENDED, null)
                     Player.STATE_IDLE -> Unit
                 }
+            }
+
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                val heights = tracks.groups.asSequence()
+                    .filter { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }
+                    .flatMap { group -> (0 until group.length).asSequence().filter { group.isTrackSupported(it) }.map { group.getTrackFormat(it).height } }
+                    .filter { it > 0 }
+                    .distinct()
+                    .sortedDescending()
+                    .toList()
+                currentOnAvailableVideoHeights.value(heights)
+                val audioTracks = mutableListOf<PlayerAudioTrack>()
+                tracks.groups.forEachIndexed { groupIndex, group ->
+                    if (group.type == androidx.media3.common.C.TRACK_TYPE_AUDIO) {
+                        for (trackIndex in 0 until group.length) {
+                            if (group.isTrackSupported(trackIndex)) {
+                                val format = group.getTrackFormat(trackIndex)
+                                val label = format.label?.takeIf { it.isNotBlank() }
+                                    ?: format.language?.takeIf { it.isNotBlank() && it != "und" }
+                                    ?: "مسار صوت " + (trackIndex + 1)
+                                audioTracks.add(PlayerAudioTrack(groupIndex, trackIndex, label))
+                            }
+                        }
+                    }
+                }
+                currentOnAvailableAudioTracks.value(audioTracks)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -79,6 +125,24 @@ fun OscarVideoPlayer(
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             exoPlayer.removeListener(listener)
             exoPlayer.release()
+        }
+    }
+
+    LaunchedEffect(selectedVideoHeight) {
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(Int.MAX_VALUE, selectedVideoHeight ?: Int.MAX_VALUE)
+            .build()
+    }
+
+    LaunchedEffect(selectedAudioTrack) {
+        val choice = selectedAudioTrack ?: return@LaunchedEffect
+        val group = exoPlayer.currentTracks.groups.getOrNull(choice.groupIndex) ?: return@LaunchedEffect
+        if (group.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && group.isTrackSupported(choice.trackIndex)) {
+            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, false)
+                .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_AUDIO)
+                .addOverride(TrackSelectionOverride(group.mediaTrackGroup, listOf(choice.trackIndex)))
+                .build()
         }
     }
 
@@ -157,6 +221,17 @@ fun OscarVideoPlayer(
             PlayerView(ctx).apply {
                 player = exoPlayer
                 useController = true
+                setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility: Int -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) })
+                val qualityButtonId = ctx.resources.getIdentifier("tv64_quality", "id", ctx.packageName)
+                val aspectButtonId = ctx.resources.getIdentifier("tv64_aspect", "id", ctx.packageName)
+                findViewById<TextView>(qualityButtonId)?.apply {
+                    text = controllerQualityLabel
+                    setOnClickListener { currentOnQualityControlClick.value() }
+                }
+                findViewById<TextView>(aspectButtonId)?.apply {
+                    text = controllerAspectLabel
+                    setOnClickListener { currentOnAspectControlClick.value() }
+                }
                 keepScreenOn = true
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -168,6 +243,12 @@ fun OscarVideoPlayer(
             if (view.player !== exoPlayer) {
                 view.player = exoPlayer
             }
+            view.resizeMode = resizeMode
+            view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility: Int -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) })
+            val qualityButtonId = view.context.resources.getIdentifier("tv64_quality", "id", view.context.packageName)
+            val aspectButtonId = view.context.resources.getIdentifier("tv64_aspect", "id", view.context.packageName)
+            view.findViewById<TextView>(qualityButtonId)?.text = controllerQualityLabel
+            view.findViewById<TextView>(aspectButtonId)?.text = controllerAspectLabel
         },
         modifier = modifier
     )
