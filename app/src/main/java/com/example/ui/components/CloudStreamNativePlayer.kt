@@ -99,10 +99,13 @@ fun CloudStreamNativePlayer(
                     }
                 }
                 Box {
-                    IconButton(onClick = { serverMenuExpanded = true }, enabled = serverLinks.size > 1) {
-                        Icon(Icons.Default.Dns, contentDescription = "تغيير السيرفر", tint = if (serverLinks.size > 1) Color.White else Color.Gray)
+                    IconButton(onClick = { serverMenuExpanded = true }) {
+                        Icon(Icons.Default.Dns, contentDescription = "تغيير السيرفر", tint = Color.White)
                     }
                     DropdownMenu(expanded = serverMenuExpanded, onDismissRequest = { serverMenuExpanded = false }) {
+                        if (serverLinks.size <= 1) {
+                            DropdownMenuItem(enabled = false, text = { Text("لا توجد سيرفرات بديلة") }, onClick = {})
+                        }
                         serverLinks.forEachIndexed { index, server ->
                             DropdownMenuItem(text = { Text("السيرفر ${index + 1}" + if (index == selectedServer) " ✓" else "") }, onClick = {
                                 selectedServer = index
