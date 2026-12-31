@@ -90,6 +90,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     val nowPlayingStreamLink: StateFlow<com.sixtyfourtv.cloudstream.lab.LabStreamLink?> = _nowPlayingStreamLink.asStateFlow()
 
     data class LivePreviewPlayback(
+        val sourceUrl: String,
         val item: PlaylistItem,
         val streamLink: com.sixtyfourtv.cloudstream.lab.LabStreamLink?
     )
@@ -99,6 +100,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     val isResolvingLivePreview: StateFlow<Boolean> = _isResolvingLivePreview.asStateFlow()
     private val _livePreviewError = MutableStateFlow<String?>(null)
     val livePreviewError: StateFlow<String?> = _livePreviewError.asStateFlow()
+    private var livePreviewJob: kotlinx.coroutines.Job? = null
 
     // Subscription reactive properties
     private val _username = MutableStateFlow(subscriptionManager.getUsername())
@@ -1251,14 +1253,15 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Resolves a selected LIVE item for inline preview without opening full-screen playback. */
     fun resolveLivePreview(item: PlaylistItem) {
-        viewModelScope.launch(Dispatchers.IO) {
+        livePreviewJob?.cancel()
+        livePreviewJob = viewModelScope.launch(Dispatchers.IO) {
             _isResolvingLivePreview.value = true
             _livePreviewPlayback.value = null
             _livePreviewError.value = null
             try {
                 resolveItemForPlayback(item)
                     .onSuccess { (playable, streamLink) ->
-                        _livePreviewPlayback.value = LivePreviewPlayback(playable, streamLink)
+                        _livePreviewPlayback.value = LivePreviewPlayback(item.url, playable, streamLink)
                     }
                     .onFailure { error ->
                         _livePreviewError.value =
