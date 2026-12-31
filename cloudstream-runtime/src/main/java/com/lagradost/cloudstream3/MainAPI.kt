@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.json.JsonMapper
 import com.fasterxml.jackson.module.kotlin.kotlinModule
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
-import com.lagradost.nicehttp.Requests
 import com.lagradost.cloudstream3.syncproviders.SyncIdName
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
@@ -27,7 +26,6 @@ val json: Json = Json {
     ignoreUnknownKeys = true
 }
 
-val app: Requests = Requests()
 
 val mapper: JsonMapper = JsonMapper.builder()
     .addModule(kotlinModule())
