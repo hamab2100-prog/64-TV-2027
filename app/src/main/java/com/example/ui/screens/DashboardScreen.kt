@@ -166,7 +166,9 @@ fun DashboardScreen(
     onNavigateToCategory: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    onOpenMediaDetails: (MediaModel) -> Unit = {}
+    onOpenMediaDetails: (MediaModel) -> Unit = {},
+    isAdminAuthenticated: Boolean = false,
+    onNavigateToAdmin: () -> Unit = {}
 ) {
     SideEffect { com.example.util.AppDiagnostics.setCurrentScreen("Dashboard") }
     val currentLang by viewModel.language.collectAsState()
@@ -759,6 +761,7 @@ fun DashboardScreen(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() }
                     ) {}
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -845,7 +848,17 @@ fun DashboardScreen(
                     }
                 )
 
-                Spacer(modifier = Modifier.weight(1f))
+                if (isAdminAuthenticated) {
+                    DrawerMenuItem(
+                        icon = Icons.Default.Settings,
+                        label = if (isArabic) "غرفة المدير" else "Admin Room",
+                        tag = "admin_room_btn",
+                        onClick = {
+                            showMenuDrawer = false
+                            onNavigateToAdmin()
+                        }
+                    )
+                }
 
                 HorizontalDivider(color = AppBorder.copy(alpha = 0.7f))
 
