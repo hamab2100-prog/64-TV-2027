@@ -212,7 +212,7 @@ fun CategoryListScreen(
             .fillMaxSize()
             .testTag("category_list_root")
     ) {
-        if (categoryName == "LIVE" && !isSearchActive) {
+        if (categoryName == "LIVE") {
             ModernLiveTvScreen(viewModel = viewModel, onBack = onBack)
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
