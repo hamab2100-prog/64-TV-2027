@@ -678,32 +678,15 @@ fun LiveTvThreeColumnView(
                                         Text(previewResolveError.orEmpty(), color = Color(0xFFFF8A8F), fontSize = 12.sp)
                                     }
                                 }
-                            } else if (isFullscreenPlayer && playablePreview != null) {
-                                // Full-screen live playback is routed through the new CloudStream-aware
-                                // player. The legacy LiveMiniPlayer is retained only as the embedded preview.
+                            } else if (playablePreview != null) {
+                                // Both embedded preview and fullscreen now use the same replacement player engine.
                                 com.example.ui.components.CloudStreamNativePlayer(
                                     item = playablePreview,
                                     playlist = sameSectionChannels.ifEmpty { listOf(playablePreview) },
                                     onChannelSelected = { selected -> selectedChannelForPreview = selected },
+                                    compact = !isFullscreenPlayer,
+                                    onExpand = { isFullscreenPlayer = true },
                                     onClose = { isFullscreenPlayer = false }
-                                )
-                            } else {
-                                LiveMiniPlayer(
-                                    item = playablePreview,
-                                    onExpandFullscreen = { isFullscreenPlayer = true },
-                                    isFullscreen = false,
-                                    onCloseFullscreen = { isFullscreenPlayer = false },
-                                    onNextChannel = { playNextChannel() },
-                                    onPreviousChannel = { playPreviousChannel() },
-                                    onToggleFavorite = { onToggleFav(previewChannel) },
-                                    isFavorite = favorites.any { it.id == previewChannel.id },
-                                    isPlaying = !isFullPlayerActive,
-                                    sectionChannels = sameSectionChannels,
-                                    sectionTitle = sameSectionTitle,
-                                    onSelectChannel = { selected ->
-                                        selectedChannelForPreview = selected
-                                    },
-                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
                         }
