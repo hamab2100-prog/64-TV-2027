@@ -13,6 +13,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -102,6 +103,13 @@ fun LiveTvThreeColumnView(
     var previewResolveError by remember { mutableStateOf<String?>(null) }
     var previewSelectedTime by remember { mutableLongStateOf(0L) }
     var isFullscreenPlayer by remember { mutableStateOf(false) }
+    var clockNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            clockNow = System.currentTimeMillis()
+        }
+    }
 
     LaunchedEffect(selectedChannelForPreview?.id, selectedChannelForPreview?.url) {
         val current = selectedChannelForPreview
@@ -217,17 +225,14 @@ fun LiveTvThreeColumnView(
         }
     }
 
-    LaunchedEffect(unifiedLiveItems, currentChannelsList) {
-        val candidateList = if (currentChannelsList.isNotEmpty()) currentChannelsList else unifiedLiveItems
-        if (candidateList.isNotEmpty()) {
-            val current = selectedChannelForPreview
-            val matchedById = current?.let { c -> candidateList.firstOrNull { it.id == c.id } }
-            val matchedByTitle = if (matchedById == null && current != null) {
-                candidateList.firstOrNull { it.title == current.title }
-            } else null
-            selectedChannelForPreview = matchedById ?: matchedByTitle ?: candidateList.first()
-        } else if (selectedAddonSection == null) {
+    // Category changes only update the visible channel list. Playback starts exclusively
+    // after an explicit channel click; never auto-select or auto-play the first item.
+    LaunchedEffect(currentChannelsList) {
+        val selected = selectedChannelForPreview
+        if (selected != null && currentChannelsList.none { it.id == selected.id }) {
             selectedChannelForPreview = null
+            resolvedPreviewChannel = null
+            previewResolveError = null
         }
     }
 
@@ -584,152 +589,6 @@ fun LiveTvThreeColumnView(
             }
 
             // =====================================
-            // COLUMN 2: CENTRAL PLAYER PREVIEW & FULLSCREEN EXPANSION
-            // When isFullscreenPlayer is true, this Card expands to take 100% of screen width & height!
-            // =====================================
-            Card(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                colors = CardDefaults.cardColors(containerColor = if (isFullscreenPlayer) Color.Black else Color(0xFF171033)),
-                shape = if (isFullscreenPlayer) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
-                border = if (isFullscreenPlayer) null else BorderStroke(1.dp, Color(0xFF514477))
-            ) {
-                val previewChannel = selectedChannelForPreview
-                if (previewChannel == null) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "حدد قناة للبدء بالمعاينة المباشرة",
-                            color = Color(0xFFB8B1D0),
-                            fontSize = 14.sp
-                        )
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (!isFullscreenPlayer) {
-                                    Modifier
-                                        .padding(14.dp)
-                                        .verticalScroll(rememberScrollState())
-                                } else {
-                                    Modifier
-                                }
-                            ),
-                        verticalArrangement = if (isFullscreenPlayer) Arrangement.Top else Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (!isFullscreenPlayer) {
-                            Text(
-                                text = "البث المباشر",
-                                color = Color(0xFF75D5F2),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        // VIDEO PLAYER CONTAINER (Expands to fillMaxSize() smoothly when isFullscreenPlayer is true)
-                        Box(
-                            modifier = if (isFullscreenPlayer) {
-                                Modifier.fillMaxSize()
-                            } else {
-                                Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(16f / 9f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color.Black)
-                            }
-                        ) {
-                            val sameSectionTitle = remember(selectedSpecialTab, previewChannel.groupName, activeGroup) {
-                                when (selectedSpecialTab) {
-                                    "FAVORITES" -> "المفضلة"
-                                    "RECENT" -> "المشاهدة مؤخراً"
-                                    else -> previewChannel.groupName.ifBlank { activeGroup ?: "القنوات المباشرة" }
-                                }
-                            }
-                            val sameSectionChannels = remember(selectedSpecialTab, previewChannel.groupName, unifiedLiveItems, currentChannelsList) {
-                                when (selectedSpecialTab) {
-                                    "FAVORITES", "RECENT" -> currentChannelsList
-                                    else -> {
-                                        if (previewChannel.groupName.isNotBlank()) {
-                                            unifiedLiveItems.filter { it.groupName.equals(previewChannel.groupName, ignoreCase = true) }
-                                                .ifEmpty { currentChannelsList }
-                                        } else {
-                                            currentChannelsList
-                                        }
-                                    }
-                                }
-                            }
-
-                            val playablePreview = resolvedPreviewChannel ?: if (!com.example.plugins.PluginHostController.isPluginRef(previewChannel.url)) previewChannel else null
-                            if (isResolvingPreview) {
-                                Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        CircularProgressIndicator(color = Color(0xFF75D5F2), strokeWidth = 3.dp)
-                                        Text("جاري استخراج رابط البث...", color = Color.White, fontSize = 12.sp)
-                                    }
-                                }
-                            } else if (previewResolveError != null) {
-                                Box(modifier = Modifier.fillMaxSize().background(Color.Black).padding(16.dp), contentAlignment = Alignment.Center) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color(0xFFFF5A5F), modifier = Modifier.size(32.dp))
-                                        Text(previewResolveError.orEmpty(), color = Color(0xFFFF8A8F), fontSize = 12.sp)
-                                    }
-                                }
-                            } else if (playablePreview != null) {
-                                // Both embedded preview and fullscreen now use the same replacement player engine.
-                                com.example.ui.components.CloudStreamNativePlayer(
-                                    item = playablePreview,
-                                    playlist = sameSectionChannels.ifEmpty { listOf(playablePreview) },
-                                    onChannelSelected = { selected -> selectedChannelForPreview = selected },
-                                    compact = !isFullscreenPlayer,
-                                    onExpand = { isFullscreenPlayer = true },
-                                    onClose = { isFullscreenPlayer = false }
-                                )
-                            }
-                        }
-
-                        if (!isFullscreenPlayer) {
-                            // Channel Name & Info in preview column
-                            Text(
-                                text = previewChannel.title,
-                                color = Color.White,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            // Quick tip for the user
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF171033))
-                                    .clickable { isFullscreenPlayer = true }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Fullscreen,
-                                    contentDescription = null,
-                                    tint = Color(0xFF75D5F2),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "اضغط على القناة مرة ثانية لتكبير الشاشة",
-                                    color = Color(0xFF75D5F2),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // =====================================
             // COLUMN 3: CHANNELS LIST (Animated Hide)
             // =====================================
             AnimatedVisibility(
@@ -980,6 +839,169 @@ fun LiveTvThreeColumnView(
                     }
                 }
             }
+
+            // =====================================
+            // COLUMN 2: CENTRAL PLAYER PREVIEW & FULLSCREEN EXPANSION
+            // When isFullscreenPlayer is true, this Card expands to take 100% of screen width & height!
+            // =====================================
+            Card(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                colors = CardDefaults.cardColors(containerColor = if (isFullscreenPlayer) Color.Black else Color(0xFF171033)),
+                shape = if (isFullscreenPlayer) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
+                border = if (isFullscreenPlayer) null else BorderStroke(1.dp, Color(0xFF514477))
+            ) {
+                val previewChannel = selectedChannelForPreview
+                if (previewChannel == null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "حدد قناة للبدء بالمعاينة المباشرة",
+                            color = Color(0xFFB8B1D0),
+                            fontSize = 14.sp
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (!isFullscreenPlayer) {
+                                    Modifier
+                                        .padding(14.dp)
+                                        .verticalScroll(rememberScrollState())
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        verticalArrangement = if (isFullscreenPlayer) Arrangement.Top else Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (!isFullscreenPlayer) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(clockNow)),
+                                        color = Color.White,
+                                        fontSize = 27.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = java.text.SimpleDateFormat("EEEE, dd MMM", Locale.getDefault()).format(Date(clockNow)),
+                                        color = Color(0xFFB8C9D8),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!isFullscreenPlayer) {
+                            Text(
+                                text = "البث المباشر",
+                                color = Color(0xFF75D5F2),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        // VIDEO PLAYER CONTAINER (Expands to fillMaxSize() smoothly when isFullscreenPlayer is true)
+                        Box(
+                            modifier = if (isFullscreenPlayer) {
+                                Modifier.fillMaxSize()
+                            } else {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(16f / 9f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color.Black)
+                            }
+                        ) {
+                            val sameSectionTitle = remember(selectedSpecialTab, previewChannel.groupName, activeGroup) {
+                                when (selectedSpecialTab) {
+                                    "FAVORITES" -> "المفضلة"
+                                    "RECENT" -> "المشاهدة مؤخراً"
+                                    else -> previewChannel.groupName.ifBlank { activeGroup ?: "القنوات المباشرة" }
+                                }
+                            }
+                            val sameSectionChannels = remember(selectedSpecialTab, previewChannel.groupName, unifiedLiveItems, currentChannelsList) {
+                                when (selectedSpecialTab) {
+                                    "FAVORITES", "RECENT" -> currentChannelsList
+                                    else -> {
+                                        if (previewChannel.groupName.isNotBlank()) {
+                                            unifiedLiveItems.filter { it.groupName.equals(previewChannel.groupName, ignoreCase = true) }
+                                                .ifEmpty { currentChannelsList }
+                                        } else {
+                                            currentChannelsList
+                                        }
+                                    }
+                                }
+                            }
+
+                            val playablePreview = resolvedPreviewChannel ?: if (!com.example.plugins.PluginHostController.isPluginRef(previewChannel.url)) previewChannel else null
+                            if (isResolvingPreview) {
+                                Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        CircularProgressIndicator(color = Color(0xFF75D5F2), strokeWidth = 3.dp)
+                                        Text("جاري استخراج رابط البث...", color = Color.White, fontSize = 12.sp)
+                                    }
+                                }
+                            } else if (previewResolveError != null) {
+                                Box(modifier = Modifier.fillMaxSize().background(Color.Black).padding(16.dp), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color(0xFFFF5A5F), modifier = Modifier.size(32.dp))
+                                        Text(previewResolveError.orEmpty(), color = Color(0xFFFF8A8F), fontSize = 12.sp)
+                                    }
+                                }
+                            } else if (playablePreview != null) {
+                                // Both embedded preview and fullscreen now use the same replacement player engine.
+                                com.example.ui.components.CloudStreamNativePlayer(
+                                    item = playablePreview,
+                                    playlist = sameSectionChannels.ifEmpty { listOf(playablePreview) },
+                                    onChannelSelected = { selected -> selectedChannelForPreview = selected },
+                                    compact = !isFullscreenPlayer,
+                                    previewOnly = !isFullscreenPlayer,
+                                    onExpand = { isFullscreenPlayer = true },
+                                    onClose = { isFullscreenPlayer = false }
+                                )
+                            }
+                        }
+
+                        if (!isFullscreenPlayer) {
+                            // Channel Name & Info in preview column
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = previewChannel.title,
+                                    color = Color.White,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = previewChannel.groupName.ifBlank { "قناة مباشرة" },
+                                    color = Color(0xFF8BCBE8),
+                                    fontSize = 12.sp
+                                )
+                                Text(
+                                    text = "اختر قناة أخرى من القائمة لمعاينتها، واضغط عليها مرة ثانية لفتح المشغل الكامل.",
+                                    color = Color(0xFFB8C9D8),
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+
 
 
         }
