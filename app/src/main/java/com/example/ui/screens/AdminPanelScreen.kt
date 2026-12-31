@@ -59,12 +59,12 @@ fun AdminPanelScreen(
     onBack: () -> Unit
 ) {
     SideEffect { com.example.util.AppDiagnostics.setCurrentScreen("AdminPanel") }
-    val adminGold = Color(0xFFD6B25E)
-    val adminBgBlack = Color(0xFF050607)
-    val adminSurfaceDark = Color(0xFF11151B)
-    val adminSurfaceElevated = Color(0xFF1B2028)
-    val adminBorderDark = Color(0xFF343B45)
-    val adminTextMuted = Color(0xFFAAB2BE)
+    val adminGold = AdminPalette.AccentRed
+    val adminBgBlack = AdminPalette.Background
+    val adminSurfaceDark = AdminPalette.Surface
+    val adminSurfaceElevated = AdminPalette.SurfaceElevated
+    val adminBorderDark = AdminPalette.BorderSubtle
+    val adminTextMuted = AdminPalette.TextMuted
 
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -127,7 +127,7 @@ fun AdminPanelScreen(
     }
 
     val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(Color(0xFF050607), Color(0xFF11151B), Color(0xFF050607))
+        colors = listOf(AdminPalette.Background, AdminPalette.Surface, AdminPalette.Background)
     )
 
     // Pre-fill existing app update data from Supabase
@@ -236,7 +236,7 @@ fun AdminPanelScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 50.dp)
-                            .tvFocus(shape = RoundedCornerShape(12.dp))
+                            .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
                             .testTag("admin_return_to_login")
                     ) {
                         Text("العودة إلى تسجيل الدخول", fontWeight = FontWeight.Bold)
@@ -739,11 +739,11 @@ fun AdminPanelScreen(
                 AdminSectionTab.entries.forEach { tab ->
                     val selected = activeTab == tab
                     Surface(
-                        color = if (selected) Color(0x443A2D12) else Color.Transparent,
+                        color = if (selected) AdminPalette.AccentRedSoft else Color.Transparent,
                         shape = RoundedCornerShape(11.dp),
                         border = BorderStroke(
                             if (selected) 1.3.dp else 1.dp,
-                            if (selected) adminGold.copy(alpha = 0.9f) else Color(0x337D8794)
+                            if (selected) adminGold.copy(alpha = 0.9f) else AdminPalette.BorderSubtle.copy(alpha = 0.55f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
