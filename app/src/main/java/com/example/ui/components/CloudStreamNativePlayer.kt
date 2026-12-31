@@ -32,6 +32,7 @@ fun CloudStreamNativePlayer(
     onClose: () -> Unit,
     onChannelSelected: ((PlaylistItem) -> Unit)? = null,
     streamLink: LabStreamLink? = null,
+    onPlaybackError: (String?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val resolvedLink = streamLink ?: LabStreamLink(
@@ -71,7 +72,9 @@ fun CloudStreamNativePlayer(
         OscarVideoPlayer(
             link = activeLink,
             retryNonce = 0,
-            onStateChanged = { _: PlaybackPhase, _: String? -> },
+            onStateChanged = { phase: PlaybackPhase, message: String? ->
+                onPlaybackError(if (phase == PlaybackPhase.ERROR) message ?: "تعذر تشغيل رابط القناة." else null)
+            },
             modifier = Modifier.fillMaxSize(),
             selectedVideoHeight = selectedHeight,
             resizeMode = resizeMode,
