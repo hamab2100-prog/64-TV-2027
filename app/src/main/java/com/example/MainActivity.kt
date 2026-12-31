@@ -688,7 +688,13 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                                         },
                                         onOpenMediaDetails = { media ->
                                             navigationStack = navigationStack + AppScreen.MediaDetails(media)
-                                        }
+                                        },
+                                         isAdminAuthenticated = isAdminAuthenticated,
+                                         onNavigateToAdmin = {
+                                             if (isAdminAuthenticated) {
+                                                 navigationStack = navigationStack + AppScreen.AdminPanel
+                                             }
+                                         }
                                     )
                                 }
                                 is AppScreen.MediaHome -> {
