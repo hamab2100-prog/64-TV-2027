@@ -444,43 +444,7 @@ fun AdminAddonsScreen(
         error?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
         status?.let { Text(it, color = Color(0xFF8FE3A1), fontSize = 12.sp) }
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
-            border = BorderStroke(1.dp, AdminPalette.Border.copy(alpha = 0.55f)),
-            shape = RoundedCornerShape(18.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Text("مزامنة قنوات CS3 المثبتة", color = gold, fontWeight = FontWeight.Bold)
-                Text(
-                    "بعد اعتماد الإضافة وتفعيلها وتحميل قنواتها على هذا الجهاز، أرسل بيانات القنوات إلى Supabase لتصنيفها ودمج المتكرر منها كسيرفرات احتياطية.",
-                    color = Color.LightGray, fontSize = 11.sp
-                )
-                Button(
-                    onClick = onSyncInstalledLivePlugins,
-                    enabled = client != null && !isLiveCatalogSyncing,
-                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
-                modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))) {
-                    if (isLiveCatalogSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.Black
-                        )
-                        Text("جاري المزامنة...", modifier = Modifier.padding(start = 7.dp))
-                    } else {
-                        Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text("مزامنة القنوات المثبتة", modifier = Modifier.padding(start = 7.dp))
-                    }
-                }
-                liveCatalogSyncMessage?.let {
-                    Text(it, color = if (it.startsWith("تمت")) Color(0xFF8FE3A1) else Color(0xFFFFB36B), fontSize = 11.sp)
-                }
-            }
-        }
+
 
         }
         if (activePage == "channels") {
@@ -684,6 +648,44 @@ fun AdminAddonsScreen(
         } else if (activePage == "cs3") {
         Card(
             colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
+            border = BorderStroke(1.dp, AdminPalette.Border.copy(alpha = 0.55f)),
+            shape = RoundedCornerShape(18.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text("مزامنة قنوات CS3 المثبتة", color = gold, fontWeight = FontWeight.Bold)
+                Text(
+                    "بعد اعتماد الإضافة وتفعيلها وتحميل قنواتها على هذا الجهاز، أرسل بيانات القنوات إلى Supabase لتصنيفها ودمج المتكرر منها كسيرفرات احتياطية.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = onSyncInstalledLivePlugins,
+                    enabled = client != null && !isLiveCatalogSyncing,
+                    colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
+                modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))) {
+                    if (isLiveCatalogSyncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.Black
+                        )
+                        Text("جاري المزامنة...", modifier = Modifier.padding(start = 7.dp))
+                    } else {
+                        Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text("مزامنة القنوات المثبتة", modifier = Modifier.padding(start = 7.dp))
+                    }
+                }
+                liveCatalogSyncMessage?.let {
+                    Text(it, color = if (it.startsWith("تمت")) Color(0xFF8FE3A1) else Color(0xFFFFB36B), fontSize = 11.sp)
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
             border = BorderStroke(1.dp, gold.copy(alpha = 0.42f)),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
@@ -692,8 +694,8 @@ fun AdminAddonsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Extension, contentDescription = null, tint = gold)
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                        Text("مكتبة إضافات Supabase", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("كل الإضافات المسجلة في قاعدة البيانات — اختر ما تريد تفعيله ثم احفظ.", color = Color.LightGray, fontSize = 10.sp)
+                        Text("مكتبة إضافات CS3", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("الإضافات المكتشفة من المستودعات، بما فيها الإضافات التي لم تعتمد بعد. اختر الإضافات المعتمدة لتفعيلها.", color = Color.LightGray, fontSize = 10.sp)
                     }
                     Text("${selectedAddonIds.size}/${addons.count { it.approved }}", color = gold, fontWeight = FontWeight.Bold)
                 }
@@ -742,7 +744,47 @@ fun AdminAddonsScreen(
                 }
             }
         }
-        Text("كل الإضافات المحفوظة في Supabase (${addons.size})", color = gold, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("إضافات المستودعات (${addons.size})", color = gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Button(
+                onClick = {
+                    scope.launch {
+                        busyId = "discover_repository_addons"
+                        error = null
+                        status = null
+                        try {
+                            val api = client ?: throw IllegalStateException("جلسة المدير غير متاحة")
+                            val enabledRepos = repositories.filter { it.enabled }
+                            if (enabledRepos.isEmpty()) throw IllegalStateException("لا توجد مستودعات مفعّلة.")
+                            var discovered = 0
+                            enabledRepos.forEach { repository ->
+                                val result = api.syncRepository(repository.id)
+                                discovered += result.optJSONObject("result")?.optInt("saved") ?: 0
+                            }
+                            reload()
+                            status = "اكتمل فحص ${enabledRepos.size} مستودعاً. تم اكتشاف أو تحديث $discovered إضافة. تظهر الإضافات غير المعتمدة أيضاً للمراجعة."
+                        } catch (e: Exception) {
+                            error = e.message ?: "تعذر اكتشاف إضافات المستودعات."
+                        } finally {
+                            busyId = null
+                        }
+                    }
+                },
+                enabled = client != null && repositories.any { it.enabled } && busyId != "discover_repository_addons",
+                colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
+                modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))
+            ) {
+                if (busyId == "discover_repository_addons") CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
+                else Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text("اكتشاف الكل", modifier = Modifier.padding(start = 5.dp), fontSize = 11.sp)
+            }
+        }
+        error?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
+        status?.let { Text(it, color = Color(0xFF8FE3A1), fontSize = 12.sp) }
         LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(addons, key = { it.id }) { addon ->
                 var sectionMenu by remember(addon.id) { mutableStateOf(false) }
