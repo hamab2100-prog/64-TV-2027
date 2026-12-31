@@ -312,7 +312,10 @@ class MultiPluginManager(
         var hadAnyCache = false
         for (section in PluginSectionKey.entries) {
             val env = cacheStore.read(record.pluginId, section, expectedSha256 = record.sha256.ifBlank { null })
-            if (env != null && env.items.isNotEmpty()) {
+            // Only expose a cached catalog when its previous sync reached the end.
+            // Page-1-only cache snapshots (commonly 30 items) are intentionally withheld;
+            // otherwise users see a misleading partial catalog until background paging finishes.
+            if (env != null && env.items.isNotEmpty() && env.syncComplete) {
                 hadAnyCache = true
                 env.items.forEach { item ->
                     if (item.apiName.isNotBlank() && item.itemUrl.isNotBlank()) {
@@ -544,18 +547,13 @@ class MultiPluginManager(
                 val page1CompleteMs = System.currentTimeMillis() - syncStartMs
                 val page1Count = sectionBuckets.values.sumOf { it.size }
                 if (page1Count > 0) {
-                    val page1Snapshots = buildSectionSnapshots(
-                        record = record,
-                        buckets = sectionBuckets,
-                        pages = sectionPages,
-                        stage = if (remainingCursors.isNotEmpty()) PluginLoadStage.PAGE_1_READY else PluginLoadStage.READY,
-                        syncComplete = remainingCursors.isEmpty()
-                    )
+                    // Do not publish page 1 as the user-visible catalog. Providers often
+                    // return exactly 30 items per page; publish only after all hasNext pages
+                    // have been fetched so extraction and Live TV see one complete snapshot.
                     runtimeDetectedSections.addAll(sectionBuckets.keys)
                     updateState(record) { prev ->
                         prev.copy(
                             stage = if (remainingCursors.isNotEmpty()) PluginLoadStage.SYNCING_REMAINING else PluginLoadStage.READY,
-                            sections = mergeSnapshotsPreservingFallback(prev.sections, page1Snapshots),
                             detectedSections = runtimeDetectedSections.toSet(),
                             errorMessage = null,
                             telemetry = prev.telemetry.copy(
@@ -570,7 +568,6 @@ class MultiPluginManager(
                             lastUpdatedAtMs = System.currentTimeMillis()
                         )
                     }
-                    _catalogVersion.update { it + 1 }
                 }
 
                 // Step 4: Fetch pages 2..maxPagesPerSection with strict infinite-loop guards.
