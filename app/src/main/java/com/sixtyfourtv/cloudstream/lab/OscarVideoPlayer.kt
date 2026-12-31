@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,13 +49,19 @@ fun OscarVideoPlayer(
     onAvailableVideoHeights: (List<Int>) -> Unit = {},
     onControllerVisibilityChanged: (Boolean) -> Unit = {},
     selectedAudioTrack: PlayerAudioTrack? = null,
-    onAvailableAudioTracks: (List<PlayerAudioTrack>) -> Unit = {}
+    onAvailableAudioTracks: (List<PlayerAudioTrack>) -> Unit = {},
+    controllerQualityLabel: String = "تلقائي",
+    controllerAspectLabel: String = "ملء",
+    onQualityControlClick: () -> Unit = {},
+    onAspectControlClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnAvailableVideoHeights = rememberUpdatedState(onAvailableVideoHeights)
     val currentOnControllerVisibilityChanged = rememberUpdatedState(onControllerVisibilityChanged)
     val currentOnAvailableAudioTracks = rememberUpdatedState(onAvailableAudioTracks)
+    val currentOnQualityControlClick = rememberUpdatedState(onQualityControlClick)
+    val currentOnAspectControlClick = rememberUpdatedState(onAspectControlClick)
 
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -215,6 +222,16 @@ fun OscarVideoPlayer(
                 player = exoPlayer
                 useController = true
                 setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility: Int -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) })
+                val qualityButtonId = ctx.resources.getIdentifier("tv64_quality", "id", ctx.packageName)
+                val aspectButtonId = ctx.resources.getIdentifier("tv64_aspect", "id", ctx.packageName)
+                findViewById<TextView>(qualityButtonId)?.apply {
+                    text = controllerQualityLabel
+                    setOnClickListener { currentOnQualityControlClick.value() }
+                }
+                findViewById<TextView>(aspectButtonId)?.apply {
+                    text = controllerAspectLabel
+                    setOnClickListener { currentOnAspectControlClick.value() }
+                }
                 keepScreenOn = true
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
