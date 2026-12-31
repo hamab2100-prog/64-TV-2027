@@ -2,20 +2,10 @@ package com.example.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import com.example.data.PlaylistItem
 import com.sixtyfourtv.cloudstream.lab.LabStreamLink
 import com.sixtyfourtv.cloudstream.lab.OscarVideoPlayer
@@ -52,6 +42,9 @@ fun CloudStreamNativePlayer(
     )
     val currentIndex = playlist.indexOfFirst { it.id == item.id }
     Column(modifier.fillMaxSize().background(Color.Black)) {
+        // A clean, edge-to-edge video surface: no persistent title/control strip.
+        // PlayerView keeps its FIT resize mode so the video adapts to the available
+        // phone/TV viewport without stretching or cropping the source aspect ratio.
         Box(Modifier.weight(1f).fillMaxWidth()) {
             OscarVideoPlayer(
                 link = resolvedLink,
@@ -59,36 +52,6 @@ fun CloudStreamNativePlayer(
                 onStateChanged = { _: PlaybackPhase, _: String? -> },
                 modifier = Modifier.fillMaxSize()
             )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxWidth()
-                    .zIndex(20f)
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "إغلاق المشغل", tint = Color.White)
-                }
-                Text(
-                    text = item.title,
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f)
-                )
-                if (onChannelSelected != null && currentIndex > 0) {
-                    IconButton(onClick = { onChannelSelected(playlist[currentIndex - 1]) }) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "السابق", tint = Color.White)
-                    }
-                }
-                if (onChannelSelected != null && currentIndex >= 0 && currentIndex < playlist.lastIndex) {
-                    IconButton(onClick = { onChannelSelected(playlist[currentIndex + 1]) }) {
-                        Icon(Icons.Default.SkipNext, contentDescription = "التالي", tint = Color.White)
-                    }
-                }
-            }
         }
     }
 }
