@@ -94,6 +94,8 @@ fun AdminPanelScreen(
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
     val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
     val liveAddonSections by viewModel.liveAddonSections.collectAsState()
+    val isSupabaseLiveLoading by viewModel.isSupabaseLiveLoading.collectAsState()
+    val supabaseLiveError by viewModel.supabaseLiveError.collectAsState()
     val managedLiveChannels by produceState(
         initialValue = emptyList<com.example.data.PlaylistItem>(),
         supabaseLiveChannels,
@@ -700,8 +702,11 @@ fun AdminPanelScreen(
 
                     AdminSectionTab.LIVE_CHANNELS -> {
                         AdminLiveChannelsSection(
-                            channels = managedLiveChannels,
-                            isBusy = pluginBusy || isSyncingLiveCatalog
+                            adminAccessToken = viewModel.adminAccessToken(),
+                            isSyncingLiveCatalog = isSyncingLiveCatalog,
+                            syncMessage = liveCatalogSyncMessage,
+                            onSyncPluginsToSupabase = { viewModel.syncInstalledLivePluginsToSupabase() },
+                            onNavigatePlugins = { activeTab = AdminSectionTab.PLUGIN_LINKS }
                         )
                     }
 
