@@ -244,7 +244,7 @@ internal fun AdminPluginLinksSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .tvFocus(shape = RoundedCornerShape(12.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
                         .testTag("admin_connect_plugin_url_btn")
                 ) {
                     if (isBusy) {
@@ -308,7 +308,7 @@ internal fun AdminPluginLinksSection(
                                 enabled = !isBusy,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .tvFocus(shape = RoundedCornerShape(10.dp))
+                                    .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                     .testTag("admin_refresh_repo_${repo.repoUrl.hashCode()}")
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = "تحديث المستودع", tint = AdminGold)
@@ -318,7 +318,7 @@ internal fun AdminPluginLinksSection(
                                 enabled = !isBusy,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .tvFocus(shape = RoundedCornerShape(10.dp))
+                                    .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                     .testTag("admin_delete_repo_${repo.repoUrl.hashCode()}")
                             ) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "حذف المستودع", tint = AdminDangerRed)
@@ -365,7 +365,7 @@ internal fun AdminPluginLinksSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .tvFocus(shape = RoundedCornerShape(14.dp))
+                .tvDashboardFocus(shape = RoundedCornerShape(14.dp))
                 .testTag("admin_addons_card")
         ) {
             Row(
@@ -610,7 +610,7 @@ private fun PluginManagementCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .tvFocus(shape = RoundedCornerShape(10.dp))
+                                    .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                     .semantics {
                                         contentDescription = "$label: ${if (isSelected) "مرتبط" else "غير مرتبط"}"
                                     }
@@ -640,7 +640,7 @@ private fun PluginManagementCard(
                             modifier = Modifier
                                 .align(Alignment.End)
                                 .heightIn(min = 48.dp)
-                                .tvFocus(shape = RoundedCornerShape(8.dp))
+                                .tvDashboardFocus(shape = RoundedCornerShape(8.dp))
                                 .testTag("admin_route_reset_${plugin.pluginId}")
                         ) {
                             Icon(Icons.Default.RestartAlt, contentDescription = null, tint = AdminGold, modifier = Modifier.size(16.dp))
@@ -702,7 +702,7 @@ private fun PluginManagementCard(
                         onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(safeDiag)) },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                             .testTag("admin_copy_diag_${plugin.pluginId}")
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = "نسخ التشخيص الآمن", tint = AdminGold)
@@ -733,7 +733,7 @@ private fun PluginManagementCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .tvFocus(shape = RoundedCornerShape(10.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                         .testTag("admin_approve_plugin_${plugin.pluginId}")
                 ) {
                     Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -781,7 +781,7 @@ private fun PluginManagementCard(
                         enabled = !isBusy,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = "إعادة المزامنة", tint = AdminGold)
                     }
@@ -791,7 +791,7 @@ private fun PluginManagementCard(
                     enabled = !isBusy,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .tvFocus(shape = RoundedCornerShape(10.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                         .testTag("admin_delete_plugin_${plugin.pluginId}")
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = "حذف الإضافة", tint = AdminDangerRed)
@@ -947,7 +947,7 @@ internal fun AdminLiveChannelsSection(
                                 selectedLabelColor = Color.Black,
                                 labelColor = AdminTextMuted
                             ),
-                            modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp))
+                            modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(999.dp))
                         )
                     }
                 }
@@ -955,13 +955,13 @@ internal fun AdminLiveChannelsSection(
                     OutlinedButton(
                         onClick = { applyFilteredVisibility(true) },
                         enabled = !isBusy && filtered.isNotEmpty(),
-                        modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
+                        modifier = Modifier.weight(1f).tvDashboardFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminGold.copy(alpha = 0.7f))
                     ) { Text("إظهار المعروض", color = AdminGold, fontWeight = FontWeight.Bold) }
                     OutlinedButton(
                         onClick = { applyFilteredVisibility(false) },
                         enabled = !isBusy && filtered.isNotEmpty(),
-                        modifier = Modifier.weight(1f).tvFocus(shape = RoundedCornerShape(10.dp)),
+                        modifier = Modifier.weight(1f).tvDashboardFocus(shape = RoundedCornerShape(10.dp)),
                         border = BorderStroke(1.dp, AdminDangerRed.copy(alpha = 0.7f))
                     ) { Text("إخفاء المعروض", color = AdminDangerRed, fontWeight = FontWeight.Bold) }
                 }
@@ -1015,7 +1015,7 @@ internal fun AdminLiveChannelsSection(
                                     visibilityByTitle[visibilityKey] = it
                                 },
                                 enabled = !isBusy,
-                                modifier = Modifier.tvFocus(shape = RoundedCornerShape(999.dp)).testTag("admin_channel_visibility_${channel.id}")
+                                modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(999.dp)).testTag("admin_channel_visibility_${channel.id}")
                             )
                         }
                     }
