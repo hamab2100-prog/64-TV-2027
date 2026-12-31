@@ -199,7 +199,6 @@ fun CinematicPlayer(
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    player = null
                 }
             },
             update = { it.player = player }
