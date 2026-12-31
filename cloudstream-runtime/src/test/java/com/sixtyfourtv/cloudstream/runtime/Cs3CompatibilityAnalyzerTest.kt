@@ -143,6 +143,7 @@ class Cs3CompatibilityAnalyzerTest {
         assertTrue(report.requiresAppCompatActivityHost)
         assertTrue(report.optionalMissingDependencies.contains("androidx.preference:preference"))
         assertTrue(report.optionalMissingDependencies.contains("com.google.android.material:material"))
+        // AppCompat is bundled by cloudstream-runtime and must not be reported as missing.
         assertFalse(report.optionalMissingDependencies.contains("androidx.appcompat:appcompat"))
         assertTrue(report.summaryReason.contains("WebView/Cloudflare"))
     }
