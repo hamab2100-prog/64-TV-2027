@@ -124,6 +124,7 @@ fun AdminAddonsScreen(
     var liveChannels by remember { mutableStateOf<List<ManagedLiveChannel>>(emptyList()) }
     var liveCategories by remember { mutableStateOf<List<ManagedLiveCategory>>(emptyList()) }
     var activePage by remember { mutableStateOf("repositories") }
+    var hasDiscoveredRepositories by remember(client) { mutableStateOf(false) }
     var repositoryName by remember { mutableStateOf("") }
     var repositoryUrl by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
@@ -192,33 +193,30 @@ fun AdminAddonsScreen(
         error = null
         try {
             reload()
-            // Older saved repositories may never have been synced. Import them once on entry,
-            // then reload the saved add-ons so the manager immediately reflects the database.
+            // Discover every enabled repository on first entry, not only repositories
+            // whose last_synced_at is blank. This refreshes repository contents added later.
             val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
-            // Discover every enabled repository from Supabase; do not whitelist repository IDs.
-            // Approval and per-plugin activation remain explicit security decisions after discovery.
-            val neverSynced = repositories.filter {
-                it.enabled && it.lastSyncedAt.isBlank()
-            }
-            var autoSaved = 0
-            for (repository in neverSynced) {
-                try {
-                    val result = api.syncRepository(repository.id)
-                    autoSaved += result.optJSONObject("result")?.optInt("saved") ?: 0
-                } catch (syncError: Exception) {
-                    com.example.util.AppDiagnostics.report(
-                        eventType = "repository_sync_failed",
-                        severity = "error",
-                        screen = "AdminAddons",
-                        message = "Initial repository sync failed for ${repository.name}: ${syncError.message.orEmpty()}",
-                        throwable = syncError
-                    )
-                    if (error == null) error = "تعذرت مزامنة ${repository.name}: ${syncError.message.orEmpty()}"
+            if (!hasDiscoveredRepositories) {
+                val enabledRepositories = repositories.filter { it.enabled }
+                var discovered = 0
+                for (repository in enabledRepositories) {
+                    try {
+                        val result = api.syncRepository(repository.id)
+                        discovered += result.optJSONObject("result")?.optInt("saved") ?: 0
+                    } catch (syncError: Exception) {
+                        com.example.util.AppDiagnostics.report(
+                            eventType = "repository_sync_failed",
+                            severity = "error",
+                            screen = "AdminAddons",
+                            message = "Initial repository sync failed for ${repository.name}: ${syncError.message.orEmpty()}",
+                            throwable = syncError
+                        )
+                        if (error == null) error = "تعذرت مزامنة ${repository.name}: ${syncError.message.orEmpty()}"
+                    }
                 }
-            }
-            if (neverSynced.isNotEmpty()) {
-                reload()
-                if (autoSaved > 0) status = "تمت المزامنة التلقائية وحفظ $autoSaved إضافة. راجع حالة الاعتماد والتفعيل."
+                hasDiscoveredRepositories = true
+                if (enabledRepositories.isNotEmpty()) reload()
+                if (discovered > 0) status = "تم فحص ${enabledRepositories.size} مستودعاً واكتشاف أو تحديث $discovered إضافة. راجع الاعتماد والتفعيل."
             }
         } catch (e: Exception) {
             error = e.message ?: "تعذر تحميل بيانات Supabase"
@@ -607,6 +605,7 @@ fun AdminAddonsScreen(
                                     try {
                                         client?.adminAction("repositories.set_enabled",
                                             JSONObject().put("id", repository.id).put("is_enabled", enabled))
+                                        if (enabled) hasDiscoveredRepositories = false
                                         refreshKey++
                                     } catch (e: Exception) { error = e.message }
                                     busyId = null
