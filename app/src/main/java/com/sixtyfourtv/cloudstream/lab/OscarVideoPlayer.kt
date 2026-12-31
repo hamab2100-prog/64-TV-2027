@@ -245,6 +245,10 @@ fun OscarVideoPlayer(
             }
             view.resizeMode = resizeMode
             view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility: Int -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) })
+            val qualityButtonId = view.context.resources.getIdentifier("tv64_quality", "id", view.context.packageName)
+            val aspectButtonId = view.context.resources.getIdentifier("tv64_aspect", "id", view.context.packageName)
+            view.findViewById<TextView>(qualityButtonId)?.text = controllerQualityLabel
+            view.findViewById<TextView>(aspectButtonId)?.text = controllerAspectLabel
         },
         modifier = modifier
     )
