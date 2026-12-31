@@ -566,7 +566,43 @@ fun AdminAddonsScreen(
                 }
             }
         } else {
-        Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Button(
+                onClick = {
+                    scope.launch {
+                        busyId = "sync_all_repositories"
+                        error = null
+                        status = null
+                        try {
+                            val api = client ?: throw IllegalStateException("جلسة المدير غير متاحة")
+                            val enabledRepos = repositories.filter { it.enabled }
+                            if (enabledRepos.isEmpty()) throw IllegalStateException("لا توجد مستودعات مفعّلة.")
+                            var savedTotal = 0
+                            var synced = 0
+                            enabledRepos.forEach { repository ->
+                                val result = api.syncRepository(repository.id)
+                                savedTotal += result.optJSONObject("result")?.optInt("saved") ?: 0
+                                synced++
+                            }
+                            status = "اكتملت مزامنة جميع المستودعات المفعّلة: $synced مستودع، $savedTotal إضافة مكتشفة."
+                            refreshKey++
+                        } catch (e: Exception) {
+                            error = e.message ?: "تعذرت مزامنة المستودعات."
+                        } finally {
+                            busyId = null
+                        }
+                    }
+                },
+                enabled = client != null && repositories.any { it.enabled } && busyId != "sync_all_repositories",
+                colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = Color.White),
+                modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))
+            ) {
+                if (busyId == "sync_all_repositories") CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
+                else Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text("مزامنة الكل", modifier = Modifier.padding(start = 5.dp), fontSize = 11.sp)
+            }
+        }
         LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(repositories, key = { it.id }) { repository ->
                 Card(
