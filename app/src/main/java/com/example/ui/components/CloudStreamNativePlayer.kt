@@ -83,6 +83,7 @@ fun CloudStreamNativePlayer(
     playlist: List<PlaylistItem> = listOf(item),
     onChannelSelected: (PlaylistItem) -> Unit = {},
     compact: Boolean = false,
+    previewOnly: Boolean = false,
     onExpand: () -> Unit = {},
     onClose: () -> Unit
 ) {
@@ -178,13 +179,13 @@ fun CloudStreamNativePlayer(
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = !previewOnly) {
         if (infoVisible) infoVisible = false
         else if (!controlsVisible) controlsVisible = true
         else onClose()
     }
 
-    val keyModifier = Modifier.focusRequester(playerFocusRequester).focusable().onPreviewKeyEvent { event ->
+    val keyModifier = if (previewOnly) Modifier else Modifier.focusRequester(playerFocusRequester).focusable().onPreviewKeyEvent { event ->
         if (event.type == KeyEventType.KeyDown) {
             when (event.key) {
                 Key.DirectionCenter, Key.Enter -> {
@@ -223,19 +224,21 @@ fun CloudStreamNativePlayer(
             update = { it.player = player }
         )
 
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.62f),
-                    0.24f to Color.Transparent,
-                    0.70f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.82f)
+        if (!previewOnly) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.62f),
+                        0.24f to Color.Transparent,
+                        0.70f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.82f)
+                    )
                 )
             )
-        )
+        }
 
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = !previewOnly && controlsVisible,
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(220)),
             modifier = Modifier.fillMaxSize()
