@@ -11,6 +11,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -879,7 +880,7 @@ fun LiveTvThreeColumnView(
             ) {
                 if (!isFullscreenPlayer) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, top = 14.dp, bottom = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1140,6 +1141,7 @@ private fun countryFlagForCategory(title: String): String {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChannelRowCard(
     index: Int,
