@@ -6,6 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -1173,14 +1176,31 @@ fun MovieCardItem(
     modifier: Modifier = Modifier.width(135.dp),
     onClick: () -> Unit
 ) {
-    var cinematicFocused by remember(media.id) { mutableStateOf(false) }
+    val interactionSource = remember(media.id) { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
+    val cinematicActive = pressed || focused
+    val posterScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (cinematicActive) 1.09f else 1f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 190, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "poster_touch_lift"
+    )
+    val posterLift by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (cinematicActive) -7f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 190, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "poster_touch_elevation"
+    )
     Column(modifier = modifier) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .onFocusChanged { cinematicFocused = it.isFocused }
-                .cinematicParallaxFocus(cinematicFocused, scale = 1.09f, liftDp = 7f)
+                .graphicsLayer {
+                    scaleX = posterScale
+                    scaleY = posterScale
+                    translationY = posterLift * density
+                }
+                .zIndex(if (cinematicActive) 2f else 0f)
                 .tvFocus(
                     shape = RoundedCornerShape(10.dp),
                     scaleFactor = 1.09f,
@@ -1189,7 +1209,7 @@ fun MovieCardItem(
                     elevationDp = 14.dp
                 )
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = ripple(bounded = true, color = Color.White)
                 ) { onClick() },
             shape = RoundedCornerShape(10.dp),
