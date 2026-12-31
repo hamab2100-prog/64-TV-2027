@@ -682,7 +682,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         "لا توجد إضافة بث مباشر (CS3) مفعّلة حالياً. تم بدء مزامنة إضافات الأفلام/المسلسلات."
                     }
-                    pluginHost.syncEnabledPlugins()
+                    pluginHost.syncEnabledPluginsAndAwait()
                     lastPlaylistSyncMs = System.currentTimeMillis()
                     if (enabledLivePlugins.isNotEmpty()) {
                         _syncStatus.value = ""
@@ -1055,6 +1055,11 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshAllActiveAddons() {
         viewModelScope.launch(Dispatchers.IO) {
+            // First load enabled plugin runtimes and their catalogs; only then publish
+            // the CS3 items to Supabase. The previous order tried to sync before the
+            // plugins had loaded, which left content_items/content_addon_sources empty.
+            loadSelectedContentOnce(forceRefresh = true).join()
+
             if (_isAdminAuthenticated.value) {
                 val token = adminAuthRepository.currentAccessToken()
                 if (!token.isNullOrBlank()) {
@@ -1068,10 +1073,14 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                     }
+                    syncInstalledMediaPluginsToSupabase().onFailure { error ->
+                        android.util.Log.w(
+                            "IPTVViewModel",
+                            "Loaded CS3 media catalog sync failed: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+                        )
+                    }
                 }
             }
-            // All three sections refresh through the same coordinator after admin changes.
-            loadSelectedContentOnce(forceRefresh = true).join()
         }
     }
 

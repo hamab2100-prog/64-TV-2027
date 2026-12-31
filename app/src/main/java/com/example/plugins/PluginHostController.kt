@@ -777,13 +777,13 @@ class PluginHostController(private val appContext: Context) {
         _registry.value = registryStore.removeRepository(repoUrl, removeLinkedPlugins)
     }
 
-    fun syncEnabledPlugins() {
+    private fun runnableEnabledPlugins(): List<RegisteredPluginRecord> {
         _registry.value.plugins.forEach { manager.updateRecordRouting(it) }
-        val enabled = _registry.value.plugins.filter { record ->
+        return _registry.value.plugins.filter { record ->
             if (!record.enabled || record.localFilePath.isBlank()) return@filter false
             if (
-                record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.INCOMPATIBLE ||
-                record.compatibilityStatus == com.sixtyfourtv.cloudstream.runtime.PluginCompatibilityStatus.NEEDS_DEPENDENCIES ||
+                record.compatibilityStatus == PluginCompatibilityStatus.INCOMPATIBLE ||
+                record.compatibilityStatus == PluginCompatibilityStatus.NEEDS_DEPENDENCIES ||
                 record.missingDependencies.isNotEmpty()
             ) {
                 val blocked = record.copy(
@@ -818,7 +818,16 @@ class PluginHostController(private val appContext: Context) {
             }
             true
         }
-        enabled.forEach { manager.launchSyncPlugin(it) }
+    }
+
+    /** Fire-and-forget sync retained for UI actions that do not need a loaded catalog immediately. */
+    fun syncEnabledPlugins() {
+        runnableEnabledPlugins().forEach { manager.launchSyncPlugin(it) }
+    }
+
+    /** Waits for every eligible plugin to finish its first catalog sync before consumers read media lists. */
+    suspend fun syncEnabledPluginsAndAwait() {
+        manager.syncAll(runnableEnabledPlugins())
     }
 
     fun retryPlugin(pluginId: String) {

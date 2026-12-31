@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, build/64tv-unified, feature/central-selected-content, feature/subscriber-accounts, feature/supabase-managed-live-catalog, feature/cinema-reference-no-purple, fix/plugin-content-diagnostics, fix/supabase-repository-sync, redesign/dribbble-streaming-reference]
+    branches: [main, build/64tv-unified, feature/central-selected-content, feature/subscriber-accounts, feature/supabase-managed-live-catalog, feature/cinema-reference-no-purple, fix/plugin-content-diagnostics, fix/supabase-repository-sync, redesign/dribbble-streaming-reference, feature/full-cinematic-motion-system]
     paths:
       - '.github/workflows/android-debug-build.yml'
       - 'gradle/libs.versions.toml'
