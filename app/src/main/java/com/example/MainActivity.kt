@@ -77,7 +77,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.ui.IPTVViewModel
-import com.example.ui.components.VideoPlayer
 import com.example.ui.screens.CategoryListScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.LoginScreen
