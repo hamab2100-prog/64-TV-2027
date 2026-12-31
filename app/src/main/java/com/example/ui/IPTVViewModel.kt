@@ -779,6 +779,10 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         }
         val accessToken = adminAuthRepository.currentAccessToken()
             ?: return@withContext Result.failure(IllegalStateException("جلسة المدير غير متاحة."))
+        // Force a complete discovery/load pass before taking the runtime snapshot.
+        // Previously this exported only items already present in memory, so newly installed
+        // CS3 providers could appear to have no content.
+        loadSelectedContentOnce(forceRefresh = true).join()
         val movies = pluginHost.buildMediaCatalogSyncItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
         val series = pluginHost.buildMediaCatalogSyncItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
         if (movies.isEmpty() && series.isEmpty()) {
