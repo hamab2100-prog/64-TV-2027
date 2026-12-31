@@ -330,23 +330,38 @@ fun DashboardScreen(
             .testTag("dashboard_root")
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
-            Spacer(modifier = Modifier.width(0.dp))
+            // Slim icon-only navigation rail, matching the reference's left edge navigation.
+            Column(
+                modifier = Modifier
+                    .width(58.dp)
+                    .fillMaxHeight()
+                    .padding(start = 5.dp, top = 66.dp, bottom = 18.dp)
+                    .focusGroup(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterVertically)
+            ) {
+                HomeRailAction(Icons.Default.Home, "Home", true) { homeListState.animateScrollToItem(0) }
+                HomeRailAction(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
+                HomeRailAction(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
+                HomeRailAction(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
+                HomeRailAction(Icons.Default.MenuBook, if (isArabic) "قرآن" else "Quran", currentCategory.equals("QURAN", true)) { onNavigateToCategory("QURAN") }
+            }
             Column(modifier = Modifier.fillMaxSize().weight(1f)) {
-            // Scrollable Hero + Horizontal Poster Carousels
+            // Reference layout: cinematic feature panel followed by independently scrolling content rows.
             LazyColumn(
                 state = homeListState,
-                userScrollEnabled = false,
+                userScrollEnabled = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(bottom = 104.dp)
+                contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 // 1. FULL-BLEED HERO BANNER WITH OVERLAY TOP BAR
                 item(key = "hero_section") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .fillParentMaxHeight()
+                            .heightIn(min = 270.dp, max = 430.dp)
                     ) {
                         // Backdrop image with crossfade
                         Crossfade(
@@ -654,24 +669,6 @@ fun DashboardScreen(
 
             // Portrait devices retain a compact bottom bar; TV/landscape uses the persistent text rail.
             }
-        }
-
-        // Minimal floating navigation: icon + label, centered above the catalog.
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 8.dp)
-                .widthIn(max = 620.dp)
-                .fillMaxWidth(0.72f)
-                .focusGroup(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            HomeFloatingNavItem(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
-            HomeFloatingNavItem(Icons.Default.Movie, if (isArabic) "الأفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
-            HomeFloatingNavItem(Icons.Default.Theaters, if (isArabic) "المسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
-            HomeFloatingNavItem(Icons.Default.MenuBook, if (isArabic) "القرآن" else "Quran", currentCategory.equals("QURAN", true)) { showMatchesOverlay = true }
         }
 
         // SLIDE-OVER MENU SHEET (Preserves Refresh, Favorites, Account, Settings, Subscription Validity)
@@ -1366,6 +1363,31 @@ private fun LiveChannelPreviewCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@Composable
+private fun HomeRailAction(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val tint = if (selected) AppAccentGold else AppTextPrimary.copy(alpha = 0.72f)
+    Column(
+        modifier = Modifier
+            .width(48.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .tvFocus(shape = RoundedCornerShape(13.dp), scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(23.dp))
+        if (selected) {
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.width(12.dp).height(2.dp).clip(CircleShape).background(AppAccentGold))
+        }
     }
 }
 
