@@ -370,7 +370,7 @@ fun AdminPanelScreen(
                 )
                 metrics.forEach { (label, value, icon) ->
                     Card(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.adminSectionMotion().weight(1f),
                         colors = CardDefaults.cardColors(containerColor = AdminPalette.Surface.copy(alpha = 0.60f)),
                         border = BorderStroke(1.dp, adminGold.copy(alpha = 0.18f)),
                         shape = RoundedCornerShape(16.dp),
@@ -423,7 +423,7 @@ fun AdminPanelScreen(
                     when (selectedTab) {
                     null, AdminSectionTab.OVERVIEW -> {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
                             border = BorderStroke(1.dp, adminBorderDark),
                             shape = RoundedCornerShape(18.dp)
@@ -461,7 +461,7 @@ fun AdminPanelScreen(
                     AdminSectionTab.SETTINGS,
                     AdminSectionTab.SECURITY_LOG -> {
                         AdminDashboardCard(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                             contentPadding = PaddingValues(20.dp)
                         ) {
                             AdminSectionHeader(
@@ -484,7 +484,7 @@ fun AdminPanelScreen(
 
                     AdminSectionTab.UPDATES -> {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
                             border = BorderStroke(1.dp, adminBorderDark),
                             shape = RoundedCornerShape(18.dp),
