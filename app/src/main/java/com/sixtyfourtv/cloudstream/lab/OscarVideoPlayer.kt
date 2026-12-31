@@ -214,7 +214,7 @@ fun OscarVideoPlayer(
             PlayerView(ctx).apply {
                 player = exoPlayer
                 useController = true
-                setControllerVisibilityListener { visibility -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) }
+                setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility: Int -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) })
                 keepScreenOn = true
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
