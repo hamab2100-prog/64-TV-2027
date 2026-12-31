@@ -18,6 +18,7 @@ import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.extractorApis
 import dalvik.system.PathClassLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -157,10 +158,24 @@ class AndroidCs3ProviderLoader(
                 // Vavoo exposes multiple regional groups; 64 TV intentionally enables Arabia only.
                 VavooRegionPolicy.enforceArabicOnly(context.applicationContext, pluginClassName)
 
-                if (plugin is Plugin) {
-                    plugin.load(context.applicationContext)
-                } else {
-                    plugin.load()
+                try {
+                    if (plugin is Plugin) {
+                        plugin.load(context.applicationContext)
+                    } else {
+                        plugin.load()
+                    }
+                } catch (error: Throwable) {
+                    // A partially initialized extension must not leave providers or extractors registered.
+                    runCatching { plugin.beforeUnload() }
+                    APIHolder.unregisterByPlugin(record.pluginId)
+                    extractorApis.withLock {
+                        extractorApis.removeAll { it.sourcePlugin == record.pluginId }
+                    }
+                    loadedPlugins.remove(record.pluginId)
+                    pluginAssetManagers.remove(record.pluginId)?.let { assets ->
+                        runCatching { assets.close() }
+                    }
+                    throw error
                 }
 
                 val after = APIHolder.allProviders.toList()
@@ -211,6 +226,9 @@ class AndroidCs3ProviderLoader(
             runCatching { removed?.beforeUnload() }
             pluginAssetManagers.remove(pluginId)?.let { assets -> runCatching { assets.close() } }
             APIHolder.unregisterByPlugin(pluginId)
+            extractorApis.withLock {
+                extractorApis.removeAll { it.sourcePlugin == pluginId }
+            }
         }
     }
 }
