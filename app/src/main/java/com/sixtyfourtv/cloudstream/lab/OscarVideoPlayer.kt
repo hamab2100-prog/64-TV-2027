@@ -41,6 +41,7 @@ fun OscarVideoPlayer(
     onStateChanged: (PlaybackPhase, String?) -> Unit,
     modifier: Modifier = Modifier,
     selectedVideoHeight: Int? = null,
+    resizeMode: Int = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
     onAvailableVideoHeights: (List<Int>) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -189,6 +190,7 @@ fun OscarVideoPlayer(
             if (view.player !== exoPlayer) {
                 view.player = exoPlayer
             }
+            view.resizeMode = resizeMode
         },
         modifier = modifier
     )
