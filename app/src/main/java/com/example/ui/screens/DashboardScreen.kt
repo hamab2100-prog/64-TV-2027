@@ -1596,21 +1596,60 @@ private fun HomeRailAction(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val tint = if (selected) AppAccentGold else AppTextPrimary.copy(alpha = 0.72f)
+    var focused by remember { mutableStateOf(false) }
+    val targetScale = if (focused) 1.20f else if (selected) 1.12f else 1f
+    val iconScale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = tween(durationMillis = 190),
+        label = "rail_icon_scale"
+    )
+    val iconTint by androidx.compose.animation.animateColorAsState(
+        targetValue = when {
+            selected -> Color(0xFF36B9F6)
+            focused -> Color.White
+            else -> Color(0xFFB9BBC8)
+        },
+        animationSpec = tween(160),
+        label = "rail_icon_tint"
+    )
+    val indicatorWidth by animateDpAsState(
+        targetValue = if (selected) 25.dp else 0.dp,
+        animationSpec = tween(210),
+        label = "rail_active_indicator"
+    )
     Column(
         modifier = Modifier
-            .width(48.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .tvFocus(shape = RoundedCornerShape(13.dp), scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
-            .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .width(50.dp)
+            .height(43.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(11.dp))
+            .tvFocus(
+                shape = RoundedCornerShape(11.dp),
+                scaleFactor = 1.10f,
+                focusedBorderColor = Color(0xFF36B9F6)
+            )
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(23.dp))
-        if (selected) {
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.width(12.dp).height(2.dp).clip(CircleShape).background(AppAccentGold))
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = iconTint,
+            modifier = Modifier.graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+                translationX = if (focused) 1.5f else 0f
+            }.size(23.dp)
+        )
+        Spacer(Modifier.height(3.dp))
+        Box(
+            Modifier
+                .width(indicatorWidth)
+                .height(2.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF36B9F6))
+        )
     }
 }
 
