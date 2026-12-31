@@ -733,7 +733,7 @@ fun AdminPanelScreen(
                     }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                if (activeTab != AdminSectionTab.LIVE_CHANNELS) Spacer(Modifier.height(16.dp))
             }
 
             if (activeTab == null) Column(
