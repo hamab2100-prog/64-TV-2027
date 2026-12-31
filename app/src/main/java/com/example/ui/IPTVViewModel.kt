@@ -1193,14 +1193,23 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch(Dispatchers.IO) {
                 _isResolvingPluginLink.value = true
                 _pluginPlaybackError.value = null
-                val token = adminAuthRepository.currentAccessToken()
-                    ?: throw IllegalStateException("سجّل دخول المدير لتشغيل المحتوى.")
-                val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item, token, pluginHost)
-                _isResolvingPluginLink.value = false
-                resolved.onSuccess { (playable, streamLink) -> setNowPlaying(playable, streamLink) }
-                    .onFailure { error ->
-                        _pluginPlaybackError.value = "تعذر تشغيل هذا العمل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+                try {
+                    val token = adminAuthRepository.currentAccessToken()
+                        ?: throw IllegalStateException("جلسة التشغيل غير متاحة. أعد تسجيل الدخول.")
+                    val resolved = com.example.data.SupabaseMediaCatalogRepository()
+                        .resolveContent(item, token, pluginHost)
+                    resolved.onSuccess { (playable, streamLink) ->
+                        setNowPlaying(playable, streamLink)
+                    }.onFailure { error ->
+                        _pluginPlaybackError.value =
+                            "تعذر تشغيل هذا العمل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
                     }
+                } catch (error: Exception) {
+                    _pluginPlaybackError.value =
+                        "تعذر تجهيز التشغيل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+                } finally {
+                    _isResolvingPluginLink.value = false
+                }
             }
             return
         }
