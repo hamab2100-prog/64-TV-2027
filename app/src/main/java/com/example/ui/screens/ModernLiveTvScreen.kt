@@ -29,12 +29,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.AddonChannelLoadState
+import com.example.data.ChannelAutoClassifier
+import com.example.data.ChannelVisibilityStore
 import com.example.data.PlaylistItem
 import com.example.ui.IPTVViewModel
 import com.example.ui.components.CloudStreamNativePlayer
@@ -51,11 +54,13 @@ private val LiveMuted = Color(0xFF9B9B97)
 @Composable
 fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val items by viewModel.pagedAndFilteredItems.collectAsState()
-    val groups by viewModel.availableGroups.collectAsState()
     val activeGroup by viewModel.currentGroup.collectAsState()
     val addonSections by viewModel.liveAddonSections.collectAsState()
     val language by viewModel.language.collectAsState()
     val fullScreenPlaying by viewModel.nowPlaying.collectAsState()
+    val isResolvingPluginLink by viewModel.isResolvingPluginLink.collectAsState()
+    val context = LocalContext.current
+    val visibilityRevision = ChannelVisibilityStore.revision
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<PlaylistItem?>(null) }
     val isArabic = language == "ar"
@@ -65,9 +70,16 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
             (section.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
         }
     }
-    val catalog = remember(items, addonItems) {
+    // Match Admin Room grouping and visibility. CS3 items are not stored in Room,
+    // so repository.availableGroups alone omits plugin-provided channel groups.
+    val catalog = remember(items, addonItems, visibilityRevision, context) {
         (items.filter { it.category.equals("LIVE", true) } + addonItems)
             .distinctBy { it.url.ifBlank { it.title.trim().lowercase() } }
+            .filter { ChannelVisibilityStore.isVisible(context, it.title) }
+            .map(ChannelAutoClassifier::classify)
+    }
+    val groups = remember(catalog) {
+        ChannelAutoClassifier.sortGroups(catalog.map { it.groupName })
     }
     val groupedCatalog = remember(catalog, activeGroup) {
         if (activeGroup.isNullOrBlank()) catalog
@@ -168,7 +180,13 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                                 items(filtered.chunked(3), key = { row -> row.firstOrNull()?.id ?: row.hashCode() }) { rowItems ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                         rowItems.forEach { channel ->
-                                            LiveChannelCard(channel, selected?.url == channel.url, { selected = channel }, Modifier.weight(1f))
+                                            LiveChannelCard(channel, selected?.url == channel.url, {
+                                                selected = channel
+                                                // CS3 entries hold provider references, not playable URLs.
+                                                if (com.example.plugins.PluginHostController.decodeRef(channel.url) != null) {
+                                                    viewModel.playPluginItem(channel)
+                                                }
+                                            }, Modifier.weight(1f))
                                         }
                                         repeat((3 - rowItems.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
                                     }
@@ -192,7 +210,15 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                                         CloudStreamNativePlayer(item = item, playlist = filtered, onClose = { selected = null }, onChannelSelected = { selected = it })
                                     } else {
                                         Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
-                                            Text(if (isArabic) "هذه القناة تحتاج استخراج رابطها أولاً. استخدم زر التشغيل الكامل." else "This channel needs link resolution. Use full playback.", color = LiveMuted, fontSize = 11.sp)
+                                            Text(
+                                                if (isResolvingPluginLink) {
+                                                    if (isArabic) "جارٍ استخراج رابط البث من الإضافة..." else "Resolving stream from plugin..."
+                                                } else {
+                                                    if (isArabic) "اضغط على القناة لاستخراج رابط البث وفتح المشغّل." else "Select the channel to resolve its stream and open the player."
+                                                },
+                                                color = LiveMuted,
+                                                fontSize = 11.sp
+                                            )
                                         }
                                     }
                                 } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
