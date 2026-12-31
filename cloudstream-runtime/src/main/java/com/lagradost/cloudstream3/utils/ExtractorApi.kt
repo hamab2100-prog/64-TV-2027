@@ -60,24 +60,41 @@ enum class ExtractorLinkType {
     }
 }
 
-enum class Qualities(val value: Int) {
-    Unknown(400), P144(144), P240(240), P360(360), P480(480),
-    P720(720), P1080(1080), P1440(1440), P2160(2160);
+enum class Qualities(var value: Int, val defaultPriority: Int) {
+    Unknown(400, 4),
+    P144(144, 0),
+    P240(240, 2),
+    P360(360, 3),
+    P480(480, 4),
+    P720(720, 5),
+    P1080(1080, 6),
+    P1440(1440, 7),
+    P2160(2160, 8);
 
     companion object {
         fun getStringByInt(quality: Int?): String = when (quality) {
-            0, null -> ""
-            Unknown.value -> "Auto"
-            P144.value -> "144p"
-            P240.value -> "240p"
-            P360.value -> "360p"
-            P480.value -> "480p"
-            P720.value -> "720p"
-            P1080.value -> "1080p"
-            P1440.value -> "1440p"
+            0 -> "Auto"
+            Unknown.value -> ""
+            P2160.value -> "4K"
+            null -> ""
+            else -> "${quality}p"
+        }
+
+        fun getStringByIntFull(quality: Int): String = when (quality) {
+            0 -> "Auto"
+            Unknown.value -> "Unknown"
             P2160.value -> "4K"
             else -> "${quality}p"
         }
+    }
+}
+
+fun getQualityFromName(qualityName: String?): Int {
+    if (qualityName == null) return Qualities.Unknown.value
+    val match = qualityName.lowercase().replace("p", "").trim()
+    return when (match) {
+        "4k" -> Qualities.P2160.value
+        else -> match.toIntOrNull() ?: Qualities.Unknown.value
     }
 }
 
@@ -88,14 +105,14 @@ enum class Qualities(val value: Int) {
 open class ExtractorLink(
     open val source: String,
     open val name: String,
-    open val url: String,
-    open var referer: String,
+    override val url: String,
+    override var referer: String,
     open var quality: Int,
-    open var headers: Map<String, String> = emptyMap(),
+    override var headers: Map<String, String> = emptyMap(),
     open var extractorData: String? = null,
     open var type: ExtractorLinkType = inferExtractorLinkType(url),
     open var audioTracks: List<AudioFile> = emptyList()
-) {
+) : com.lagradost.cloudstream3.IDownloadableMinimum {
     @get:JsonIgnore
     val isM3u8: Boolean get() = type == ExtractorLinkType.M3U8
 
