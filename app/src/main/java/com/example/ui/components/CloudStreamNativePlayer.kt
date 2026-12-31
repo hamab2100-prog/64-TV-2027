@@ -70,7 +70,7 @@ fun CloudStreamNativePlayer(
         // A clean, edge-to-edge video surface: no persistent title/control strip.
         // PlayerView keeps its FIT resize mode so the video adapts to the available
         // phone/TV viewport without stretching or cropping the source aspect ratio.
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.fillMaxSize()) {
             OscarVideoPlayer(
                 link = activeLink,
                 retryNonce = 0,
@@ -100,7 +100,7 @@ fun CloudStreamNativePlayer(
                 }
                 Box {
                     IconButton(onClick = { serverMenuExpanded = true }, enabled = serverLinks.size > 1) {
-                        Icon(Icons.Default.Dns, contentDescription = "تغيير السيرفر", tint = if (serverUrls.size > 1) Color.White else Color.Gray)
+                        Icon(Icons.Default.Dns, contentDescription = "تغيير السيرفر", tint = if (serverLinks.size > 1) Color.White else Color.Gray)
                     }
                     DropdownMenu(expanded = serverMenuExpanded, onDismissRequest = { serverMenuExpanded = false }) {
                         serverLinks.forEachIndexed { index, server ->
@@ -130,7 +130,7 @@ fun CloudStreamNativePlayer(
 
 
 private fun parsePlayerServers(link: LabStreamLink): List<LabStreamLink> {
-    val segments = link.url.split(Regex("\\\\|(?=https?://)"))
+    val segments = link.url.split(Regex("\\|(?=https?://)"))
         .map { it.trim() }
         .filter { it.startsWith("http://", true) || it.startsWith("https://", true) }
     if (segments.isEmpty()) return listOf(link)
