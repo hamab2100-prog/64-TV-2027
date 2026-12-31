@@ -541,7 +541,7 @@ fun LiveTvThreeColumnView(
             ) {
                 Card(
                     modifier = Modifier
-                        .width(if (isPortrait) 180.dp else 240.dp)
+                         .width(if (isPortrait) 180.dp else 205.dp)
                         .fillMaxHeight(),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF171033)),
                     shape = RoundedCornerShape(16.dp),
@@ -610,7 +610,7 @@ fun LiveTvThreeColumnView(
             ) {
                 Card(
                     modifier = Modifier
-                        .width(if (isPortrait) 180.dp else 240.dp)
+                        .width(if (isPortrait) 180.dp else 350.dp)
                         .fillMaxHeight(),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF171033)),
                     shape = RoundedCornerShape(16.dp),
@@ -865,10 +865,31 @@ fun LiveTvThreeColumnView(
                 shape = if (isFullscreenPlayer) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
                 border = if (isFullscreenPlayer) null else BorderStroke(1.dp, Color(0xFF514477))
             ) {
+                if (!isFullscreenPlayer) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, top = 14.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(clockNow)),
+                                color = Color.White,
+                                fontSize = 27.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = java.text.SimpleDateFormat("EEEE, dd MMM", Locale.getDefault()).format(Date(clockNow)),
+                                color = Color(0xFFB8C9D8),
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
                 val previewChannel = selectedChannelForPreview
                 if (previewChannel == null) {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -892,28 +913,6 @@ fun LiveTvThreeColumnView(
                             ),
                         verticalArrangement = if (isFullscreenPlayer) Arrangement.Top else Arrangement.spacedBy(12.dp)
                     ) {
-                        if (!isFullscreenPlayer) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(clockNow)),
-                                        color = Color.White,
-                                        fontSize = 27.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = java.text.SimpleDateFormat("EEEE, dd MMM", Locale.getDefault()).format(Date(clockNow)),
-                                        color = Color(0xFFB8C9D8),
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-                        }
-
                         if (!isFullscreenPlayer) {
                             Text(
                                 text = "البث المباشر",
