@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -1170,73 +1171,54 @@ fun MovieCardItem(
     modifier: Modifier = Modifier.width(135.dp),
     onClick: () -> Unit
 ) {
-    var isItemFocused by remember { mutableStateOf(false) }
-
-    Card(
-        modifier = modifier
-            .aspectRatio(2f / 3f)
-            .tvFocus(
-                shape = RoundedCornerShape(12.dp),
-                scaleFactor = 1.16f,
-                focusedBorderColor = Color(0xFFD6B25E),
-                focusedBorderWidth = 3.5.dp,
-                elevationDp = 18.dp
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = Color.White)
-            ) {
-                onClick()
-            },
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF17110D))
-    ) {
-        Box(
+    Column(modifier = modifier) {
+        Card(
             modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF17110D))
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .tvFocus(
+                    shape = RoundedCornerShape(10.dp),
+                    scaleFactor = 1.09f,
+                    focusedBorderColor = Color(0xFF75D5F2),
+                    focusedBorderWidth = 2.dp,
+                    elevationDp = 14.dp
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(bounded = true, color = Color.White)
+                ) { onClick() },
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF171033))
         ) {
-            AsyncImage(
-                model = media.posterUrl,
-                contentDescription = media.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-
-            // High-contrast Gradient Overlay at Bottom
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.6f),
-                                Color.Black.copy(alpha = 0.95f)
-                            )
-                        )
-                    )
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = media.title,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (media.rating > 0.0) {
-                        Text(
-                            text = "★ ${media.rating}",
-                            color = Color(0xFFD6B25E),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+            Box(Modifier.fillMaxSize().background(Color(0xFF171033))) {
+                AsyncImage(
+                    model = media.posterUrl,
+                    contentDescription = media.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(58.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f))))
+                )
+                Column(
+                    Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(media.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (media.rating > 0.0) Text("★ ${media.rating}", color = Color(0xFF75D5F2), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+        }
+        if (media.posterUrl.isNotBlank()) {
+            Box(Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))) {
+                AsyncImage(
+                    model = media.posterUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleY = -1f; alpha = 0.18f }
+                )
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF0E0728)))))
             }
         }
     }
