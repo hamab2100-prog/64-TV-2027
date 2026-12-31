@@ -44,6 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -79,6 +82,8 @@ fun CinematicPlayer(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    val playerFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { playerFocusRequester.requestFocus() } }
     val lifecycleOwner = LocalLifecycleOwner.current
     val candidates = remember(item.url) { parseStreamCandidates(item.url) }
     var candidateIndex by remember(item.url) { mutableStateOf(0) }
@@ -159,7 +164,7 @@ fun CinematicPlayer(
         else onClose()
     }
 
-    val keyModifier = Modifier.onPreviewKeyEvent { event ->
+    val keyModifier = Modifier.focusRequester(playerFocusRequester).focusable().onPreviewKeyEvent { event ->
         if (event.type == KeyEventType.KeyDown) {
             when (event.key) {
                 Key.DirectionCenter, Key.Enter -> {
