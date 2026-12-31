@@ -389,6 +389,15 @@ class MainActivity : ComponentActivity() {
                     viewModel.loadSelectedContentOnce(forceRefresh = false).join()
                 }
 
+                // Admin sessions also publish the freshly loaded CS3 movie/series metadata
+                // through the dedicated runtime-sync endpoint (the legacy JSON sync skips CS3).
+                androidx.compose.runtime.LaunchedEffect(isAdminAuthenticated) {
+                    if (isAdminAuthenticated) {
+                        viewModel.loadSelectedContentOnce(forceRefresh = false).join()
+                        viewModel.syncInstalledMediaPluginsToSupabase()
+                    }
+                }
+
                 // Automatically synchronize navigation flow with login status securely
                 androidx.compose.runtime.LaunchedEffect(isUserLoggedIn, isAdminAuthenticated, activeUsername) {
                     if (isUserLoggedIn) {
