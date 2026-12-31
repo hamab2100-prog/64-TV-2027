@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -867,7 +868,8 @@ fun LiveTvThreeColumnView(
             Card(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .animateContentSize(animationSpec = tween(230)),
                 colors = CardDefaults.cardColors(containerColor = if (isFullscreenPlayer) Color.Black else Color(0xFF171033)),
                 shape = if (isFullscreenPlayer) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
                 border = if (isFullscreenPlayer) null else BorderStroke(1.dp, Color(0xFF514477))
