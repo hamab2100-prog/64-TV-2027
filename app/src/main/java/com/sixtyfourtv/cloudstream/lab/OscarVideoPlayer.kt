@@ -42,11 +42,13 @@ fun OscarVideoPlayer(
     modifier: Modifier = Modifier,
     selectedVideoHeight: Int? = null,
     resizeMode: Int = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
-    onAvailableVideoHeights: (List<Int>) -> Unit = {}
+    onAvailableVideoHeights: (List<Int>) -> Unit = {},
+    onControllerVisibilityChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnAvailableVideoHeights = rememberUpdatedState(onAvailableVideoHeights)
+    val currentOnControllerVisibilityChanged = rememberUpdatedState(onControllerVisibilityChanged)
 
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -179,6 +181,7 @@ fun OscarVideoPlayer(
             PlayerView(ctx).apply {
                 player = exoPlayer
                 useController = true
+                setControllerVisibilityListener { visibility -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) }
                 keepScreenOn = true
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -191,6 +194,7 @@ fun OscarVideoPlayer(
                 view.player = exoPlayer
             }
             view.resizeMode = resizeMode
+            view.setControllerVisibilityListener { visibility -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) }
         },
         modifier = modifier
     )
