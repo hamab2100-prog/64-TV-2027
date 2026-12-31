@@ -142,6 +142,8 @@ fun VideoPlayer(
             showAspectPopupMenu = false
         } else if (showChannelsDrawer) {
             showChannelsDrawer = false
+        } else if (playerPanel != null) {
+            playerPanel = null
         } else {
             onClose()
         }
