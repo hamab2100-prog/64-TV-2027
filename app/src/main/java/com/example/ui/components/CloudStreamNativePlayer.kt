@@ -109,7 +109,7 @@ fun CloudStreamNativePlayer(
 }
 
 
-private val standardQualityHeights = listOf(240, 360, 480, 576, 720, 1080, 1440, 2160)
+private val standardQualityHeights = listOf(240, 480, 576, 720, 1080)
 
 private fun normalizeQualityHeight(raw: Int): Int? {
     if (raw <= 0) return null
