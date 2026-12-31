@@ -1188,6 +1188,7 @@ private fun HomeCarouselSection(
 private fun PosterCardItem(
     media: MediaModel,
     modifier: Modifier = Modifier,
+    onFocused: () -> Unit = {},
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1199,12 +1200,13 @@ private fun PosterCardItem(
                 .clip(RoundedCornerShape(9.dp))
                 .background(AppSurface)
                 .border(1.dp, AppBorder.copy(alpha = 0.42f), RoundedCornerShape(9.dp))
+                .onFocusChanged { state -> if (state.isFocused) onFocused() }
                 .tvFocus(
                     shape = RoundedCornerShape(9.dp),
                     scaleFactor = 1.085f,
-                    focusedBorderColor = AppAccentGold,
+                    focusedBorderColor = Color(0xFF36B9F6),
                     focusedBorderWidth = 1.8.dp,
-                    elevationDp = 14.dp
+                    elevationDp = 18.dp
                 )
                 .clickable(onClick = onClick)
         ) {
@@ -1303,6 +1305,11 @@ private fun CinematicMediaCarousel(
                             label = "coverflow_alpha"
                         )
                         val translation by animateFloatAsState(distance * 5f, tween(280), label = "coverflow_translation")
+                        val parallaxDepth by animateFloatAsState(
+                            targetValue = if (distance == 0) 0f else (if (distance < 0) 1f else -1f) * kotlin.math.min(kotlin.math.abs(distance) * 8f, 24f),
+                            animationSpec = tween(320),
+                            label = "catalog_parallax_depth"
+                        )
                         Column(
                             modifier = Modifier
                                 .width(cardWidth)
@@ -1310,20 +1317,20 @@ private fun CinematicMediaCarousel(
                                     scaleX = scale
                                     scaleY = scale
                                     rotationY = rotation
-                                    translationX = translation
+                                    translationX = translation + parallaxDepth
+                                    translationY = if (distance == 0) -5f else kotlin.math.abs(distance) * 2.5f
                                     this.alpha = alpha
-                                    cameraDistance = 22f * density
+                                    cameraDistance = 26f * density
+                                    shadowElevation = if (distance == 0) 20f else 5f
                                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(
                                         if (distance < 0) 1f else 0f, 0.5f
                                     )
-                                }
-                                .onFocusChanged { state ->
-                                    if (state.isFocused) focusedIndex = index
                                 }
                         ) {
                             PosterCardItem(
                                 media = media,
                                 modifier = Modifier.width(cardWidth),
+                                onFocused = { focusedIndex = index },
                                 onClick = { onItemClick(media) }
                             )
                         }
