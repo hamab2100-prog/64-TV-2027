@@ -129,6 +129,7 @@ fun VideoPlayer(
     var resizeModeState by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FILL) }
     var showChannelsDrawer by remember { mutableStateOf(false) }
     var showServerPicker by remember { mutableStateOf(false) }
+    var playerPanel by remember { mutableStateOf<String?>(null) }
     var drawerSearchQuery by remember { mutableStateOf("") }
 
     var playerPositionMs by remember { mutableLongStateOf(0L) }
@@ -147,8 +148,8 @@ fun VideoPlayer(
     }
 
     // Auto-hide controls timer (5s)
-    LaunchedEffect(showControls, isPlaying, showAspectPopupMenu, showChannelsDrawer, showServerPicker) {
-        if (showControls && isPlaying && !showAspectPopupMenu && !showChannelsDrawer && !showServerPicker) {
+    LaunchedEffect(showControls, isPlaying, showAspectPopupMenu, showChannelsDrawer, showServerPicker, playerPanel) {
+        if (showControls && isPlaying && !showAspectPopupMenu && !showChannelsDrawer && !showServerPicker && playerPanel == null) {
             delay(4200)
             showControls = false
         }
@@ -705,6 +706,26 @@ fun VideoPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        IconButton(
+                            onClick = { playerPanel = if (playerPanel == "INFO") null else "INFO" },
+                            modifier = Modifier.size(42.dp).clip(CircleShape).tvFocus(CircleShape)
+                        ) {
+                            Icon(Icons.Default.Info, contentDescription = "معلومات", tint = if (playerPanel == "INFO") Color(0xFF75D5F2) else Color.White)
+                        }
+                        if (!isLiveStream) {
+                            IconButton(
+                                onClick = { playerPanel = if (playerPanel == "CHAPTERS") null else "CHAPTERS" },
+                                modifier = Modifier.size(42.dp).clip(CircleShape).tvFocus(CircleShape)
+                            ) {
+                                Icon(Icons.Default.List, contentDescription = "الفصول", tint = if (playerPanel == "CHAPTERS") Color(0xFF75D5F2) else Color.White)
+                            }
+                            IconButton(
+                                onClick = { playerPanel = if (playerPanel == "CAST") null else "CAST" },
+                                modifier = Modifier.size(42.dp).clip(CircleShape).tvFocus(CircleShape)
+                            ) {
+                                Icon(Icons.Default.People, contentDescription = "طاقم العمل", tint = if (playerPanel == "CAST") Color(0xFF75D5F2) else Color.White)
+                            }
+                        }
                         if (candidateUrls.size > 1) {
                             IconButton(
                                 onClick = { showServerPicker = true },
@@ -736,6 +757,59 @@ fun VideoPlayer(
                                 contentDescription = "Reload",
                                 tint = Color.White
                             )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = playerPanel != null,
+                    enter = fadeIn(tween(180)) + slideInHorizontally(initialOffsetX = { -it / 5 }, animationSpec = tween(220)),
+                    exit = fadeOut(tween(140)) + slideOutHorizontally(targetOffsetX = { -it / 6 }, animationSpec = tween(160)),
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = 78.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(min = 240.dp, max = 360.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xF2171033))
+                            .border(1.dp, Color(0xFF514477), RoundedCornerShape(16.dp))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = when (playerPanel) {
+                                "CHAPTERS" -> "الفصول"
+                                "CAST" -> "طاقم العمل"
+                                else -> "معلومات المحتوى"
+                            },
+                            color = Color(0xFF75D5F2),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        when (playerPanel) {
+                            "CHAPTERS" -> Text(
+                                text = "لا تتوفر بيانات فصول مرتبطة بهذا المصدر.",
+                                color = Color(0xFFB8B1D0),
+                                fontSize = 12.sp
+                            )
+                            "CAST" -> Text(
+                                text = "لا تتوفر بيانات طاقم العمل لهذا المصدر.",
+                                color = Color(0xFFB8B1D0),
+                                fontSize = 12.sp
+                            )
+                            else -> {
+                                Text(item.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = listOf(item.category, item.groupName).filter { it.isNotBlank() }.joinToString(" • "),
+                                    color = Color(0xFFB8B1D0),
+                                    fontSize = 12.sp
+                                )
+                                Text(
+                                    text = if (candidateUrls.size > 1) "مصادر التشغيل: ${candidateUrls.size}" else "مصدر التشغيل الحالي",
+                                    color = Color(0xFFB8B1D0),
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                     }
                 }
