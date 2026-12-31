@@ -53,7 +53,7 @@ private val LiveMuted = Color(0xFF9B9B97)
 
 @Composable
 fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
-    val items by viewModel.pagedAndFilteredItems.collectAsState()
+    val items by viewModel.allPlaylistItems.collectAsState()
     val activeGroup by viewModel.currentGroup.collectAsState()
     val addonSections by viewModel.liveAddonSections.collectAsState()
     val language by viewModel.language.collectAsState()
