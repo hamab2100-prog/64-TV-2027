@@ -24,6 +24,7 @@ import com.example.data.PlaylistItem
 import com.sixtyfourtv.cloudstream.lab.LabStreamLink
 import com.sixtyfourtv.cloudstream.lab.OscarVideoPlayer
 import com.sixtyfourtv.cloudstream.lab.PlaybackPhase
+import com.sixtyfourtv.cloudstream.lab.PlayerAudioTrack
 import com.sixtyfourtv.cloudstream.lab.StreamFormat
 
 /**
@@ -65,6 +66,8 @@ fun CloudStreamNativePlayer(
     var selectedServer by remember(item.id, resolvedLink.url) { mutableStateOf(0) }
     var resizeMode by remember(item.id) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL) }
     var controlsVisible by remember(item.id) { mutableStateOf(true) }
+    var availableAudioTracks by remember(item.id, resolvedLink.url) { mutableStateOf(emptyList<PlayerAudioTrack>()) }
+    var selectedAudioTrack by remember(item.id, resolvedLink.url) { mutableStateOf<PlayerAudioTrack?>(null) }
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
         val density = LocalDensity.current
         val screenWidthPx = with(density) { maxWidth.roundToPx() }
@@ -81,7 +84,9 @@ fun CloudStreamNativePlayer(
                 selectedVideoHeight = selectedHeight,
                 resizeMode = resizeMode,
                 onAvailableVideoHeights = { availableHeights = it },
-                onControllerVisibilityChanged = { controlsVisible = it }
+                onControllerVisibilityChanged = { controlsVisible = it },
+                selectedAudioTrack = selectedAudioTrack,
+                onAvailableAudioTracks = { availableAudioTracks = it }
             )
             if (controlsVisible) {
                 Row(
@@ -95,7 +100,7 @@ fun CloudStreamNativePlayer(
                         TextButton(onClick = { qualityMenuExpanded = true }) {
                             Icon(Icons.Default.HighQuality, contentDescription = null, tint = Color.White)
                             Spacer(Modifier.width(6.dp))
-                            Text(if (selectedHeight != null) "${selectedHeight}p" else "الجودة", color = Color.White)
+                            Text(if (selectedHeight != null) "${selectedHeight}p" else qualityLabel(activeLink, selectedServer), color = Color.White)
                         }
                         DropdownMenu(expanded = qualityMenuExpanded, onDismissRequest = { qualityMenuExpanded = false }) {
                             DropdownMenuItem(text = { Text("تلقائي") }, onClick = {
@@ -146,7 +151,20 @@ fun CloudStreamNativePlayer(
                             Icon(Icons.Default.Settings, contentDescription = "إعدادات المشغل", tint = Color.White)
                         }
                         DropdownMenu(expanded = settingsMenuExpanded, onDismissRequest = { settingsMenuExpanded = false }) {
-                            DropdownMenuItem(enabled = false, text = { Text("إعدادات الصوت من شريط المشغل") }, onClick = {})
+                            DropdownMenuItem(enabled = false, text = { Text("مسار الصوت") }, onClick = {})
+                            if (availableAudioTracks.isEmpty()) {
+                                DropdownMenuItem(enabled = false, text = { Text("الصوت التلقائي") }, onClick = {})
+                            } else {
+                                availableAudioTracks.forEach { audio ->
+                                    DropdownMenuItem(
+                                        text = { Text(audio.label + if (selectedAudioTrack == audio) " ✓" else "") },
+                                        onClick = {
+                                            selectedAudioTrack = audio
+                                            settingsMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
