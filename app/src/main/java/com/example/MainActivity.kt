@@ -649,17 +649,19 @@ class MainActivity : ComponentActivity() {
                                     }
                                 ),
                             transitionSpec = {
+                                // Cinematic page motion: directional horizontal travel, soft fade,
+                                // and a restrained depth change rather than an abrupt screen swap.
                                 (slideInHorizontally(
-                                    animationSpec = tween(durationMillis = 180)
-                                ) { fullWidth -> fullWidth / 5 } +
-                                    fadeIn(animationSpec = tween(durationMillis = 180)) +
-                                    scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 180)))
+                                    animationSpec = tween(durationMillis = 260)
+                                ) { fullWidth -> fullWidth / 3 } +
+                                    fadeIn(animationSpec = tween(durationMillis = 220)) +
+                                    scaleIn(initialScale = 0.975f, animationSpec = tween(durationMillis = 260)))
                                     .togetherWith(
                                         slideOutHorizontally(
-                                            animationSpec = tween(durationMillis = 180)
-                                        ) { fullWidth -> -fullWidth / 5 } +
-                                            fadeOut(animationSpec = tween(durationMillis = 180)) +
-                                            scaleOut(targetScale = 1.02f, animationSpec = tween(durationMillis = 180))
+                                            animationSpec = tween(durationMillis = 230)
+                                        ) { fullWidth -> -fullWidth / 4 } +
+                                            fadeOut(animationSpec = tween(durationMillis = 190)) +
+                                            scaleOut(targetScale = 1.015f, animationSpec = tween(durationMillis = 230))
                                     )
                             },
                             label = "64tv_screen_transition"
