@@ -27,10 +27,10 @@ open class AtomicList<T>(
     override fun get(index: Int): T = synchronized(this) { delegate[index] }
     override fun indexOf(element: T): Int = synchronized(this) { delegate.indexOf(element) }
     override fun lastIndexOf(element: T): Int = synchronized(this) { delegate.lastIndexOf(element) }
-    override fun iterator(): Iterator<T> = withLock { delegate.toList().iterator() }
-    override fun listIterator(): ListIterator<T> = withLock { delegate.toList().listIterator() }
-    override fun listIterator(index: Int): ListIterator<T> = withLock { delegate.toList().listIterator(index) }
-    override fun subList(fromIndex: Int, toIndex: Int): List<T> = withLock { delegate.subList(fromIndex, toIndex).toList() }
+    override fun iterator(): Iterator<T> = delegate.iterator()
+    override fun listIterator(): ListIterator<T> = delegate.listIterator()
+    override fun listIterator(index: Int): ListIterator<T> = delegate.listIterator(index)
+    override fun subList(fromIndex: Int, toIndex: Int): List<T> = delegate.subList(fromIndex, toIndex)
 
     operator fun plus(element: T): AtomicList<T> = synchronized(this) { AtomicList(delegate + element) }
     operator fun plus(elements: Collection<T>): AtomicList<T> = synchronized(this) { AtomicList(delegate + elements) }
@@ -49,10 +49,10 @@ class AtomicMutableList<T>(
     override fun retainAll(elements: Collection<T>): Boolean = synchronized(this) { mutableDelegate.retainAll(elements) }
     override fun set(index: Int, element: T): T = synchronized(this) { mutableDelegate.set(index, element) }
     override fun clear() = synchronized(this) { mutableDelegate.clear() }
-    override fun iterator(): MutableIterator<T> = synchronized(this) { mutableDelegate.toMutableList().iterator() }
-    override fun listIterator(): MutableListIterator<T> = synchronized(this) { mutableDelegate.toMutableList().listIterator() }
-    override fun listIterator(index: Int): MutableListIterator<T> = synchronized(this) { mutableDelegate.toMutableList().listIterator(index) }
-    override fun subList(fromIndex: Int, toIndex: Int): MutableList<T> = synchronized(this) { mutableDelegate.subList(fromIndex, toIndex).toMutableList() }
+    override fun iterator(): MutableIterator<T> = mutableDelegate.iterator()
+    override fun listIterator(): MutableListIterator<T> = mutableDelegate.listIterator()
+    override fun listIterator(index: Int): MutableListIterator<T> = mutableDelegate.listIterator(index)
+    override fun subList(fromIndex: Int, toIndex: Int): MutableList<T> = mutableDelegate.subList(fromIndex, toIndex)
 }
 
 fun <T> atomicListOf(vararg items: T): AtomicMutableList<T> = AtomicMutableList(items.toMutableList())
