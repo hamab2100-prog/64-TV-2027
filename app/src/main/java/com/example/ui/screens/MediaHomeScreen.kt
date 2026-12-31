@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -1164,7 +1165,7 @@ fun CategoryRowWidget(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             items(items, key = { it.id }) { item ->
-                MovieCardItem(media = item, onClick = { onItemClick(item) })
+                MovieCardItem(media = item, isCarousel = true, onClick = { onItemClick(item) })
             }
         }
     }
@@ -1174,19 +1175,23 @@ fun CategoryRowWidget(
 fun MovieCardItem(
     media: MediaModel,
     modifier: Modifier = Modifier.width(135.dp),
+    isCarousel: Boolean = false,
     onClick: () -> Unit
 ) {
+    val configuration = LocalConfiguration.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var carouselProximity by remember(media.id) { mutableFloatStateOf(0f) }
     val interactionSource = remember(media.id) { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val focused by interactionSource.collectIsFocusedAsState()
     val cinematicActive = pressed || focused
     val posterScale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (cinematicActive) 1.09f else 1f,
+        targetValue = if (isCarousel) 1f + carouselProximity * 0.09f else if (cinematicActive) 1.09f else 1f,
         animationSpec = androidx.compose.animation.core.tween(durationMillis = 190, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "poster_touch_lift"
     )
     val posterLift by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (cinematicActive) -7f else 0f,
+        targetValue = if (isCarousel) -7f * carouselProximity else if (cinematicActive) -7f else 0f,
         animationSpec = androidx.compose.animation.core.tween(durationMillis = 190, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "poster_touch_elevation"
     )
@@ -1195,6 +1200,17 @@ fun MovieCardItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
+                .onGloballyPositioned { coordinates ->
+                    if (isCarousel) {
+                        val bounds = coordinates.boundsInWindow()
+                        val centerX = bounds.center.x
+                        val screenCenterX = with(density) { configuration.screenWidthDp.dp.toPx() / 2f }
+                        val influenceRadius = (bounds.width * 1.25f).coerceAtLeast(1f)
+                        carouselProximity = (1f - kotlin.math.abs(centerX - screenCenterX) / influenceRadius).coerceIn(0f, 1f)
+                    } else {
+                        carouselProximity = 0f
+                    }
+                }
                 .graphicsLayer {
                     scaleX = posterScale
                     scaleY = posterScale
