@@ -847,6 +847,10 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             }
             val accessToken = adminAuthRepository.currentAccessToken()
                 ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+            // Load every enabled CS3 provider and wait for its full paginated catalog
+            // before reading the live sections. Previously this path read the runtime
+            // snapshot immediately, so the first sync could see zero channels.
+            refreshLivePlugins(force = true).join()
             val entries = pluginHost.buildLiveSections(includeDuplicateChannels = true).flatMap { section ->
                 val loaded = section.state as? com.example.data.AddonChannelLoadState.Loaded
                     ?: return@flatMap emptyList()
@@ -896,6 +900,9 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                 val accessToken = adminAuthRepository.currentAccessToken()
                     ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
 
+                // The button can be used before the Live screen is opened. Perform a
+                // complete CS3 discovery first, then export the loaded channel snapshot.
+                refreshLivePlugins(force = true).join()
                 val entries = pluginHost.buildLiveSections(includeDuplicateChannels = true).flatMap { section ->
                     val loaded = section.state as? com.example.data.AddonChannelLoadState.Loaded
                         ?: return@flatMap emptyList()
