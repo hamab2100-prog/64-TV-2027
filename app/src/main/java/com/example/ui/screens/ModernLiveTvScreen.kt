@@ -254,7 +254,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                 } else {
                     val columns = if (compact) 2 else 3
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxSize().testTag("live_channel_grid")) {
-                        items(filtered.chunked(columns), key = { row -> row.firstOrNull()?.id ?: row.hashCode() }) { rowItems ->
+                        items(filtered.chunked(columns), key = { row -> row.firstOrNull()?.url?.takeIf { it.isNotBlank() } ?: "empty-row-${row.hashCode()}" }) { rowItems ->
                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                                 rowItems.forEach { channel ->
                                     LiveChannelCard(
