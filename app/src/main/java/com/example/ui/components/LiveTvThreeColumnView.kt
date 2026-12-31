@@ -210,6 +210,16 @@ fun LiveTvThreeColumnView(
     val currentChannelIndex = remember(selectedChannelForPreview, currentChannelsList) {
         currentChannelsList.indexOfFirst { it.id == selectedChannelForPreview?.id }
     }
+    val channelFocusRequesters = remember(currentChannelsList) {
+        currentChannelsList.associate { it.id to FocusRequester() }
+    }
+    LaunchedEffect(isFullscreenPlayer, selectedChannelForPreview?.id) {
+        val selectedId = selectedChannelForPreview?.id
+        if (!isFullscreenPlayer && selectedId != null) {
+            delay(140)
+            runCatching { channelFocusRequesters[selectedId]?.requestFocus() }
+        }
+    }
 
     fun playNextChannel() {
         if (currentChannelsList.isNotEmpty()) {
@@ -561,6 +571,7 @@ fun LiveTvThreeColumnView(
                                         badgeText = "${unifiedLiveItems.size}",
                                         isSelected = selectedAddonId == null && selectedSpecialTab == "NONE" && effectiveActiveGroup == null,
                                         onClick = {
+                                            selectedChannelForPreview = null
                                             selectedAddonId = null
                                             selectedSpecialTab = "NONE"
                                             onSelectGroup(null)
@@ -576,6 +587,7 @@ fun LiveTvThreeColumnView(
                                     badgeText = "$count",
                                     isSelected = isSelected,
                                     onClick = {
+                                        selectedChannelForPreview = null
                                         selectedAddonId = null
                                         selectedSpecialTab = "NONE"
                                         onSelectGroup(groupName)
@@ -817,6 +829,7 @@ fun LiveTvThreeColumnView(
                                         index = index,
                                         channel = channel,
                                         isPlayingInPreview = isSelected,
+                                        focusRequester = channelFocusRequesters[channel.id],
                                         onClick = {
                                             val now = System.currentTimeMillis()
                                             // Clicked a 2nd time on already playing channel -> Smoothly Expand to Fullscreen!
@@ -1057,6 +1070,18 @@ private fun CategoryRowItem(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF0A2544)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = countryFlagForCategory(title),
+                fontSize = 17.sp
+            )
+        }
         Text(
             text = title,
             color = textColor,
@@ -1079,6 +1104,31 @@ private fun CategoryRowItem(
     }
 }
 
+private fun countryFlagForCategory(title: String): String {
+    val value = title.trim().lowercase()
+    return when {
+        value.contains("france") || value.contains("فرنسا") -> "🇫🇷"
+        value.contains("spain") || value.contains("إسبانيا") || value.contains("اسبانيا") -> "🇪🇸"
+        value.contains("india") || value.contains("الهند") -> "🇮🇳"
+        value.contains("united states") || value.contains("usa") || value.contains("أمريكا") -> "🇺🇸"
+        value.contains("canada") || value.contains("كندا") -> "🇨🇦"
+        value.contains("australia") || value.contains("أستراليا") -> "🇦🇺"
+        value.contains("south africa") || value.contains("جنوب أفريقيا") -> "🇿🇦"
+        value.contains("germany") || value.contains("ألمانيا") -> "🇩🇪"
+        value.contains("portugal") || value.contains("البرتغال") -> "🇵🇹"
+        value.contains("italy") || value.contains("إيطاليا") -> "🇮🇹"
+        value.contains("morocco") || value.contains("المغرب") -> "🇲🇦"
+        value.contains("algeria") || value.contains("الجزائر") -> "🇩🇿"
+        value.contains("tunisia") || value.contains("تونس") -> "🇹🇳"
+        value.contains("egypt") || value.contains("مصر") -> "🇪🇬"
+        value.contains("saudi") || value.contains("السعودية") -> "🇸🇦"
+        value.contains("sports") || value.contains("رياضة") -> "🏆"
+        value.contains("news") || value.contains("أخبار") -> "📰"
+        value == "الكل" || value == "all" -> "🌐"
+        else -> "📺"
+    }
+}
+
 @Composable
 private fun ChannelRowCard(
     index: Int,
@@ -1086,6 +1136,7 @@ private fun ChannelRowCard(
     isPlayingInPreview: Boolean,
     onClick: () -> Unit,
     onDoubleClick: () -> Unit,
+    focusRequester: FocusRequester? = null,
     onToggleFav: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -1107,6 +1158,7 @@ private fun ChannelRowCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .tvFocus(
                 shape = RoundedCornerShape(14.dp),
                 scaleFactor = 1.06f,
@@ -1117,7 +1169,7 @@ private fun ChannelRowCard(
                 isFocused = state.isFocused
             }
             .cinematicParallaxFocus(isFocused, scale = 1.045f, liftDp = 3f)
-            .clickable { onClick() },
+            .combinedClickable(onClick = onClick, onDoubleClick = onDoubleClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = activeBg),
         border = borderStroke
