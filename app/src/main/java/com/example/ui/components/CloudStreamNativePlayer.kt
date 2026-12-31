@@ -118,7 +118,7 @@ fun CloudStreamNativePlayer(
                                 })
                             }
                             availableHeights.forEach { height ->
-                                DropdownMenuItem(text = { Text("${height}p · مسار الفيديو") }, onClick = {
+                                DropdownMenuItem(text = { Text("${normalizeQualityHeight(height) ?: height}p · مسار الفيديو") }, onClick = {
                                     selectedHeight = height
                                     qualityMenuExpanded = false
                                 })
@@ -173,12 +173,19 @@ fun CloudStreamNativePlayer(
 }
 
 
+private val standardQualityHeights = listOf(240, 360, 480, 576, 720, 1080, 1440, 2160)
+
+private fun normalizeQualityHeight(raw: Int): Int? {
+    if (raw <= 0) return null
+    val nearest = standardQualityHeights.minByOrNull { kotlin.math.abs(it - raw) } ?: return null
+    return nearest.takeIf { kotlin.math.abs(it - raw) <= 12 }
+}
+
 private fun qualityLabel(link: LabStreamLink, index: Int): String {
-    val declaredQuality = link.quality.takeIf { it > 0 }
+    val declared = normalizeQualityHeight(link.quality)
     val match = Regex("(?i)(\\d{3,4})\\s*p?").find(link.qualityLabel + " " + link.label + " " + link.url)
-    return declaredQuality?.let { it.toString() + "p" }
-        ?: match?.groupValues?.getOrNull(1)?.let { it + "p" }
-        ?: "جودة " + (index + 1)
+    val fromText = match?.groupValues?.getOrNull(1)?.toIntOrNull()?.let(::normalizeQualityHeight)
+    return (declared ?: fromText)?.let { "${it}p" } ?: "جودة " + (index + 1)
 }
 
 private fun parsePlayerServers(link: LabStreamLink): List<LabStreamLink> {
