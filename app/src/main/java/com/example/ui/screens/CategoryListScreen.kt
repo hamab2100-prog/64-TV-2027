@@ -34,7 +34,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import com.example.ui.components.LiveTvThreeColumnView
+import com.example.ui.components.cinematicParallaxFocus
 import com.example.data.RenderMediaItem
 import com.example.ui.components.OnScreenVirtualKeyboard
 import androidx.compose.material.icons.filled.Star
@@ -211,69 +211,8 @@ fun CategoryListScreen(
             .fillMaxSize()
             .testTag("category_list_root")
     ) {
-        if (categoryName == "LIVE" && !isSearchActive) {
-            val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
-            val supabaseLiveGroups by viewModel.supabaseLiveGroups.collectAsState()
-            val localLiveSections by viewModel.liveAddonSections.collectAsState()
-            val localLiveChannels = remember(localLiveSections) {
-                localLiveSections.flatMap { section ->
-                    (section.state as? com.example.data.AddonChannelLoadState.Loaded)?.items.orEmpty()
-                }
-            }
-            // Show locally loaded CS3 channels immediately; Supabase publication is optional
-            // and must not be a prerequisite for the main Live TV screen.
-            val mergedLiveChannels = remember(supabaseLiveChannels, localLiveChannels) {
-                (localLiveChannels + supabaseLiveChannels).distinctBy {
-                    "${it.title.trim().lowercase()}|${it.groupName.trim().lowercase()}"
-                }
-            }
-            val mergedLiveGroups = remember(supabaseLiveGroups, localLiveChannels) {
-                (supabaseLiveGroups + localLiveChannels.map { it.groupName })
-                    .map { it.trim() }
-                    .filter { it.isNotBlank() }
-                    .distinct()
-            }
-            val favoritesList by viewModel.favoriteItems.collectAsState()
-            val syncStatus by viewModel.syncStatus.collectAsState()
-            val catalogLoading by viewModel.isSupabaseLiveLoading.collectAsState()
-
-            LiveTvThreeColumnView(
-                allItems = mergedLiveChannels,
-                groupsList = mergedLiveGroups,
-                activeGroup = activeGroup,
-                favorites = favoritesList,
-                onSelectGroup = { group -> viewModel.selectGroup(group) },
-                onPlayChannel = { /* Handled seamlessly inside LiveTvThreeColumnView */ },
-                onToggleFav = { channel -> viewModel.toggleFavorite(channel) },
-                onOpenSearch = { viewModel.setSearchActive(true) },
-                onBack = onBack,
-                isPortrait = isPortrait,
-                isFullPlayerActive = (nowPlaying != null),
-                isLoading = catalogLoading && mergedLiveChannels.isEmpty(),
-                syncStatus = syncStatus,
-                onRetry = {
-                    viewModel.loadSelectedContentOnce(forceRefresh = true)
-                },
-                onResolvePluginStream = { channel ->
-                    if (channel.url.startsWith("64tv://channel/")) {
-                        viewModel.resolveSupabaseLiveChannel(channel)
-                    } else {
-                        val ref = com.example.plugins.PluginHostController.decodeRef(channel.url)
-                        if (ref == null) Result.success(channel)
-                        else viewModel.pluginHost.resolvePlayableLinks(
-                            pluginId = ref.pluginId,
-                            targetUrl = ref.targetUrl,
-                            isEpisodeData = ref.isEpisodeData
-                        ).map { playback ->
-                            channel.copy(
-                                url = playback.combinedStreamUrl,
-                                title = channel.title.ifBlank { playback.title }
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+        if (categoryName == "LIVE") {
+            ModernLiveTvScreen(viewModel = viewModel, onBack = onBack)
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
 
@@ -695,6 +634,7 @@ fun CategoryListScreen(
                                                         .onFocusChanged { state ->
                                                             isFocused = state.isFocused
                                                         }
+                                                        .cinematicParallaxFocus(isFocused, scale = 1.035f, liftDp = 3f)
                                                         .clickable { viewModel.selectGroup(null) }
                                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -737,6 +677,7 @@ fun CategoryListScreen(
                                                         .onFocusChanged { state ->
                                                             isFocused = state.isFocused
                                                         }
+                                                        .cinematicParallaxFocus(isFocused, scale = 1.035f, liftDp = 3f)
                                                         .clickable { viewModel.selectGroup(groupName) }
                                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -991,6 +932,7 @@ fun ChannelGridCard(
             .tvFocus(shape = RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
             .onFocusChanged { isFocused = it.isFocused }
+            .cinematicParallaxFocus(isFocused, scale = 1.065f, liftDp = 5f)
             .clickable(onClick = onPlay),
         colors = CardDefaults.cardColors(
             containerColor = if (isFocused) Color(0xFF65C8E8) else Color(0xFF171033).copy(alpha = 0.8f)

@@ -32,10 +32,12 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Star
 import com.example.ui.components.OnScreenVirtualKeyboard
 import com.example.ui.theme.tvFocus
+import com.example.ui.components.cinematicParallaxFocus
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -1171,11 +1173,14 @@ fun MovieCardItem(
     modifier: Modifier = Modifier.width(135.dp),
     onClick: () -> Unit
 ) {
+    var cinematicFocused by remember(media.id) { mutableStateOf(false) }
     Column(modifier = modifier) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
+                .onFocusChanged { cinematicFocused = it.isFocused }
+                .cinematicParallaxFocus(cinematicFocused, scale = 1.09f, liftDp = 7f)
                 .tvFocus(
                     shape = RoundedCornerShape(10.dp),
                     scaleFactor = 1.09f,
@@ -1562,6 +1567,7 @@ private fun AddonMediaPosterCard(
     sectionTitle: String,
     onClick: () -> Unit
 ) {
+    var cardFocused by remember(item.id) { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
@@ -1569,6 +1575,8 @@ private fun AddonMediaPosterCard(
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         modifier = Modifier
             .width(136.dp)
+            .onFocusChanged { cardFocused = it.isFocused }
+            .cinematicParallaxFocus(cardFocused, scale = 1.075f, liftDp = 6f)
             .testTag("addon_item_${item.id}")
             .tvFocus(
                 shape = RoundedCornerShape(10.dp),

@@ -50,6 +50,41 @@ import java.util.Locale
  * Approved 64 TV Cinema color tokens mapped strictly for the Admin Dashboard.
  * Dark indigo and violet palette aligned with the supplied streaming reference.
  */
+/**
+ * Parent-card motion: observes focus moving among descendant controls without
+ * adding another focus stop to the D-pad navigation order.
+ */
+internal fun Modifier.adminSectionMotion(
+    scaleFactor: Float = 1.018f,
+    liftDp: Dp = 2.dp
+): Modifier = composed {
+    var containsFocus by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (containsFocus) scaleFactor else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "admin_section_scale"
+    )
+    val lift by animateFloatAsState(
+        targetValue = if (containsFocus) -liftDp.value else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "admin_section_lift"
+    )
+    this
+        .onFocusChanged { containsFocus = it.hasFocus }
+        .zIndex(if (containsFocus) 2f else 0f)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            translationY = lift * density
+        }
+}
+
 internal object AdminPalette {
     val Background = CinemaBackground        // #0E0728
     val Surface = CinemaSurface              // #171033
@@ -176,7 +211,7 @@ internal fun AdminDashboardCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.adminSectionMotion(),
         shape = shape,
         color = if (containerBrush != null) Color.Transparent else containerColor,
         border = BorderStroke(1.dp, borderColor),

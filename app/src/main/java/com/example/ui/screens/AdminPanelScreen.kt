@@ -59,12 +59,12 @@ fun AdminPanelScreen(
     onBack: () -> Unit
 ) {
     SideEffect { com.example.util.AppDiagnostics.setCurrentScreen("AdminPanel") }
-    val adminGold = Color(0xFFD6B25E)
-    val adminBgBlack = Color(0xFF050607)
-    val adminSurfaceDark = Color(0xFF11151B)
-    val adminSurfaceElevated = Color(0xFF1B2028)
-    val adminBorderDark = Color(0xFF343B45)
-    val adminTextMuted = Color(0xFFAAB2BE)
+    val adminGold = AdminPalette.AccentRed
+    val adminBgBlack = AdminPalette.Background
+    val adminSurfaceDark = AdminPalette.Surface
+    val adminSurfaceElevated = AdminPalette.SurfaceElevated
+    val adminBorderDark = AdminPalette.BorderSubtle
+    val adminTextMuted = AdminPalette.TextMuted
 
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -127,7 +127,7 @@ fun AdminPanelScreen(
     }
 
     val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(Color(0xFF050607), Color(0xFF11151B), Color(0xFF050607))
+        colors = listOf(AdminPalette.Background, AdminPalette.Surface, AdminPalette.Background)
     )
 
     // Pre-fill existing app update data from Supabase
@@ -236,7 +236,7 @@ fun AdminPanelScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 50.dp)
-                            .tvFocus(shape = RoundedCornerShape(12.dp))
+                            .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
                             .testTag("admin_return_to_login")
                     ) {
                         Text("العودة إلى تسجيل الدخول", fontWeight = FontWeight.Bold)
@@ -306,7 +306,7 @@ fun AdminPanelScreen(
             .testTag("admin_panel_root")
     ) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-            colors = listOf(Color(0x44D6B25E), Color(0x181B2028), Color.Transparent),
+            colors = listOf(AdminPalette.AccentRedSoft, AdminPalette.SurfaceElevated.copy(alpha = 0.09f), Color.Transparent),
             radius = 1050f
         )))
         Column(
@@ -332,7 +332,7 @@ fun AdminPanelScreen(
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(12.dp))
                         .background(adminSurfaceElevated)
-                        .tvFocus(shape = RoundedCornerShape(12.dp))
+                        .tvDashboardFocus(shape = RoundedCornerShape(12.dp))
                         .testTag("admin_back_btn")
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = adminGold)
@@ -370,8 +370,8 @@ fun AdminPanelScreen(
                 )
                 metrics.forEach { (label, value, icon) ->
                     Card(
-                        modifier = Modifier.weight(1f),
-                        colors = CardDefaults.cardColors(containerColor = Color(0x9911161D)),
+                        modifier = Modifier.adminSectionMotion().weight(1f),
+                        colors = CardDefaults.cardColors(containerColor = AdminPalette.Surface.copy(alpha = 0.60f)),
                         border = BorderStroke(1.dp, adminGold.copy(alpha = 0.18f)),
                         shape = RoundedCornerShape(16.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
@@ -423,7 +423,7 @@ fun AdminPanelScreen(
                     when (selectedTab) {
                     null, AdminSectionTab.OVERVIEW -> {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
                             border = BorderStroke(1.dp, adminBorderDark),
                             shape = RoundedCornerShape(18.dp)
@@ -461,7 +461,7 @@ fun AdminPanelScreen(
                     AdminSectionTab.SETTINGS,
                     AdminSectionTab.SECURITY_LOG -> {
                         AdminDashboardCard(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                             contentPadding = PaddingValues(20.dp)
                         ) {
                             AdminSectionHeader(
@@ -484,7 +484,7 @@ fun AdminPanelScreen(
 
                     AdminSectionTab.UPDATES -> {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.adminSectionMotion().fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = adminSurfaceDark),
                             border = BorderStroke(1.dp, adminBorderDark),
                             shape = RoundedCornerShape(18.dp),
@@ -610,7 +610,7 @@ fun AdminPanelScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
-                                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                             .testTag("admin_check_update_btn")
                                     ) {
                                         Text("فحص التحديث", color = adminGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -653,7 +653,7 @@ fun AdminPanelScreen(
                                         modifier = Modifier
                                             .weight(1.4f)
                                             .heightIn(min = 48.dp)
-                                            .tvFocus(shape = RoundedCornerShape(10.dp))
+                                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
                                             .testTag("admin_save_btn")
                                     ) {
                                         if (isSaving) {
@@ -730,7 +730,7 @@ fun AdminPanelScreen(
                     .widthIn(min = 126.dp, max = 154.dp)
                     .fillMaxHeight()
                     .background(
-                        color = Color(0x6611161D),
+                        color = AdminPalette.Surface.copy(alpha = 0.40f),
                         shape = RoundedCornerShape(16.dp)
                     )
                     .padding(horizontal = 6.dp, vertical = 8.dp),
@@ -739,16 +739,16 @@ fun AdminPanelScreen(
                 AdminSectionTab.entries.forEach { tab ->
                     val selected = activeTab == tab
                     Surface(
-                        color = if (selected) Color(0x443A2D12) else Color.Transparent,
+                        color = if (selected) AdminPalette.AccentRedSoft else Color.Transparent,
                         shape = RoundedCornerShape(11.dp),
                         border = BorderStroke(
                             if (selected) 1.3.dp else 1.dp,
-                            if (selected) adminGold.copy(alpha = 0.9f) else Color(0x337D8794)
+                            if (selected) adminGold.copy(alpha = 0.9f) else AdminPalette.BorderSubtle.copy(alpha = 0.55f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 46.dp)
-                            .tvFocus(shape = RoundedCornerShape(11.dp))
+                            .tvDashboardFocus(shape = RoundedCornerShape(11.dp))
                             .clickable {
                                 activeTab = tab
                                 viewModel.clearPluginMessages()
@@ -765,7 +765,7 @@ fun AdminPanelScreen(
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.title,
-                                tint = if (selected) adminGold else Color(0xFFB8C0CA),
+                                tint = if (selected) adminGold else AdminPalette.TextMuted,
                                 modifier = Modifier.size(17.dp)
                             )
                             Text(

@@ -144,7 +144,11 @@ fun ServerPickerOverlay(
                     ) {
                         itemsIndexed(candidateUrls, key = { idx, url -> "${idx}_$url" }) { idx, url ->
                             val isSelected = idx == selectedIndex
-                            val format = streamFormatLabel(url)
+                            val format = when {
+                                url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) -> "HLS"
+                                url.substringBefore('?').endsWith(".mpd", ignoreCase = true) -> "DASH"
+                                else -> "VIDEO"
+                            }
                             val isProxy = url.contains("/functions/v1/stream-proxy", ignoreCase = true)
                             val hasHeaders = candidateHasHeaders.getOrNull(idx) == true
                             val sourceSubtitle = when {

@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -90,6 +92,13 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -341,7 +350,7 @@ fun DashboardScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterVertically)
             ) {
-                HomeRailAction(Icons.Default.Home, "Home", true) { scope.launch { homeListState.animateScrollToItem(0) } }
+                HomeRailAction(Icons.Default.Home, "Home", currentCategory.equals("HOME", true)) { scope.launch { homeListState.animateScrollToItem(0) } }
                 HomeRailAction(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
                 HomeRailAction(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
                 HomeRailAction(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
@@ -679,14 +688,14 @@ fun DashboardScreen(
                     )
                 }
                 item(key = "latest_movies_row") {
-                    CategoryRowWidget(
+                    CinematicMediaCarousel(
                         title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
                         items = displayedMovies.take(24),
                         onItemClick = onOpenMediaDetails
                     )
                 }
                 item(key = "latest_series_row") {
-                    CategoryRowWidget(
+                    CinematicMediaCarousel(
                         title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
                         items = displayedSeries.take(24),
                         onItemClick = onOpenMediaDetails
@@ -1186,6 +1195,7 @@ private fun HomeCarouselSection(
 private fun PosterCardItem(
     media: MediaModel,
     modifier: Modifier = Modifier,
+    onFocused: () -> Unit = {},
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1197,12 +1207,13 @@ private fun PosterCardItem(
                 .clip(RoundedCornerShape(9.dp))
                 .background(AppSurface)
                 .border(1.dp, AppBorder.copy(alpha = 0.42f), RoundedCornerShape(9.dp))
+                .onFocusChanged { state -> if (state.isFocused) onFocused() }
                 .tvFocus(
                     shape = RoundedCornerShape(9.dp),
                     scaleFactor = 1.085f,
-                    focusedBorderColor = AppAccentGold,
+                    focusedBorderColor = Color(0xFF36B9F6),
                     focusedBorderWidth = 1.8.dp,
-                    elevationDp = 14.dp
+                    elevationDp = 18.dp
                 )
                 .clickable(onClick = onClick)
         ) {
@@ -1243,6 +1254,100 @@ private fun PosterCardItem(
                     modifier = Modifier.fillMaxSize().graphicsLayer { scaleY = -1f; alpha = 0.20f }
                 )
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, AppBgDeep))))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CinematicMediaCarousel(
+    title: String,
+    items: List<MediaModel>,
+    onItemClick: (MediaModel) -> Unit
+) {
+    val listState = rememberLazyListState()
+    var focusedIndex by remember(items) { mutableIntStateOf(0) }
+    val cardWidth = 148.dp
+
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            color = AppTextPrimary,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp)
+        )
+        if (items.isEmpty()) {
+            Text(
+                text = "لا توجد عناصر متاحة حالياً",
+                color = AppTextMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)
+            )
+        } else {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val edgePadding = ((maxWidth - cardWidth) / 2).coerceAtLeast(18.dp)
+                LaunchedEffect(focusedIndex, items.size) {
+                    if (focusedIndex in items.indices) {
+                        // Let Compose's native D-pad focus traversal choose the next card.
+                        // Only move the lazy viewport; never steal focus back to a stale index.
+                        listState.animateScrollToItem(
+                            index = focusedIndex,
+                            scrollOffset = 0
+                        )
+                    }
+                }
+                LazyRow(
+                    state = listState,
+                    contentPadding = PaddingValues(horizontal = edgePadding, vertical = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    itemsIndexed(items, key = { index, media -> "${media.id}_coverflow_$index" }) { index, media ->
+                        val distance = (index - focusedIndex).coerceIn(-3, 3)
+                        val targetScale = if (distance == 0) 1.10f else (1f - kotlin.math.abs(distance) * 0.075f).coerceAtLeast(0.78f)
+                        val scale by animateFloatAsState(targetScale, tween(280), label = "coverflow_scale")
+                        val rotation by animateFloatAsState(
+                            if (distance == 0) 0f else (if (distance < 0) 1f else -1f) * kotlin.math.min(kotlin.math.abs(distance) * 11f, 28f),
+                            tween(280),
+                            label = "coverflow_rotation"
+                        )
+                        val alpha by animateFloatAsState(
+                            (1f - kotlin.math.abs(distance) * 0.13f).coerceAtLeast(0.48f),
+                            tween(280),
+                            label = "coverflow_alpha"
+                        )
+                        val translation by animateFloatAsState(distance * 5f, tween(280), label = "coverflow_translation")
+                        val parallaxDepth by animateFloatAsState(
+                            targetValue = if (distance == 0) 0f else (if (distance < 0) 1f else -1f) * kotlin.math.min(kotlin.math.abs(distance) * 8f, 24f),
+                            animationSpec = tween(320),
+                            label = "catalog_parallax_depth"
+                        )
+                        Column(
+                            modifier = Modifier
+                                .width(cardWidth)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    rotationY = rotation
+                                    translationX = translation + parallaxDepth
+                                    translationY = if (distance == 0) -5f else kotlin.math.abs(distance) * 2.5f
+                                    this.alpha = alpha
+                                    cameraDistance = 26f * density
+                                    shadowElevation = if (distance == 0) 20f else 5f
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(
+                                        if (distance < 0) 1f else 0f, 0.5f
+                                    )
+                                }
+                        ) {
+                            PosterCardItem(
+                                media = media,
+                                modifier = Modifier.width(cardWidth),
+                                onFocused = { focusedIndex = index },
+                                onClick = { onItemClick(media) }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -1510,21 +1615,60 @@ private fun HomeRailAction(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val tint = if (selected) AppAccentGold else AppTextPrimary.copy(alpha = 0.72f)
+    var focused by remember { mutableStateOf(false) }
+    val targetScale = if (focused) 1.20f else if (selected) 1.12f else 1f
+    val iconScale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = tween(durationMillis = 190),
+        label = "rail_icon_scale"
+    )
+    val iconTint by androidx.compose.animation.animateColorAsState(
+        targetValue = when {
+            selected -> Color(0xFF36B9F6)
+            focused -> Color.White
+            else -> Color(0xFFB9BBC8)
+        },
+        animationSpec = tween(160),
+        label = "rail_icon_tint"
+    )
+    val indicatorWidth by animateDpAsState(
+        targetValue = if (selected) 25.dp else 0.dp,
+        animationSpec = tween(210),
+        label = "rail_active_indicator"
+    )
     Column(
         modifier = Modifier
-            .width(48.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .tvFocus(shape = RoundedCornerShape(13.dp), scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
-            .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .width(50.dp)
+            .height(43.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(11.dp))
+            .tvFocus(
+                shape = RoundedCornerShape(11.dp),
+                scaleFactor = 1.10f,
+                focusedBorderColor = Color(0xFF36B9F6)
+            )
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(23.dp))
-        if (selected) {
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.width(12.dp).height(2.dp).clip(CircleShape).background(AppAccentGold))
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = iconTint,
+            modifier = Modifier.graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+                translationX = if (focused) 1.5f else 0f
+            }.size(23.dp)
+        )
+        Spacer(Modifier.height(3.dp))
+        Box(
+            Modifier
+                .width(indicatorWidth)
+                .height(2.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF36B9F6))
+        )
     }
 }
 

@@ -1,6 +1,9 @@
 package com.example.ui.components
 
-import android.media.MediaPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.window.Dialog
 import androidx.compose.animation.*
@@ -293,7 +296,8 @@ fun QuranOverlay(
     }
 
     // Audio controller states
-    var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    val audioContext = LocalContext.current
+    var mediaPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
 
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -344,13 +348,7 @@ fun QuranOverlay(
     fun setSpeed(speed: Float) {
         playbackSpeed = speed
         try {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                mediaPlayer?.let { mp ->
-                    val params = mp.playbackParams
-                    params.speed = speed
-                    mp.playbackParams = params
-                }
-            }
+            mediaPlayer?.setPlaybackParameters(PlaybackParameters(speed))
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -391,33 +389,37 @@ fun QuranOverlay(
                 "${reciter.serverUrl}$padNum.mp3"
             }
 
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(fileUrl)
-                setOnPreparedListener {
-                    start()
-                    isAudioLoading = false
-                    isPlaying = true
-                }
-                setOnCompletionListener {
-                    isPlaying = false
-                    if (isRepeatEnabled) {
-                        playAudio(reciter, surah)
-                    } else {
-                        if (surah.number < 114) {
-                            val nextS = surahs.firstOrNull { it.number == surah.number + 1 }
-                            if (nextS != null) {
-                                selectedSurah = nextS
-                                playAudio(reciter, nextS)
+            mediaPlayer = ExoPlayer.Builder(audioContext).build().apply {
+                addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        when (playbackState) {
+                            Player.STATE_READY -> {
+                                isAudioLoading = false
+                                play()
+                                isPlaying = true
+                            }
+                            Player.STATE_ENDED -> {
+                                isPlaying = false
+                                if (isRepeatEnabled) {
+                                    playAudio(reciter, surah)
+                                } else if (surah.number < 114) {
+                                    val nextS = surahs.firstOrNull { it.number == surah.number + 1 }
+                                    if (nextS != null) {
+                                        selectedSurah = nextS
+                                        playAudio(reciter, nextS)
+                                    }
+                                }
                             }
                         }
                     }
-                }
-                setOnErrorListener { _, _, _ ->
-                    isAudioLoading = false
-                    isPlaying = false
-                    false
-                }
-                prepareAsync()
+
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        isAudioLoading = false
+                        isPlaying = false
+                    }
+                })
+                setMediaItem(MediaItem.fromUri(fileUrl))
+                prepare()
             }
 
             // Fetch verses text online
@@ -454,7 +456,7 @@ fun QuranOverlay(
         while (isPlaying && mediaPlayer != null) {
             try {
                 val mp = mediaPlayer
-                if (mp != null && mp.isPlaying && mp.duration > 0 && !isUserSeeking) {
+                if (mp != null && mp.isPlaying && mp.duration > 0L && !isUserSeeking) {
                     audioProgress = mp.currentPosition.toFloat() / mp.duration.toFloat()
                 }
             } catch (e: Exception) {
@@ -465,6 +467,23 @@ fun QuranOverlay(
     }
 
     var showTafsirDialog by remember { mutableStateOf(false) }
+    var cinematicEntryComplete by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        cinematicEntryComplete = false
+        delay(30)
+        cinematicEntryComplete = true
+    }
+    val quranEntryScale by animateFloatAsState(
+        targetValue = if (cinematicEntryComplete) 1f else 0.965f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "quran_cinematic_entry_scale"
+    )
+    val quranEntryAlpha by animateFloatAsState(
+        targetValue = if (cinematicEntryComplete) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "quran_cinematic_entry_alpha"
+    )
+
 
     // Auto-select initial reciter (Sheikh Sudais) & initial surah (Al-Baqarah/Al-Fatihah) for instant exact replica view
     LaunchedEffect(Unit) {
@@ -485,6 +504,11 @@ fun QuranOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    alpha = quranEntryAlpha
+                    scaleX = quranEntryScale
+                    scaleY = quranEntryScale
+                }
                 .background(Color(0xFF0B1728))
                 .clickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -1210,8 +1234,8 @@ fun QuranOverlay(
                                 },
                                 onValueChangeFinished = {
                                     val mp = mediaPlayer
-                                    if (mp != null && mp.duration > 0) {
-                                        val targetMs = (userSeekValue * mp.duration).toInt()
+                                    if (mp != null && mp.duration > 0L) {
+                                        val targetMs = (userSeekValue * mp.duration).toLong()
                                         mp.seekTo(targetMs)
                                         audioProgress = userSeekValue
                                     }
@@ -1264,7 +1288,7 @@ fun QuranOverlay(
                                                 mp.pause()
                                                 isPlaying = false
                                             } else {
-                                                mp.start()
+                                                mp.play()
                                                 isPlaying = true
                                             }
                                         } else {
