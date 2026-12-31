@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.data.PlaylistItem
 import com.sixtyfourtv.cloudstream.lab.LabStreamLink
 import com.sixtyfourtv.cloudstream.lab.OscarVideoPlayer
@@ -31,7 +32,8 @@ fun CloudStreamNativePlayer(
     playlist: List<PlaylistItem>,
     onClose: () -> Unit,
     onChannelSelected: ((PlaylistItem) -> Unit)? = null,
-    streamLink: LabStreamLink? = null
+    streamLink: LabStreamLink? = null,
+    modifier: Modifier = Modifier
 ) {
     val resolvedLink = streamLink ?: LabStreamLink(
         id = item.id.toString(),
@@ -49,7 +51,7 @@ fun CloudStreamNativePlayer(
         headers = emptyMap()
     )
     val currentIndex = playlist.indexOfFirst { it.id == item.id }
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
+    Column(modifier.fillMaxSize().background(Color.Black)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             OscarVideoPlayer(
                 link = resolvedLink,
@@ -61,6 +63,7 @@ fun CloudStreamNativePlayer(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
+                    .zIndex(20f)
                     .background(Color.Black.copy(alpha = 0.55f))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
