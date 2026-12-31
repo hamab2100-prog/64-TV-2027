@@ -1197,7 +1197,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                     ?: throw IllegalStateException("سجّل دخول المدير لتشغيل المحتوى.")
                 val resolved = com.example.data.SupabaseMediaCatalogRepository().resolveContent(item, token, pluginHost)
                 _isResolvingPluginLink.value = false
-                resolved.onSuccess { playable -> setNowPlaying(playable) }
+                resolved.onSuccess { (playable, streamLink) -> setNowPlaying(playable, streamLink) }
                     .onFailure { error ->
                         _pluginPlaybackError.value = "تعذر تشغيل هذا العمل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
                     }
