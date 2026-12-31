@@ -410,7 +410,10 @@ fun AdminPanelScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
+                    .then(
+                        if (activeTab == AdminSectionTab.LIVE_CHANNELS) Modifier
+                        else Modifier.verticalScroll(rememberScrollState())
+                    ),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 AnimatedContent(
