@@ -7,6 +7,7 @@ import com.fasterxml.jackson.module.kotlin.kotlinModule
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.nicehttp.Requests
+import com.lagradost.cloudstream3.syncproviders.SyncIdName
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -78,6 +79,12 @@ enum class SearchQuality {
  * CloudStream provider VPN requirement. Kept in the public package and with the
  * original enum entry names so existing CS3 bytecode can resolve its DEX references.
  */
+enum class ProviderType { MetaProvider, DirectProvider }
+
+enum class ShowStatus { Completed, Ongoing }
+
+enum class DubStatus(val id: Int) { None(-1), Dubbed(1), Subbed(0) }
+
 enum class VPNStatus {
     None,
     MightBeNeeded,
@@ -595,6 +602,8 @@ abstract class MainAPI {
     open val quickSearchTimeoutMs: Long? = null
     open val loadTimeoutMs: Long? = null
     open var supportedTypes: Set<TvType> = setOf(TvType.Movie, TvType.TvSeries, TvType.Cartoon, TvType.Anime, TvType.OVA)
+    open val supportedSyncNames: Set<SyncIdName> = emptySet()
+    open val providerType: ProviderType = ProviderType.DirectProvider
     open val vpnStatus: VPNStatus = VPNStatus.None
     open val mainPage: List<MainPageData> = listOf(MainPageData("", "", false))
     var sourcePlugin: String? = null
@@ -636,4 +645,6 @@ abstract class MainAPI {
     }
 
     open fun getVideoInterceptor(extractorLink: ExtractorLink): Interceptor? = null
+
+    open suspend fun getLoadUrl(name: SyncIdName, id: String): String? = null
 }
