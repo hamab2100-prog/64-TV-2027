@@ -62,7 +62,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val addonItems = remember(addonSections) {
         addonSections.flatMap { section ->
             (section.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
-        }.filter { it.category.equals("LIVE", true) }
+        }
     }
     val catalog = remember(items, addonItems) {
         (items.filter { it.category.equals("LIVE", true) } + addonItems)
