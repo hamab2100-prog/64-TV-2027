@@ -149,10 +149,11 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
         val miniY = with(density) { miniBounds.top.toDp() }
         val miniWidth = with(density) { miniBounds.width.toDp() }
         val miniHeight = with(density) { miniBounds.height.toDp() }
-        val playerX by animateDpAsState(if (expanded) 0.dp else miniX, tween(520, easing = FastOutSlowInEasing), label = "live_player_x")
-        val playerY by animateDpAsState(if (expanded) 0.dp else miniY, tween(520, easing = FastOutSlowInEasing), label = "live_player_y")
-        val playerWidth by animateDpAsState(if (expanded) maxWidth else miniWidth, tween(520, easing = FastOutSlowInEasing), label = "live_player_width")
-        val playerHeight by animateDpAsState(if (expanded) maxHeight else miniHeight, tween(520, easing = FastOutSlowInEasing), label = "live_player_height")
+        // Shorter transitions reduce time spent animating layout on entry-level TV boxes.
+        val playerX by animateDpAsState(if (expanded) 0.dp else miniX, tween(220, easing = FastOutSlowInEasing), label = "live_player_x")
+        val playerY by animateDpAsState(if (expanded) 0.dp else miniY, tween(220, easing = FastOutSlowInEasing), label = "live_player_y")
+        val playerWidth by animateDpAsState(if (expanded) maxWidth else miniWidth, tween(220, easing = FastOutSlowInEasing), label = "live_player_width")
+        val playerHeight by animateDpAsState(if (expanded) maxHeight else miniHeight, tween(220, easing = FastOutSlowInEasing), label = "live_player_height")
 
         Row(Modifier.fillMaxSize()) {
             // Reference layout: a vertical countries/categories rail on the left.
@@ -253,8 +254,9 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                     }
                 } else {
                     val columns = if (compact) 2 else 3
+                    val channelRows = remember(filtered, columns) { filtered.chunked(columns) }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxSize().testTag("live_channel_grid")) {
-                        items(filtered.chunked(columns), key = { row -> row.firstOrNull()?.url?.takeIf { it.isNotBlank() } ?: "empty-row-${row.hashCode()}" }) { rowItems ->
+                        items(channelRows, key = { row -> row.firstOrNull()?.url?.takeIf { it.isNotBlank() } ?: "empty-row-${row.hashCode()}" }) { rowItems ->
                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                                 rowItems.forEach { channel ->
                                     LiveChannelCard(
