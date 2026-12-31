@@ -335,7 +335,7 @@ fun LoginScreen(
                                             kotlinx.coroutines.delay(200)
                                             val cleanU = uName.trim()
                                             val cleanP = pwd.trim()
-                                            if (cleanU.contains("@")) {
+                                            if (cleanU.contains("@") || cleanU.equals("hama", ignoreCase = true)) {
                                                 val result = viewModel.loginAdmin(cleanU, cleanP)
                                                 if (result.isSuccess) {
                                                     loginMessage = "تم التحقق من حساب الإدارة وصلاحيته بنجاح."
@@ -538,19 +538,6 @@ fun LoginScreen(
                                          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                                          keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }),
                                         singleLine = true,
-                                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                        trailingIcon = {
-                                            IconButton(
-                                                onClick = { passwordVisible = !passwordVisible },
-                                                modifier = Modifier.testTag("login_password_visibility_toggle")
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                    contentDescription = if (passwordVisible) "إخفاء كلمة المرور" else "إظهار كلمة المرور",
-                                                    tint = Color.Gray
-                                                )
-                                            }
-                                        },
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedTextColor = Color.White,
                                             unfocusedTextColor = Color.White,
@@ -575,6 +562,19 @@ fun LoginScreen(
                                              keyboardController?.hide()
                                          }),
                                         singleLine = true,
+                                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                        trailingIcon = {
+                                            IconButton(
+                                                onClick = { passwordVisible = !passwordVisible },
+                                                modifier = Modifier.testTag("login_password_visibility_toggle")
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                    contentDescription = if (passwordVisible) "إخفاء كلمة المرور" else "إظهار كلمة المرور",
+                                                    tint = Color.Gray
+                                                )
+                                            }
+                                        },
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedTextColor = Color.White,
                                             unfocusedTextColor = Color.White,
@@ -600,7 +600,7 @@ fun LoginScreen(
                                             keyboardController?.hide()
                                             coroutineScope.launch {
                                                 kotlinx.coroutines.delay(200)
-                                                if (uName.contains("@")) {
+                                                if (uName.contains("@") || uName.equals("hama", ignoreCase = true)) {
                                                     val result = viewModel.loginAdmin(uName, pwd)
                                                     if (result.isSuccess) {
                                                         loginMessage = "تم التحقق من حساب الإدارة وصلاحيته بنجاح."
