@@ -729,6 +729,7 @@ fun AdminPanelScreen(
                 modifier = Modifier
                     .widthIn(min = 126.dp, max = 154.dp)
                     .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
                     .background(
                         color = AdminPalette.Surface.copy(alpha = 0.40f),
                         shape = RoundedCornerShape(16.dp)
