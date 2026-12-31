@@ -148,7 +148,7 @@ fun VideoPlayer(
     // Auto-hide controls timer (5s)
     LaunchedEffect(showControls, isPlaying, showAspectPopupMenu, showChannelsDrawer, showServerPicker) {
         if (showControls && isPlaying && !showAspectPopupMenu && !showChannelsDrawer && !showServerPicker) {
-            delay(5500)
+            delay(4200)
             showControls = false
         }
     }
@@ -619,8 +619,8 @@ fun VideoPlayer(
         // UI Controls Overlay
         AnimatedVisibility(
             visible = showControls,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(tween(durationMillis = 220)),
+            exit = fadeOut(tween(durationMillis = 180)),
             modifier = Modifier.fillMaxSize()
         ) {
             Box(
@@ -629,9 +629,9 @@ fun VideoPlayer(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.Black.copy(alpha = 0.65f),
+                                Color(0xFF0E0728).copy(alpha = 0.78f),
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.85f)
+                                Color(0xFF0E0728).copy(alpha = 0.92f)
                             )
                         )
                     )
@@ -776,8 +776,8 @@ fun VideoPlayer(
                         modifier = Modifier
                             .size(60.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
-                            .tvFocus(CircleShape)
+                            .background(Color(0xFF29204D).copy(alpha = 0.92f))
+                            .tvFocus(CircleShape, focusedBorderColor = Color(0xFF75D5F2))
                             .clickable {
                                 exoPlayer?.let { p ->
                                     if (p.isPlaying) p.pause() else p.play()
@@ -788,7 +788,7 @@ fun VideoPlayer(
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.Black,
+                            tint = Color(0xFFF5F2FF),
                             modifier = Modifier.size(36.dp)
                         )
                     }
@@ -841,9 +841,9 @@ fun VideoPlayer(
                         },
                         valueRange = 0f..maxVal,
                         colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.35f)
+                            thumbColor = Color(0xFF75D5F2),
+                            activeTrackColor = Color(0xFF75D5F2),
+                            inactiveTrackColor = Color(0xFFB8B1D0).copy(alpha = 0.30f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
