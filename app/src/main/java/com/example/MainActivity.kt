@@ -1387,6 +1387,7 @@ fun OfflineScreen(
             }
         }
     }
+    }
 
     override fun onDestroy() {
         if (com.lagradost.cloudstream3.MainActivity.activity === this) {
