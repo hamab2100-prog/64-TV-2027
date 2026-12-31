@@ -37,6 +37,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -1566,6 +1567,7 @@ private fun AddonMediaPosterCard(
     sectionTitle: String,
     onClick: () -> Unit
 ) {
+    var cardFocused by remember(item.id) { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
@@ -1573,6 +1575,8 @@ private fun AddonMediaPosterCard(
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         modifier = Modifier
             .width(136.dp)
+            .onFocusChanged { cardFocused = it.isFocused }
+            .cinematicParallaxFocus(cardFocused, scale = 1.075f, liftDp = 6f)
             .testTag("addon_item_${item.id}")
             .tvFocus(
                 shape = RoundedCornerShape(10.dp),
