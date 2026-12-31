@@ -84,11 +84,12 @@ private class SupabaseAdminCatalogClient(
 
     suspend fun syncRepository(repositoryId: String): JSONObject = withContext(Dispatchers.IO) {
         val body = JSONObject().put("repository_id", repositoryId)
+        val repositoryHttp = http.newBuilder().readTimeout(180, TimeUnit.SECONDS).build()
         val request = Request.Builder().url("$ADMIN_API_BASE/functions/v1/repository-sync")
             .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("apikey", apiKey).header("Authorization", "Bearer $accessToken")
             .header("Content-Type", "application/json").build()
-        http.newCall(request).execute().use { response ->
+        repositoryHttp.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException("فشلت مزامنة المستودع (HTTP ${response.code}).")
             JSONObject(text).also {
@@ -766,6 +767,7 @@ fun AdminAddonsScreen(
                                 discovered += result.optJSONObject("result")?.optInt("saved") ?: 0
                             }
                             reload()
+                            hasDiscoveredRepositories = true
                             status = "اكتمل فحص ${enabledRepos.size} مستودعاً. تم اكتشاف أو تحديث $discovered إضافة. تظهر الإضافات غير المعتمدة أيضاً للمراجعة."
                         } catch (e: Exception) {
                             error = e.message ?: "تعذر اكتشاف إضافات المستودعات."
