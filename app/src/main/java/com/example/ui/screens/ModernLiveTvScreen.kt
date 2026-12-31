@@ -267,7 +267,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
             ) {
                 Text(if (isArabic) "المشاهدة الآن" else "NOW PLAYING", color = LiveGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Box(
-                    Modifier.fillMaxWidth().height(if (compact) 84.dp else 112.dp)
+                    Modifier.fillMaxWidth().height(if (compact) 68.dp else 112.dp)
                         .clip(RoundedCornerShape(12.dp)).background(Color(0xFF0D0F10))
                 ) {
                     val logo = selected?.logoUrl.orEmpty()
@@ -281,7 +281,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                 )
                 Spacer(Modifier.height(2.dp))
                 Box(
-                    Modifier.fillMaxWidth().height(if (compact) 142.dp else 174.dp)
+                    Modifier.fillMaxWidth().height(if (compact) 126.dp else 174.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .background(Color.Black)
                         .border(1.dp, LiveGold.copy(alpha = .3f), RoundedCornerShape(13.dp))
