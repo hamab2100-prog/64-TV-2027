@@ -168,7 +168,14 @@ fun CinematicPlayer(
                     true
                 }
                 Key.DirectionLeft -> { controlsVisible = true; player?.seekBack(); true }
-                Key.DirectionRight -> { controlsVisible = true; player?.seekForward(); true }
+                Key.DirectionRight -> {
+                    controlsVisible = true
+                    if (errorText != null && candidateIndex < candidates.lastIndex) {
+                        candidateIndex++
+                        errorText = null
+                    } else player?.seekForward()
+                    true
+                }
                 Key.DirectionUp, Key.DirectionDown -> { controlsVisible = true; true }
                 Key.Back, Key.Escape -> { onClose(); true }
                 else -> false
