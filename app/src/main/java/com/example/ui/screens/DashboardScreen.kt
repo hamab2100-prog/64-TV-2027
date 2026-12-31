@@ -762,7 +762,9 @@ fun DashboardScreen(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() }
                     ) {}
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState())
+                    .testTag("dashboard_menu_drawer_scroll"),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -858,8 +860,6 @@ fun DashboardScreen(
                         }
                     )
                 }
-
-                Spacer(modifier = Modifier.weight(1f))
 
                 HorizontalDivider(color = AppBorder.copy(alpha = 0.7f))
 
