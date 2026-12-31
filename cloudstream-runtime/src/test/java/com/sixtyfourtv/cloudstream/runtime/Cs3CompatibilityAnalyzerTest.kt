@@ -143,7 +143,7 @@ class Cs3CompatibilityAnalyzerTest {
         assertTrue(report.requiresAppCompatActivityHost)
         assertTrue(report.optionalMissingDependencies.contains("androidx.preference:preference"))
         assertTrue(report.optionalMissingDependencies.contains("com.google.android.material:material"))
-        assertTrue(report.optionalMissingDependencies.contains("androidx.appcompat:appcompat"))
+        assertFalse(report.optionalMissingDependencies.contains("androidx.appcompat:appcompat"))
         assertTrue(report.summaryReason.contains("WebView/Cloudflare"))
     }
 
@@ -232,7 +232,7 @@ class Cs3CompatibilityAnalyzerTest {
         assertEquals(true, probe["org.jsoup:jsoup"])
         assertEquals(true, probe["com.squareup.okhttp3:okhttp"])
         assertEquals(false, probe["androidx.preference:preference"])
-        assertEquals(false, probe["androidx.appcompat:appcompat"])
+        assertEquals(true, probe["androidx.appcompat:appcompat"])
     }
 
     @Test
