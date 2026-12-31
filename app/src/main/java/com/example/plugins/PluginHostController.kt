@@ -1056,7 +1056,7 @@ class PluginHostController(private val appContext: Context) {
                 "MBC"
             Regex("""الجزائرية|الجزائر|algeria|algerie|entv|canal\s*alg[eé]rie|الشروق|النهار|البلاد|الهداف|سميرة|الأمازيغية""").containsMatchIn(text) ->
                 "القنوات الجزائرية"
-            Regex("""\b(ssc|abu\s*dhabi\s*sports?|alkass|الكأس|أبوظبي الرياضية|الرياضية)\b|قنوات رياضية|sports?""").containsMatchIn(text) ->
+            Regex("""\b(ssc|abu\s*dhabi\s*sports?|alkass)\b|الكأس|أبوظبي الرياضية|الرياضية|قنوات رياضية|sports?""").containsMatchIn(text) ->
                 "قنوات رياضية أخرى"
             Regex("""\b(arabia|arab)\b|العربية""").containsMatchIn(text) ->
                 "قنوات عربية أخرى"
