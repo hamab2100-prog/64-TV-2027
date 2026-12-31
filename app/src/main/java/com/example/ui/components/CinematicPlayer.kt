@@ -121,6 +121,7 @@ fun CinematicPlayer(
             override fun onPlaybackStateChanged(state: Int) { buffering = state == Player.STATE_BUFFERING }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 buffering = false
+                controlsVisible = true
                 errorText = friendlyStreamErrorMessage(error, candidate?.url.orEmpty())
             }
         }
