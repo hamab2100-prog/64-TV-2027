@@ -833,10 +833,15 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                  is AppScreen.Player -> {
-                                    com.example.ui.screens.PlayerScreen(
-                                        title = screen.title,
-                                        streamUrl = screen.streamUrl,
-                                        onBack = performBackNavigation
+                                    com.example.ui.components.CinematicPlayer(
+                                        item = PlaylistItem(
+                                            id = screen.streamUrl.hashCode(),
+                                            title = screen.title,
+                                            url = screen.streamUrl,
+                                            category = "MOVIE"
+                                        ),
+                                        playlist = emptyList(),
+                                        onClose = performBackNavigation
                                     )
                                 }
                             }
@@ -865,10 +870,9 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize()
                         ) {
                             lastActiveChannel?.let { activeChannel ->
-                                VideoPlayer(
+                                com.example.ui.components.CinematicPlayer(
                                     item = activeChannel,
-                                    sidebarPlaylist = completeList,
-                                    isPlayingActive = nowPlaying != null,
+                                    playlist = completeList,
                                     onChannelSelected = { nextChannel ->
                                         viewModel.setNowPlaying(nextChannel)
                                     },
