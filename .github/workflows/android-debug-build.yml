@@ -99,3 +99,5 @@ jobs:
 # Trigger a fresh validation build from the merged main branch.
 
 # Revalidate reference-style Live TV layout changes.
+
+# Ensure the latest player-quality and touch-interaction commits are validated together.
