@@ -13,6 +13,9 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.SubtitleFile
+import com.lagradost.cloudstream3.AudioFile
+import com.lagradost.cloudstream3.plugins.BasePlugin
+import com.lagradost.cloudstream3.utils.ExtractorApi
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.VPNStatus
 import com.lagradost.cloudstream3.fixUrl
@@ -93,6 +96,56 @@ class CloudStreamAbiCompatibilityTest {
         APIHolder.unregisterByPlugin("abi-test-plugin")
         assertFalse(APIHolder.allProviders.withLock { provider in APIHolder.allProviders })
         assertFalse(APIHolder.apis.withLock { provider in APIHolder.apis })
+    }
+
+    @Test
+    fun verifyExtractorAndBasePluginCompatibilityDescriptors() {
+        val base = BasePlugin::class.java
+        assertEquals(String::class.java, base.getMethod("getFilename").returnType)
+        assertEquals(String::class.java, base.getMethod("get__filename").returnType)
+        assertEquals(Void.TYPE, base.getMethod("set__filename", String::class.java).returnType)
+        base.getMethod("registerMainAPI", MainAPI::class.java)
+        base.getMethod("registerExtractorAPI", ExtractorApi::class.java)
+
+        val extractor = ExtractorApi::class.java
+        extractor.getMethod(
+            "getUrl",
+            String::class.java,
+            String::class.java,
+            Continuation::class.java
+        )
+        extractor.getMethod(
+            "getUrl",
+            String::class.java,
+            String::class.java,
+            Function1::class.java,
+            Function1::class.java,
+            Continuation::class.java
+        )
+        extractor.getMethod(
+            "getSafeUrl",
+            String::class.java,
+            String::class.java,
+            Function1::class.java,
+            Function1::class.java,
+            Continuation::class.java
+        )
+        extractor.getMethod("getExtractorUrl", String::class.java)
+
+        val link = ExtractorLink::class.java
+        link.getConstructor(
+            String::class.java,
+            String::class.java,
+            String::class.java,
+            String::class.java,
+            Int::class.javaPrimitiveType,
+            Map::class.java,
+            String::class.java,
+            ExtractorLinkType::class.java,
+            List::class.java
+        )
+        assertEquals(List::class.java, link.getMethod("getAudioTracks").returnType)
+        assertNotNull(AudioFile("https://audio.example.invalid/aac"))
     }
 
     @Test
