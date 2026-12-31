@@ -227,7 +227,7 @@ fun OscarVideoPlayer(
                 view.player = exoPlayer
             }
             view.resizeMode = resizeMode
-            view.setControllerVisibilityListener { visibility -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) }
+            view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility: Int -> currentOnControllerVisibilityChanged.value(visibility == android.view.View.VISIBLE) })
         },
         modifier = modifier
     )
