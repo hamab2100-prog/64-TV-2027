@@ -1049,20 +1049,38 @@ class PluginHostController(private val appContext: Context) {
 
     private fun inferLiveChannelBundle(title: String, sourceCategory: String): String {
         val text = "$title $sourceCategory".trim().lowercase()
+        val source = sourceCategory.trim()
+        val isGenericSourceCategory = source.isBlank() ||
+            source.equals("default", true) ||
+            source.equals("القنوات المباشرة", true) ||
+            source.equals("live", true) ||
+            source.equals("channels", true)
+
         return when {
-            Regex("""\bbein(?:\s*[-._]?\s*sports?)?\b|beinsports|بي\s*إن|بين\s*سبورت""").containsMatchIn(text) ->
+            Regex("""\\bbein(?:\\s*[-._]?\\s*sports?)?\\b|beinsports|بي\\s*إن|بين\\s*سبورت""").containsMatchIn(text) ->
                 "beIN SPORTS"
-            Regex("""\bmbc(?:\s*\d+)?\b|إم\s*بي\s*سي|ام\s*بي\s*سي""").containsMatchIn(text) ->
+            Regex("""\\bmbc(?:\\s*[-._]?\\s*\\d+)?\\b|إم\\s*بي\\s*سي|ام\\s*بي\\s*سي""").containsMatchIn(text) ->
                 "MBC"
-            Regex("""الجزائرية|الجزائر|algeria|algerie|entv|canal\s*alg[eé]rie|الشروق|النهار|البلاد|الهداف|سميرة|الأمازيغية""").containsMatchIn(text) ->
+            Regex("""\\bssc(?:\\s*sports?)?(?:\\s*\\d+)?\\b|اس\\s*اس\\s*سي""").containsMatchIn(text) ->
+                "SSC SPORTS"
+            Regex("""\\babu\\s*dhabi\\s*sports?\\b|أبوظبي الرياضية|ابوظبي الرياضية""").containsMatchIn(text) ->
+                "أبوظبي الرياضية"
+            Regex("""\\balkass\\b|الكأس الرياضية|قنوات الكأس""").containsMatchIn(text) ->
+                "قنوات الكأس"
+            Regex("""\\bdubai\\s*sports?\\b|دبي الرياضية""").containsMatchIn(text) ->
+                "دبي الرياضية"
+            Regex("""الجزائرية|الجزائر|algeria|algerie|entv|eptv|canal\\s*alg[eé]rie|الشروق|النهار|البلاد|الهداف|سميرة|الأمازيغية|الأمازيغية""").containsMatchIn(text) ->
                 "القنوات الجزائرية"
-            Regex("""\b(ssc|abu\s*dhabi\s*sports?|alkass)\b|الكأس|أبوظبي الرياضية|الرياضية|قنوات رياضية|sports?""").containsMatchIn(text) ->
-                "قنوات رياضية أخرى"
-            Regex("""\b(arabia|arab)\b|العربية""").containsMatchIn(text) ->
-                "قنوات عربية أخرى"
-            sourceCategory.isBlank() || sourceCategory.equals("default", true) ->
-                "قنوات أخرى"
-            else -> sourceCategory.trim()
+            Regex("""\\brotana\\b|روتانا""").containsMatchIn(text) ->
+                "روتانا"
+            Regex("""\\bosn\\b""").containsMatchIn(text) ->
+                "OSN"
+            Regex("""\\b(cartoon network|spacetoon|mbc3|jeem|majid kids)\\b|سبيستون|كرتون نتورك|ماجد أطفال|جيم أطفال""").containsMatchIn(text) ->
+                "قنوات الأطفال"
+            Regex("""\\b(aljazeera|alarabiya|sky news arabia|bbc arabic)\\b|الجزيرة|العربية|سكاي نيوز عربية|بي بي سي عربي""").containsMatchIn(text) ->
+                "قنوات الأخبار"
+            isGenericSourceCategory -> "قنوات أخرى"
+            else -> source
         }
     }
 
