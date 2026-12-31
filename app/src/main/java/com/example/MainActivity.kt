@@ -383,6 +383,12 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                // Load enabled CS3 plugins once at app startup so Movies/Series are not
+                // dependent on visiting Admin Room or manually refreshing a shelf.
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    viewModel.loadSelectedContentOnce(forceRefresh = false).join()
+                }
+
                 // Automatically synchronize navigation flow with login status securely
                 androidx.compose.runtime.LaunchedEffect(isUserLoggedIn, isAdminAuthenticated, activeUsername) {
                     if (isUserLoggedIn) {
