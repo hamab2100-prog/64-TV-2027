@@ -55,6 +55,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val activeGroup by viewModel.currentGroup.collectAsState()
     val addonSections by viewModel.liveAddonSections.collectAsState()
     val language by viewModel.language.collectAsState()
+    val fullScreenPlaying by viewModel.nowPlaying.collectAsState()
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<PlaylistItem?>(null) }
     val isArabic = language == "ar"
@@ -181,10 +182,16 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                         Text(if (isArabic) "المشاهدة الآن" else "NOW PLAYING", color = LiveGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text(selected?.title ?: if (isArabic) "اختر قناة للمعاينة" else "Select a channel", color = LiveText, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(13.dp)).background(Color.Black).testTag("live_mini_player")) {
-                            selected?.let { item ->
-                                CloudStreamNativePlayer(item = item, playlist = filtered, onClose = { selected = null }, onChannelSelected = { selected = it })
-                            } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Tv, null, tint = LiveMuted, modifier = Modifier.size(42.dp))
+                            if (fullScreenPlaying == null) {
+                                selected?.let { item ->
+                                    CloudStreamNativePlayer(item = item, playlist = filtered, onClose = { selected = null }, onChannelSelected = { selected = it })
+                                } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Tv, null, tint = LiveMuted, modifier = Modifier.size(42.dp))
+                                }
+                            } else {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(if (isArabic) "المشغّل الكامل نشط" else "Full player is active", color = LiveMuted, fontSize = 11.sp)
+                                }
                             }
                         }
                         Text(selected?.groupName?.ifBlank { if (isArabic) "بث مباشر" else "Live channel" } ?: "", color = LiveMuted, fontSize = 11.sp, maxLines = 1)
