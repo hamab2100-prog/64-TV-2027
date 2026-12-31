@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import com.example.ui.components.LiveTvThreeColumnView
 import com.example.ui.components.cinematicParallaxFocus
 import com.example.data.RenderMediaItem
 import com.example.ui.components.OnScreenVirtualKeyboard
