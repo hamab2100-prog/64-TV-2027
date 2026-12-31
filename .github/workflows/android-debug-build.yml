@@ -15,6 +15,7 @@ on:
       - 'settings.gradle.kts'
       - 'app/**'
       - 'cloudstream-runtime/**'
+      - 'CloudStreamPluginLab/**'
   pull_request:
     branches: [main, feature/central-selected-content]
     paths:
@@ -98,3 +99,9 @@ jobs:
 # Trigger a fresh validation build from the merged main branch.
 
 # Revalidate reference-style Live TV layout changes.
+
+# Ensure the latest player-quality and touch-interaction commits are validated together.
+
+# Validate player toolbar, server switching, display modes, and admin channel visibility.
+
+# Final validation after all requested player and channel-visibility repairs.

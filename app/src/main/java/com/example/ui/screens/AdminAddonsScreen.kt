@@ -26,6 +26,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import com.example.ui.theme.tvFocus
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -131,10 +134,18 @@ fun AdminAddonsScreen(
 
     suspend fun reload() {
         val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
-        val reposJson = api.adminAction("repositories.list").optJSONArray("data") ?: JSONArray()
-        val addonJson = api.adminAction("addons.list").optJSONArray("data") ?: JSONArray()
-        val channelJson = api.adminAction("live_channels.list").optJSONArray("data") ?: JSONArray()
-        val categoryJson = api.adminAction("categories.list").optJSONArray("data") ?: JSONArray()
+        // Fetch independent admin datasets concurrently rather than serializing four network round trips.
+        val (reposResult, addonsResult, channelsResult, categoriesResult) = coroutineScope {
+            val repos = async { api.adminAction("repositories.list") }
+            val installedAddons = async { api.adminAction("addons.list") }
+            val channels = async { api.adminAction("live_channels.list") }
+            val categories = async { api.adminAction("categories.list") }
+            listOf(repos, installedAddons, channels, categories).awaitAll()
+        }
+        val reposJson = reposResult.optJSONArray("data") ?: JSONArray()
+        val addonJson = addonsResult.optJSONArray("data") ?: JSONArray()
+        val channelJson = channelsResult.optJSONArray("data") ?: JSONArray()
+        val categoryJson = categoriesResult.optJSONArray("data") ?: JSONArray()
         repositories = buildList {
             for (i in 0 until reposJson.length()) {
                 val x = reposJson.optJSONObject(i) ?: continue
@@ -180,12 +191,12 @@ fun AdminAddonsScreen(
         isLoading = true
         error = null
         try {
+            // Display the latest saved catalog immediately after the parallel read completes.
             reload()
-            // Older saved repositories may never have been synced. Import them once on entry,
-            // then reload the saved add-ons so the manager immediately reflects the database.
+            isLoading = false
+
+            // First-time repository imports run in parallel after the catalog is visible.
             val api = client ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
-            // Auto-import only the two repositories explicitly selected for this build.
-            // NetMirror remains untouched until its internal categories are reviewed and approved.
             val selectedRepositoryIds = setOf(
                 "cc47d597-6536-4cd6-8f12-23efd49b1eb0",
                 "d27156f4-48b1-4273-a06f-8681a92a4f67"
@@ -193,25 +204,31 @@ fun AdminAddonsScreen(
             val neverSynced = repositories.filter {
                 it.enabled && it.lastSyncedAt.isBlank() && it.id in selectedRepositoryIds
             }
-            var autoSaved = 0
-            for (repository in neverSynced) {
-                try {
-                    val result = api.syncRepository(repository.id)
-                    autoSaved += result.optJSONObject("result")?.optInt("saved") ?: 0
-                } catch (syncError: Exception) {
-                    com.example.util.AppDiagnostics.report(
-                        eventType = "repository_sync_failed",
-                        severity = "error",
-                        screen = "AdminAddons",
-                        message = "Initial repository sync failed for ${repository.name}: ${syncError.message.orEmpty()}",
-                        throwable = syncError
-                    )
-                    if (error == null) error = "تعذرت مزامنة ${repository.name}: ${syncError.message.orEmpty()}"
-                }
-            }
             if (neverSynced.isNotEmpty()) {
-                reload()
-                if (autoSaved > 0) status = "تمت المزامنة التلقائية وحفظ $autoSaved إضافة. راجع حالة الاعتماد والتفعيل."
+                val results = coroutineScope {
+                    neverSynced.map { repository ->
+                        async { repository to runCatching { api.syncRepository(repository.id) } }
+                    }.awaitAll()
+                }
+                var autoSaved = 0
+                results.forEach { (repository, outcome) ->
+                    outcome.onSuccess { result ->
+                        autoSaved += result.optJSONObject("result")?.optInt("saved") ?: 0
+                    }.onFailure { syncError ->
+                        com.example.util.AppDiagnostics.report(
+                            eventType = "repository_sync_failed",
+                            severity = "error",
+                            screen = "AdminAddons",
+                            message = "Initial repository sync failed for ${repository.name}: ${syncError.message.orEmpty()}",
+                            throwable = syncError
+                        )
+                        if (error == null) error = "تعذرت مزامنة ${repository.name}: ${syncError.message.orEmpty()}"
+                    }
+                }
+                if (autoSaved > 0) {
+                    reload()
+                    status = "تمت المزامنة التلقائية وحفظ $autoSaved إضافة. راجع حالة الاعتماد والتفعيل."
+                }
             }
         } catch (e: Exception) {
             error = e.message ?: "تعذر تحميل بيانات Supabase"
@@ -222,8 +239,9 @@ fun AdminAddonsScreen(
                 message = error.orEmpty(),
                 throwable = e
             )
+        } finally {
+            isLoading = false
         }
-        isLoading = false
     }
 
     Column(Modifier.fillMaxSize().background(AdminPalette.Background).verticalScroll(rememberScrollState()).padding(14.dp),

@@ -371,11 +371,8 @@ class MainActivity : ComponentActivity() {
                 var navigationStack by remember {
                     mutableStateOf<List<AppScreen>>(
                         if (isUserLoggedIn) {
-                            if (isAdminAuthenticated) {
-                                listOf(AppScreen.Dashboard, AppScreen.AdminPanel)
-                            } else {
-                                listOf(AppScreen.Dashboard)
-                            }
+                            // Administrators always resume at the public home screen.
+                            listOf(AppScreen.Dashboard)
                         } else {
                             listOf(AppScreen.Login)
                         }
@@ -401,8 +398,9 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.runtime.LaunchedEffect(isUserLoggedIn, isAdminAuthenticated, activeUsername) {
                     if (isUserLoggedIn) {
                         if (isAdminAuthenticated) {
-                            if (!navigationStack.contains(AppScreen.AdminPanel)) {
-                                navigationStack = listOf(AppScreen.Dashboard, AppScreen.AdminPanel)
+                            // Authentication grants access but never auto-opens the Admin Room.
+                            if (navigationStack.isEmpty() || navigationStack.all { it is AppScreen.Login }) {
+                                navigationStack = listOf(AppScreen.Dashboard)
                             }
                         } else {
                             if (navigationStack.size == 1 && navigationStack.first() is AppScreen.Login) {
@@ -469,9 +467,6 @@ class MainActivity : ComponentActivity() {
                                 navigationStack = listOf(AppScreen.Dashboard)
                             } else {
                                 navigationStack = navigationStack.dropLast(1)
-                            }
-                            if (currentTop is AppScreen.AdminPanel) {
-                                viewModel.refreshAllActiveAddons()
                             }
                         }
                     }
@@ -684,6 +679,9 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onNavigateToLogin = {
                                             navigationStack = navigationStack + AppScreen.Login
+                                        },
+                                        onOpenAdminRoom = {
+                                            navigationStack = navigationStack + AppScreen.AdminPanel
                                         },
                                         onOpenMediaDetails = { media ->
                                             navigationStack = navigationStack + AppScreen.MediaDetails(media)

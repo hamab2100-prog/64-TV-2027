@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.example.ui.screens
 
 import kotlinx.coroutines.CancellationException
@@ -6,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +16,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,7 +49,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +68,7 @@ import com.example.data.MediaModel
 import com.example.data.PlaylistItem
 
 private val DarkBackgroundColor = Color(0xFF0E0728)
-private val MediaAccent = Color(0xFF65C8E8)
+private val MediaAccent = Color(0xFF8065D8)
 
 @Composable
 fun MediaHomeScreen(
@@ -363,7 +372,7 @@ fun MediaHomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Extension,
                                     contentDescription = null,
-                                    tint = Color(0xFF75D5F2),
+                                    tint = Color(0xFF8065D8),
                                     modifier = Modifier.size(52.dp)
                                 )
                                 Text(
@@ -1147,6 +1156,7 @@ fun CategoryRowWidget(
     items: List<MediaModel>,
     onItemClick: (MediaModel) -> Unit
 ) {
+    var viewportCenterX by remember { mutableFloatStateOf(0f) }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
@@ -1157,11 +1167,14 @@ fun CategoryRowWidget(
         )
 
         LazyRow(
+            modifier = Modifier
+                .onGloballyPositioned { viewportCenterX = it.boundsInWindow().center.x }
+                .focusGroup(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             items(items, key = { it.id }) { item ->
-                MovieCardItem(media = item, onClick = { onItemClick(item) })
+                MovieCardItem(media = item, isCarousel = true, carouselCenterX = viewportCenterX, onClick = { onItemClick(item) })
             }
         }
     }
@@ -1171,25 +1184,63 @@ fun CategoryRowWidget(
 fun MovieCardItem(
     media: MediaModel,
     modifier: Modifier = Modifier.width(135.dp),
+    isCarousel: Boolean = false,
+    carouselCenterX: Float = 0f,
     onClick: () -> Unit
 ) {
-    var cinematicFocused by remember(media.id) { mutableStateOf(false) }
+    val configuration = LocalConfiguration.current
+    val localDensity = androidx.compose.ui.platform.LocalDensity.current
+    var carouselProximity by remember(media.id) { mutableFloatStateOf(0f) }
+    val interactionSource = remember(media.id) { MutableInteractionSource() }
+    val bringIntoViewRequester = remember(media.id) { BringIntoViewRequester() }
+    val focusScrollScope = rememberCoroutineScope()
+    val pressed by interactionSource.collectIsPressedAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
+    val cinematicActive = pressed || focused
+    val posterScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = (if (isCarousel) 1f + carouselProximity * 0.09f else 1f) + if (cinematicActive) 0.09f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 105, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "poster_touch_lift"
+    )
+    val posterLift by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = (if (isCarousel) -7f * carouselProximity else 0f) + if (cinematicActive) -7f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 190, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "poster_touch_elevation"
+    )
     Column(modifier = modifier) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .onFocusChanged { cinematicFocused = it.isFocused }
-                .cinematicParallaxFocus(cinematicFocused, scale = 1.09f, liftDp = 7f)
+                .onGloballyPositioned { coordinates ->
+                    if (isCarousel) {
+                        val bounds = coordinates.boundsInWindow()
+                        val centerX = bounds.center.x
+                        val influenceRadius = (bounds.width * 1.55f).coerceAtLeast(1f)
+                        carouselProximity = if (carouselCenterX > 0f) (1f - kotlin.math.abs(centerX - carouselCenterX) / influenceRadius).coerceIn(0f, 1f) else 0f
+                    } else {
+                        carouselProximity = 0f
+                    }
+                }
+                .graphicsLayer {
+                    scaleX = posterScale
+                    scaleY = posterScale
+                    translationY = posterLift * density
+                }
+                .zIndex(if (cinematicActive || carouselProximity > 0.05f) 2f else 0f)
+                .bringIntoViewRequester(bringIntoViewRequester)
+                .onFocusChanged { state ->
+                    if (state.isFocused) focusScrollScope.launch { bringIntoViewRequester.bringIntoView() }
+                }
                 .tvFocus(
                     shape = RoundedCornerShape(10.dp),
-                    scaleFactor = 1.09f,
+                    scaleFactor = 1.045f,
                     focusedBorderColor = Color(0xFF75D5F2),
                     focusedBorderWidth = 2.dp,
-                    elevationDp = 14.dp
+                    elevationDp = 6.dp
                 )
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = ripple(bounded = true, color = Color.White)
                 ) { onClick() },
             shape = RoundedCornerShape(10.dp),

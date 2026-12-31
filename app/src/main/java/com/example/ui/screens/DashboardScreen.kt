@@ -47,6 +47,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudSync
@@ -166,9 +167,11 @@ fun DashboardScreen(
     onNavigateToCategory: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToLogin: () -> Unit,
+    onOpenAdminRoom: () -> Unit = {},
     onOpenMediaDetails: (MediaModel) -> Unit = {}
 ) {
     SideEffect { com.example.util.AppDiagnostics.setCurrentScreen("Dashboard") }
+    val isAdminAuthenticated by viewModel.isAdminAuthenticated.collectAsState()
     val currentLang by viewModel.language.collectAsState()
     val currentCategory by viewModel.currentCategory.collectAsState()
     val isSearchActive by viewModel.isSearchActive.collectAsState()
@@ -844,6 +847,17 @@ fun DashboardScreen(
                         onNavigateToSettings()
                     }
                 )
+                if (isAdminAuthenticated) {
+                    DrawerMenuItem(
+                        icon = Icons.Default.AdminPanelSettings,
+                        label = if (isArabic) "الدخول إلى غرفة المدير" else "Open Admin Room",
+                        tag = "open_admin_room_btn",
+                        onClick = {
+                            showMenuDrawer = false
+                            onOpenAdminRoom()
+                        }
+                    )
+                }
 
                 Spacer(modifier = Modifier.weight(1f))
 

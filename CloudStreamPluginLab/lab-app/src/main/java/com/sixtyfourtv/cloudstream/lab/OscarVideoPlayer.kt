@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -38,10 +39,13 @@ fun OscarVideoPlayer(
     link: LabStreamLink,
     retryNonce: Int,
     onStateChanged: (PlaybackPhase, String?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedVideoHeight: Int? = null,
+    onAvailableVideoHeights: (List<Int>) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnAvailableVideoHeights = rememberUpdatedState(onAvailableVideoHeights)
 
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -58,6 +62,17 @@ fun OscarVideoPlayer(
                     Player.STATE_ENDED -> onStateChanged(PlaybackPhase.ENDED, null)
                     Player.STATE_IDLE -> Unit
                 }
+            }
+
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                val heights = tracks.groups.asSequence()
+                    .filter { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }
+                    .flatMap { group -> (0 until group.length).asSequence().filter { group.isTrackSupported(it) }.map { group.getTrackFormat(it).height } }
+                    .filter { it > 0 }
+                    .distinct()
+                    .sortedDescending()
+                    .toList()
+                currentOnAvailableVideoHeights.value(heights)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -80,6 +95,12 @@ fun OscarVideoPlayer(
             exoPlayer.removeListener(listener)
             exoPlayer.release()
         }
+    }
+
+    LaunchedEffect(selectedVideoHeight) {
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(Int.MAX_VALUE, selectedVideoHeight ?: Int.MAX_VALUE)
+            .build()
     }
 
     LaunchedEffect(link.url, link.headers, link.referer, retryNonce) {

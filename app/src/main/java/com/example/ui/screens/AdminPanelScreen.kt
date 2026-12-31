@@ -94,6 +94,8 @@ fun AdminPanelScreen(
     val pluginStatusMessage by viewModel.pluginStatusMessage.collectAsState()
     val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
     val liveAddonSections by viewModel.liveAddonSections.collectAsState()
+    val isSupabaseLiveLoading by viewModel.isSupabaseLiveLoading.collectAsState()
+    val supabaseLiveError by viewModel.supabaseLiveError.collectAsState()
     val managedLiveChannels by produceState(
         initialValue = emptyList<com.example.data.PlaylistItem>(),
         supabaseLiveChannels,
@@ -183,8 +185,11 @@ fun AdminPanelScreen(
         }
     }
 
+    // One back action always leaves the Admin Room, regardless of the selected admin section.
     BackHandler(enabled = !showAddonsScreen) {
-        if (activeTab != null) activeTab = null else onBack()
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        onBack()
     }
 
     if (!isUserAdmin) {
@@ -326,7 +331,7 @@ fun AdminPanelScreen(
                     onClick = {
                         focusManager.clearFocus()
                         keyboardController?.hide()
-                        if (activeTab != null) activeTab = null else onBack()
+                        onBack()
                     },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
@@ -697,8 +702,11 @@ fun AdminPanelScreen(
 
                     AdminSectionTab.LIVE_CHANNELS -> {
                         AdminLiveChannelsSection(
-                            channels = managedLiveChannels,
-                            isBusy = pluginBusy || isSyncingLiveCatalog
+                            adminAccessToken = viewModel.adminAccessToken(),
+                            isSyncingLiveCatalog = isSyncingLiveCatalog,
+                            syncMessage = liveCatalogSyncMessage,
+                            onSyncPluginsToSupabase = { viewModel.syncInstalledLivePluginsToSupabase() },
+                            onNavigatePlugins = { activeTab = AdminSectionTab.PLUGIN_LINKS }
                         )
                     }
 
@@ -729,11 +737,15 @@ fun AdminPanelScreen(
                 modifier = Modifier
                     .widthIn(min = 126.dp, max = 154.dp)
                     .fillMaxHeight()
+                    // The section rail can contain more entries than a landscape TV viewport.
+                    // Keep the navigation itself vertically scrollable instead of clipping its tail.
+                    .verticalScroll(rememberScrollState())
                     .background(
                         color = AdminPalette.Surface.copy(alpha = 0.40f),
                         shape = RoundedCornerShape(16.dp)
                     )
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                    .padding(horizontal = 6.dp, vertical = 8.dp)
+                    .testTag("admin_section_navigation_scroll"),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 AdminSectionTab.entries.forEach { tab ->

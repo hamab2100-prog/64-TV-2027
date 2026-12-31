@@ -312,7 +312,10 @@ class MultiPluginManager(
         var hadAnyCache = false
         for (section in PluginSectionKey.entries) {
             val env = cacheStore.read(record.pluginId, section, expectedSha256 = record.sha256.ifBlank { null })
-            if (env != null && env.items.isNotEmpty()) {
+            // Only expose a cached catalog when its previous sync reached the end.
+            // Page-1-only cache snapshots (commonly 30 items) are intentionally withheld;
+            // otherwise users see a misleading partial catalog until background paging finishes.
+            if (env != null && env.items.isNotEmpty() && env.syncComplete) {
                 hadAnyCache = true
                 env.items.forEach { item ->
                     if (item.apiName.isNotBlank() && item.itemUrl.isNotBlank()) {
@@ -544,18 +547,13 @@ class MultiPluginManager(
                 val page1CompleteMs = System.currentTimeMillis() - syncStartMs
                 val page1Count = sectionBuckets.values.sumOf { it.size }
                 if (page1Count > 0) {
-                    val page1Snapshots = buildSectionSnapshots(
-                        record = record,
-                        buckets = sectionBuckets,
-                        pages = sectionPages,
-                        stage = if (remainingCursors.isNotEmpty()) PluginLoadStage.PAGE_1_READY else PluginLoadStage.READY,
-                        syncComplete = remainingCursors.isEmpty()
-                    )
+                    // Do not publish page 1 as the user-visible catalog. Providers often
+                    // return exactly 30 items per page; publish only after all hasNext pages
+                    // have been fetched so extraction and Live TV see one complete snapshot.
                     runtimeDetectedSections.addAll(sectionBuckets.keys)
                     updateState(record) { prev ->
                         prev.copy(
                             stage = if (remainingCursors.isNotEmpty()) PluginLoadStage.SYNCING_REMAINING else PluginLoadStage.READY,
-                            sections = mergeSnapshotsPreservingFallback(prev.sections, page1Snapshots),
                             detectedSections = runtimeDetectedSections.toSet(),
                             errorMessage = null,
                             telemetry = prev.telemetry.copy(
@@ -570,71 +568,100 @@ class MultiPluginManager(
                             lastUpdatedAtMs = System.currentTimeMillis()
                         )
                     }
-                    _catalogVersion.update { it + 1 }
                 }
 
-                // Step 4: Fetch pages 2..maxPagesPerSection with strict infinite-loop guards.
-                for (cursor in remainingCursors) {
-                    if (!cursor.hasNextAfterPage1) continue
-                    var page = 2
-                    var stopped = false
-                    while (page <= maxPagesPerSection && !stopped) {
-                        try {
-                            val resp = cursor.api.getMainPage(page, cursor.request)
-                            if (resp == null) {
-                                stopReasons.add("null_response")
-                                stopped = true
-                                continue
-                            }
-                            // A page containing only overlapping/duplicate entries is not proof
-                            // that the provider has reached its end. Some CS3 providers overlap
-                            // adjacent pages; later pages can still contain new channels.
-                            // The hard maxPagesPerSection bound below is the loop safety guard.
-                            ingestHomePageResponse(
-                                record = record,
-                                api = cursor.api,
-                                fallbackSection = cursor.defaultSection,
-                                response = resp,
-                                addItem = ::addItem
-                            )
-                            val touchedSections = resp.items
-                                .flatMap { list ->
-                                    list.list.map { classifyItemSection(it, cursor.defaultSection) }
+                // Step 4: Fetch independent category/provider cursors concurrently.
+                // Each cursor still requests its own pages sequentially to preserve provider paging semantics.
+                data class PageFetchBatch(
+                    val cursor: PageCursor,
+                    val pages: List<Pair<Int, com.lagradost.cloudstream3.HomePageResponse>>,
+                    val failureDetail: String?,
+                    val failurePage: Int?,
+                    val stopReason: String?,
+                    val maxPagesReached: Boolean
+                )
+                val pageFetchSemaphore = Semaphore(3)
+                val providerPageMutexes = ConcurrentHashMap<MainAPI, Mutex>()
+                val pageBatches = coroutineScope {
+                    remainingCursors.filter { it.hasNextAfterPage1 }.map { cursor ->
+                        async {
+                            pageFetchSemaphore.withPermit {
+                                val fetchedPages = mutableListOf<Pair<Int, com.lagradost.cloudstream3.HomePageResponse>>()
+                                var page = 2
+                                var stopped = false
+                                var failureDetail: String? = null
+                                var failurePage: Int? = null
+                                var stopReason: String? = null
+                                while (page <= maxPagesPerSection && !stopped) {
+                                    try {
+                                        val providerMutex = providerPageMutexes.computeIfAbsent(cursor.api) { Mutex() }
+                                        val response = providerMutex.withLock { cursor.api.getMainPage(page, cursor.request) }
+                                        if (response == null) {
+                                            stopReason = "null_response"
+                                            stopped = true
+                                        } else {
+                                            fetchedPages.add(page to response)
+                                            if (!response.hasNext) {
+                                                stopReason = "hasNext=false"
+                                                stopped = true
+                                            } else {
+                                                page++
+                                            }
+                                        }
+                                    } catch (ce: CancellationException) {
+                                        throw ce
+                                    } catch (e: Exception) {
+                                        failurePage = page
+                                        stopReason = "page_error"
+                                        failureDetail = "PAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
+                                        stopped = true
+                                    } catch (e: LinkageError) {
+                                        failurePage = page
+                                        stopReason = "linkage_error"
+                                        failureDetail = "PAGE_LINKAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
+                                        stopped = true
+                                    }
                                 }
-                                .toSet()
-                                .ifEmpty { setOf(cursor.defaultSection) }
-                            touchedSections.forEach { sec ->
-                                sectionPages[sec] = (sectionPages[sec] ?: 0) + 1
+                                PageFetchBatch(
+                                    cursor = cursor,
+                                    pages = fetchedPages,
+                                    failureDetail = failureDetail,
+                                    failurePage = failurePage,
+                                    stopReason = stopReason,
+                                    maxPagesReached = !stopped && page > maxPagesPerSection
+                                )
                             }
+                        }
+                    }.awaitAll()
+                }
 
-                            when {
-                                !resp.hasNext -> {
-                                    stopReasons.add("hasNext=false")
-                                    stopped = true
-                                }
-                                else -> page++
+                // Merge results in deterministic cursor/page order; shared catalog maps remain single-writer.
+                pageBatches.forEach { batch ->
+                    batch.pages.forEach { (_, response) ->
+                        ingestHomePageResponse(
+                            record = record,
+                            api = batch.cursor.api,
+                            fallbackSection = batch.cursor.defaultSection,
+                            response = response,
+                            addItem = ::addItem
+                        )
+                        val touchedSections = response.items
+                            .flatMap { list ->
+                                list.list.map { classifyItemSection(it, batch.cursor.defaultSection) }
                             }
-                        } catch (ce: CancellationException) {
-                            throw ce
-                        } catch (e: Exception) {
-                            partialErrors++
-                            stopReasons.add("page_error")
-                            stopped = true
-                            val detail = "PAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
-                            failureDetails.add(detail)
-                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
-                        } catch (e: LinkageError) {
-                            partialErrors++
-                            stopReasons.add("linkage_error")
-                            stopped = true
-                            val detail = "PAGE_LINKAGE=$page provider=${cursor.api.name} category=${cursor.request.name}: ${describeFailure(e)}"
-                            failureDetails.add(detail)
-                            log("$SYNC_TAG plugin=${record.pluginId} $detail")
+                            .toSet()
+                            .ifEmpty { setOf(batch.cursor.defaultSection) }
+                        touchedSections.forEach { section ->
+                            sectionPages[section] = (sectionPages[section] ?: 0) + 1
                         }
                     }
-                    if (!stopped && page > maxPagesPerSection) {
-                        stopReasons.add("max_pages_reached")
+                    batch.stopReason?.let { stopReasons.add(it) }
+                    if (batch.failureDetail != null) {
+                        partialErrors++
+                        failureDetails.add(batch.failureDetail)
+                        log("$SYNC_TAG plugin=${record.pluginId} ${batch.failureDetail}")
                     }
+                    if (batch.maxPagesReached) stopReasons.add("max_pages_reached")
                 }
 
                 val finalCount = sectionBuckets.values.sumOf { it.size }
@@ -673,7 +700,14 @@ class MultiPluginManager(
                 // A partial refresh must not replace a previously complete catalog with only
                 // the subset fetched before one provider/page failed.
                 val snapshotsToPersist = if (partialErrors > 0) {
-                    mergeSnapshotsPreservingPartial(previousSnapshots, finalSnapshots)
+                    // A partial refresh may be merged only with a previously complete cache.
+                    // Never publish a first-run subset (for example the first 30 channels)
+                    // as if it were the full catalog when a later page failed.
+                    if (previousSnapshots.isNotEmpty()) {
+                        mergeSnapshotsPreservingPartial(previousSnapshots, finalSnapshots)
+                    } else {
+                        emptyMap()
+                    }
                 } else {
                     finalSnapshots
                 }
@@ -698,8 +732,8 @@ class MultiPluginManager(
                 updateState(record) { prev ->
                     val merged = if (snapshotsToPersist.isNotEmpty()) snapshotsToPersist else prev.sections
                     prev.copy(
-                        stage = if (finalCount == 0 && partialErrors > 0) PluginLoadStage.ERROR else PluginLoadStage.READY,
-                        sections = merged,
+                        stage = if (partialErrors > 0 && previousSnapshots.isEmpty()) PluginLoadStage.ERROR else PluginLoadStage.READY,
+                        sections = if (partialErrors > 0 && previousSnapshots.isEmpty()) prev.sections else merged,
                         detectedSections = runtimeDetectedSections.toSet(),
                         errorMessage = if (partialErrors > 0) {
                             buildDiagnosticReport(record, failureDetails, partialErrors, stopReasons)
