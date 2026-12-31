@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -274,7 +275,11 @@ fun LiveTvThreeColumnView(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0E0728))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(CinemaBackground, CinemaSurface, CinemaBackground)
+                )
+            )
             .padding(
                 horizontal = if (isFullscreenPlayer) 0.dp else 12.dp,
                 vertical = if (isFullscreenPlayer) 0.dp else 8.dp
@@ -298,7 +303,7 @@ fun LiveTvThreeColumnView(
                             .align(Alignment.CenterStart)
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF171033))
+                            .background(CinemaSurface)
                             .tvFocus(shape = CircleShape, scaleFactor = 1.15f)
                     ) {
                         Icon(
@@ -331,7 +336,7 @@ fun LiveTvThreeColumnView(
                         contentScale = ContentScale.Crop
                     )
                     Text(
-                        text = "البث المباشر",
+                        text = "NOW PLAYING  •  البث المباشر",
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
@@ -357,7 +362,7 @@ fun LiveTvThreeColumnView(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF171033)),
+                                            .background(CinemaSurface),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (isLoading) {
@@ -387,7 +392,7 @@ fun LiveTvThreeColumnView(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF171033)),
+                                        .background(CinemaSurface),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -406,7 +411,7 @@ fun LiveTvThreeColumnView(
                                 .width(260.dp)
                                 .height(40.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xFF171033))
+                                .background(CinemaSurface)
                                 .border(1.dp, CinemaAccentWarm, RoundedCornerShape(20.dp))
                                 .padding(horizontal = 10.dp)
                         ) {
@@ -463,8 +468,8 @@ fun LiveTvThreeColumnView(
                             onDismissRequest = { },
                             modifier = Modifier
                                 .width(280.dp)
-                                .background(Color(0xFF171033))
-                                .border(1.dp, Color(0xFF514477), RoundedCornerShape(12.dp))
+                                .background(CinemaSurface)
+                                .border(1.dp, CinemaBorder, RoundedCornerShape(12.dp))
                         ) {
                             if (topSearchResults.isNotEmpty()) {
                                 topSearchResults.forEach { channel ->
@@ -491,7 +496,7 @@ fun LiveTvThreeColumnView(
                                                         modifier = Modifier
                                                             .size(28.dp)
                                                             .clip(RoundedCornerShape(6.dp))
-                                                            .background(Color(0xFF171033)),
+                                                            .background(CinemaSurface),
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         Icon(
@@ -541,7 +546,7 @@ fun LiveTvThreeColumnView(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(if (isFullscreenPlayer) 0.dp else 10.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (isFullscreenPlayer) 0.dp else 14.dp)
         ) {
             // =====================================
             // COLUMN 1: CATEGORIES (Animated Hide)
@@ -553,11 +558,11 @@ fun LiveTvThreeColumnView(
             ) {
                 Card(
                     modifier = Modifier
-                         .width(if (isPortrait) 180.dp else 220.dp)
+                         .width(if (isPortrait) 180.dp else 238.dp)
                         .fillMaxHeight(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF171033)),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color(0xFF514477))
+                    colors = CardDefaults.cardColors(containerColor = CinemaSurface),
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, CinemaBorder)
                 ) {
                     Column(
                         modifier = Modifier
@@ -565,7 +570,7 @@ fun LiveTvThreeColumnView(
                             .padding(12.dp)
                     ) {
                         Text(
-                            text = "الأقسام",
+                            text = "البلدان والتصنيفات",
                             color = Color.White,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
@@ -622,11 +627,11 @@ fun LiveTvThreeColumnView(
             ) {
                 Card(
                     modifier = Modifier
-                        .width(if (isPortrait) 180.dp else 330.dp)
+                        .width(if (isPortrait) 180.dp else 360.dp)
                         .fillMaxHeight(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF171033)),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color(0xFF514477))
+                    colors = CardDefaults.cardColors(containerColor = CinemaSurface),
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, CinemaBorder)
                 ) {
                     Column(
                         modifier = Modifier
@@ -642,14 +647,14 @@ fun LiveTvThreeColumnView(
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
-                                    text = effectiveActiveGroup ?: "القنوات",
+                                    text = effectiveActiveGroup ?: "قائمة القنوات",
                                     color = Color.White,
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "عدد القنوات: ${currentChannelsList.size}",
-                                    color = Color(0xFFB8B1D0),
+                                    text = "${currentChannelsList.size} قناة متاحة",
+                                    color = CinemaTextMuted,
                                     fontSize = 11.sp
                                 )
                             }
@@ -680,7 +685,7 @@ fun LiveTvThreeColumnView(
                                             )
                                             Text(
                                                 text = "جاري تجهيز القنوات المباشرة...",
-                                                color = Color(0xFFF5F2FF),
+                                                color = CinemaText,
                                                 fontSize = 13.sp
                                             )
                                         }
@@ -701,7 +706,7 @@ fun LiveTvThreeColumnView(
                                             if (addonState.message.isNotBlank()) {
                                                 Text(
                                                     text = "تعذر تجهيز القنوات حالياً. حاول التحديث.",
-                                                    color = Color(0xFFB8B1D0),
+                                                    color = CinemaTextMuted,
                                                     fontSize = 11.sp,
                                                     maxLines = 4,
                                                     overflow = TextOverflow.Ellipsis
@@ -717,13 +722,13 @@ fun LiveTvThreeColumnView(
                                                     Icon(
                                                         imageVector = Icons.Default.Refresh,
                                                         contentDescription = "إعادة تحميل القنوات",
-                                                        tint = Color(0xFF171033),
+                                                        tint = CinemaSurface,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                     Spacer(modifier = Modifier.width(6.dp))
                                                     Text(
                                                         text = "إعادة المحاولة",
-                                                        color = Color(0xFF0E0728),
+                                                        color = CinemaBackground,
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold
                                                     )
@@ -746,7 +751,7 @@ fun LiveTvThreeColumnView(
                                             )
                                             Text(
                                                 text = "تعذر تجهيز القنوات حالياً. حاول التحديث.",
-                                                color = Color(0xFFB8B1D0),
+                                                color = CinemaTextMuted,
                                                 fontSize = 11.sp,
                                                 maxLines = 5,
                                                 overflow = TextOverflow.Ellipsis
@@ -761,13 +766,13 @@ fun LiveTvThreeColumnView(
                                                     Icon(
                                                         imageVector = Icons.Default.Refresh,
                                                         contentDescription = "إعادة تحميل القنوات",
-                                                        tint = Color(0xFF0E0728),
+                                                        tint = CinemaBackground,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                     Spacer(modifier = Modifier.width(6.dp))
                                                     Text(
                                                         text = "إعادة المحاولة",
-                                                        color = Color(0xFF0E0728),
+                                                        color = CinemaBackground,
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold
                                                     )
@@ -783,7 +788,7 @@ fun LiveTvThreeColumnView(
                                             )
                                             Text(
                                                 text = "جاري تحميل القنوات...",
-                                                color = Color(0xFFF5F2FF),
+                                                color = CinemaText,
                                                 fontSize = 13.sp
                                             )
                                         }
@@ -791,14 +796,14 @@ fun LiveTvThreeColumnView(
                                         else -> {
                                             Text(
                                                 text = "لا توجد قنوات متاحة",
-                                                color = Color(0xFFF5F2FF),
+                                                color = CinemaText,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             if (syncStatus.isNotBlank()) {
                                                 Text(
                                                     text = syncStatus,
-                                                    color = Color(0xFFB8B1D0),
+                                                    color = CinemaTextMuted,
                                                     fontSize = 11.sp,
                                                     maxLines = 4,
                                                     overflow = TextOverflow.Ellipsis
@@ -874,9 +879,9 @@ fun LiveTvThreeColumnView(
                     .weight(1f)
                     .fillMaxHeight()
                     .animateContentSize(animationSpec = tween(230)),
-                colors = CardDefaults.cardColors(containerColor = if (isFullscreenPlayer) Color.Black else Color(0xFF171033)),
+                colors = CardDefaults.cardColors(containerColor = if (isFullscreenPlayer) Color.Black else CinemaSurface),
                 shape = if (isFullscreenPlayer) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
-                border = if (isFullscreenPlayer) null else BorderStroke(1.dp, Color(0xFF514477))
+                border = if (isFullscreenPlayer) null else BorderStroke(1.dp, CinemaBorder)
             ) {
                 if (!isFullscreenPlayer) {
                     Row(
@@ -906,8 +911,8 @@ fun LiveTvThreeColumnView(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "حدد قناة للبدء بالمعاينة المباشرة",
-                            color = Color(0xFFB8B1D0),
+                            text = "اختر قناة من القائمة لعرض البث ومعلوماتها",
+                            color = CinemaTextMuted,
                             fontSize = 14.sp
                         )
                     }
@@ -1015,7 +1020,7 @@ fun LiveTvThreeColumnView(
                                     fontSize = 12.sp
                                 )
                                 Text(
-                                    text = "اختر قناة أخرى من القائمة لمعاينتها، واضغط عليها مرة ثانية لفتح المشغل الكامل.",
+                                    text = "المعاينة المباشرة ومعلومات القناة المختارة"
                                     color = CinemaTextMuted,
                                     fontSize = 11.sp,
                                     lineHeight = 16.sp
@@ -1045,15 +1050,15 @@ private fun CategoryRowItem(
 
     val active = isFocused || isSelected
     val bg = if (isFocused) {
-        Color(0xFF29204D)
+        CinemaSurfaceWarm
     } else if (isSelected) {
-        Color(0xFF171033)
+        CinemaSurface
     } else {
         Color.Transparent
     }
 
-    val textColor = if (isSelected) CinemaAccentWarm else if (isFocused) Color.White else Color(0xFFF5F2FF)
-    val badgeColor = if (active) Color(0xFFB8B1D0) else Color(0xFFB8B1D0)
+    val textColor = if (isSelected) CinemaAccentWarm else if (isFocused) Color.White else CinemaText
+    val badgeColor = if (active) CinemaTextMuted else CinemaTextMuted
 
     Row(
         modifier = Modifier
@@ -1156,16 +1161,16 @@ private fun ChannelRowCard(
     val context = LocalContext.current
 
     val activeBg = when {
-        isFocused && isPlayingInPreview -> Color(0xFF29204D)
-        isFocused -> Color(0xFF29204D)
-        isPlayingInPreview -> Color(0xFF171033)
-        else -> Color(0xFF171033)
+        isFocused && isPlayingInPreview -> CinemaSurfaceWarm
+        isFocused -> CinemaSurfaceWarm
+        isPlayingInPreview -> CinemaSurface
+        else -> CinemaSurface
     }
 
     val borderStroke = when {
         isFocused -> BorderStroke(2.5.dp, CinemaAccentWarm)
         isPlayingInPreview -> BorderStroke(1.5.dp, CinemaAccentWarm)
-        else -> BorderStroke(1.dp, Color(0xFF514477))
+        else -> BorderStroke(1.dp, CinemaBorder)
     }
 
     Card(
@@ -1197,7 +1202,7 @@ private fun ChannelRowCard(
                 modifier = Modifier
                     .size(width = 48.dp, height = 36.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF0E0728))
+                    .background(CinemaBackground)
                     .padding(2.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1215,7 +1220,7 @@ private fun ChannelRowCard(
                     Icon(
                         imageVector = Icons.Default.Tv,
                         contentDescription = null,
-                        tint = if (isPlayingInPreview) CinemaAccentWarm else Color(0xFFB8B1D0),
+                        tint = if (isPlayingInPreview) CinemaAccentWarm else CinemaTextMuted,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1264,7 +1269,7 @@ private fun ChannelRowCard(
 
                 Text(
                     text = epgSnippet,
-                    color = if (isPlayingInPreview) Color(0xFFFF9A9F) else Color(0xFFB8B1D0),
+                    color = if (isPlayingInPreview) Color(0xFFFF9A9F) else CinemaTextMuted,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
