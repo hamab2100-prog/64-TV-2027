@@ -56,6 +56,9 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val addonSections by viewModel.liveAddonSections.collectAsState()
     val language by viewModel.language.collectAsState()
     val fullScreenPlaying by viewModel.nowPlaying.collectAsState()
+    val livePreview by viewModel.livePreviewPlayback.collectAsState()
+    val isResolvingPreview by viewModel.isResolvingLivePreview.collectAsState()
+    val previewError by viewModel.livePreviewError.collectAsState()
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<PlaylistItem?>(null) }
     val isArabic = language == "ar"
@@ -82,6 +85,10 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
         if (selected != null && filtered.none { it.id == selected?.id && it.url == selected?.url }) {
             selected = null
         }
+    }
+
+    LaunchedEffect(selected?.id, selected?.url) {
+        selected?.let(viewModel::resolveLivePreview)
     }
 
     Box(
@@ -188,11 +195,26 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                         Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(13.dp)).background(Color.Black).testTag("live_mini_player")) {
                             if (fullScreenPlaying == null) {
                                 selected?.let { item ->
-                                    if (item.url.startsWith("https://", true) || item.url.startsWith("http://", true)) {
-                                        CloudStreamNativePlayer(item = item, playlist = filtered, onClose = { selected = null }, onChannelSelected = { selected = it })
+                                    val resolved = livePreview?.takeIf { it.item.id == item.id && it.item.url != item.url || it.item.id == item.id && item.url.startsWith("http", true) }
+                                    if (resolved != null) {
+                                        CloudStreamNativePlayer(
+                                            item = resolved.item,
+                                            playlist = filtered,
+                                            onClose = { selected = null },
+                                            onChannelSelected = { selected = it },
+                                            streamLink = resolved.streamLink
+                                        )
                                     } else {
                                         Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
-                                            Text(if (isArabic) "هذه القناة تحتاج استخراج رابطها أولاً. استخدم زر التشغيل الكامل." else "This channel needs link resolution. Use full playback.", color = LiveMuted, fontSize = 11.sp)
+                                            Text(
+                                                when {
+                                                    isResolvingPreview -> if (isArabic) "جارٍ تجهيز رابط القناة..." else "Preparing channel stream..."
+                                                    !previewError.isNullOrBlank() -> previewError.orEmpty()
+                                                    else -> if (isArabic) "جارٍ انتظار رابط التشغيل..." else "Waiting for playable stream..."
+                                                },
+                                                color = LiveMuted,
+                                                fontSize = 11.sp
+                                            )
                                         }
                                     }
                                 } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
