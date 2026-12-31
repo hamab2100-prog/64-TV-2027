@@ -737,11 +737,15 @@ fun AdminPanelScreen(
                 modifier = Modifier
                     .widthIn(min = 126.dp, max = 154.dp)
                     .fillMaxHeight()
+                    // The section rail can contain more entries than a landscape TV viewport.
+                    // Keep the navigation itself vertically scrollable instead of clipping its tail.
+                    .verticalScroll(rememberScrollState())
                     .background(
                         color = AdminPalette.Surface.copy(alpha = 0.40f),
                         shape = RoundedCornerShape(16.dp)
                     )
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                    .padding(horizontal = 6.dp, vertical = 8.dp)
+                    .testTag("admin_section_navigation_scroll"),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 AdminSectionTab.entries.forEach { tab ->
