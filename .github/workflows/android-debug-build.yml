@@ -96,3 +96,5 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 # Trigger a fresh validation build from the merged main branch.
+
+# Revalidate reference-style Live TV layout changes.
