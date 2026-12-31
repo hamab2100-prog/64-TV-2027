@@ -20,6 +20,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
@@ -28,6 +29,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 
 private const val PLAYER_TAG = "OscarVideoPlayer"
+
+data class PlayerAudioTrack(val groupIndex: Int, val trackIndex: Int, val label: String)
 
 /**
  * In-app Media3 ExoPlayer surface supporting HLS, DASH, and progressive streams with
@@ -43,12 +46,15 @@ fun OscarVideoPlayer(
     selectedVideoHeight: Int? = null,
     resizeMode: Int = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
     onAvailableVideoHeights: (List<Int>) -> Unit = {},
-    onControllerVisibilityChanged: (Boolean) -> Unit = {}
+    onControllerVisibilityChanged: (Boolean) -> Unit = {},
+    selectedAudioTrack: PlayerAudioTrack? = null,
+    onAvailableAudioTracks: (List<PlayerAudioTrack>) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnAvailableVideoHeights = rememberUpdatedState(onAvailableVideoHeights)
     val currentOnControllerVisibilityChanged = rememberUpdatedState(onControllerVisibilityChanged)
+    val currentOnAvailableAudioTracks = rememberUpdatedState(onAvailableAudioTracks)
 
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -76,6 +82,21 @@ fun OscarVideoPlayer(
                     .sortedDescending()
                     .toList()
                 currentOnAvailableVideoHeights.value(heights)
+                val audioTracks = mutableListOf<PlayerAudioTrack>()
+                tracks.groups.forEachIndexed { groupIndex, group ->
+                    if (group.type == androidx.media3.common.C.TRACK_TYPE_AUDIO) {
+                        for (trackIndex in 0 until group.length) {
+                            if (group.isTrackSupported(trackIndex)) {
+                                val format = group.getTrackFormat(trackIndex)
+                                val label = format.label?.takeIf { it.isNotBlank() }
+                                    ?: format.language?.takeIf { it.isNotBlank() && it != "und" }
+                                    ?: "مسار صوت " + (trackIndex + 1)
+                                audioTracks.add(PlayerAudioTrack(groupIndex, trackIndex, label))
+                            }
+                        }
+                    }
+                }
+                currentOnAvailableAudioTracks.value(audioTracks)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -104,6 +125,18 @@ fun OscarVideoPlayer(
         exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
             .setMaxVideoSize(Int.MAX_VALUE, selectedVideoHeight ?: Int.MAX_VALUE)
             .build()
+    }
+
+    LaunchedEffect(selectedAudioTrack) {
+        val choice = selectedAudioTrack ?: return@LaunchedEffect
+        val group = exoPlayer.currentTracks.groups.getOrNull(choice.groupIndex) ?: return@LaunchedEffect
+        if (group.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && group.isTrackSupported(choice.trackIndex)) {
+            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, false)
+                .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_AUDIO)
+                .addOverride(TrackSelectionOverride(group.mediaTrackGroup, listOf(choice.trackIndex)))
+                .build()
+        }
     }
 
     LaunchedEffect(link.url, link.headers, link.referer, retryNonce) {
