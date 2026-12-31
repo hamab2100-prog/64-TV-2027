@@ -64,7 +64,7 @@ import com.example.data.MediaModel
 import com.example.data.PlaylistItem
 
 private val DarkBackgroundColor = Color(0xFF0E0728)
-private val MediaAccent = Color(0xFF65C8E8)
+private val MediaAccent = Color(0xFF8065D8)
 
 @Composable
 fun MediaHomeScreen(
@@ -368,7 +368,7 @@ fun MediaHomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Extension,
                                     contentDescription = null,
-                                    tint = Color(0xFF75D5F2),
+                                    tint = Color(0xFF8065D8),
                                     modifier = Modifier.size(52.dp)
                                 )
                                 Text(
@@ -1152,6 +1152,7 @@ fun CategoryRowWidget(
     items: List<MediaModel>,
     onItemClick: (MediaModel) -> Unit
 ) {
+    var viewportCenterX by remember { mutableFloatStateOf(0f) }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
@@ -1162,11 +1163,12 @@ fun CategoryRowWidget(
         )
 
         LazyRow(
+            modifier = Modifier.onGloballyPositioned { viewportCenterX = it.boundsInWindow().center.x },
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             items(items, key = { it.id }) { item ->
-                MovieCardItem(media = item, isCarousel = true, onClick = { onItemClick(item) })
+                MovieCardItem(media = item, isCarousel = true, carouselCenterX = viewportCenterX, onClick = { onItemClick(item) })
             }
         }
     }
@@ -1177,6 +1179,7 @@ fun MovieCardItem(
     media: MediaModel,
     modifier: Modifier = Modifier.width(135.dp),
     isCarousel: Boolean = false,
+    carouselCenterX: Float = 0f,
     onClick: () -> Unit
 ) {
     val configuration = LocalConfiguration.current
@@ -1205,9 +1208,8 @@ fun MovieCardItem(
                     if (isCarousel) {
                         val bounds = coordinates.boundsInWindow()
                         val centerX = bounds.center.x
-                        val screenCenterX = with(localDensity) { configuration.screenWidthDp.dp.toPx() / 2f }
-                        val influenceRadius = (bounds.width * 1.25f).coerceAtLeast(1f)
-                        carouselProximity = (1f - kotlin.math.abs(centerX - screenCenterX) / influenceRadius).coerceIn(0f, 1f)
+                        val influenceRadius = (bounds.width * 1.55f).coerceAtLeast(1f)
+                        carouselProximity = if (carouselCenterX > 0f) (1f - kotlin.math.abs(centerX - carouselCenterX) / influenceRadius).coerceIn(0f, 1f) else 0f
                     } else {
                         carouselProximity = 0f
                     }
