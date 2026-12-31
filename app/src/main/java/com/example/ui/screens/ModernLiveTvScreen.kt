@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -50,6 +51,7 @@ import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.example.data.AddonChannelLoadState
 import com.example.data.PlaylistItem
+import com.example.data.ChannelVisibilityStore
 import com.example.ui.IPTVViewModel
 import com.example.ui.components.CloudStreamNativePlayer
 import com.example.ui.theme.tvFocus
@@ -79,6 +81,8 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val density = LocalDensity.current
     val isArabic = language == "ar"
     val view = LocalView.current
+    val context = LocalContext.current
+    val visibilityRevision = ChannelVisibilityStore.revision
     DisposableEffect(expanded, view) {
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
@@ -94,9 +98,10 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
             (section.state as? AddonChannelLoadState.Loaded)?.items.orEmpty()
         }
     }
-    val catalog = remember(items, addonItems) {
+    val catalog = remember(items, addonItems, visibilityRevision) {
         (items.filter { it.category.equals("LIVE", true) } + addonItems)
             .distinctBy { it.url.ifBlank { it.title.trim().lowercase() } }
+            .filter { channel -> ChannelVisibilityStore.isVisible(context, channel.title) }
     }
     val channelGroups = remember(catalog, groups) {
         (groups + catalog.map { it.groupName.trim() })
