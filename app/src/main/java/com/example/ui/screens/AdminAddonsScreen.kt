@@ -269,6 +269,7 @@ fun AdminAddonsScreen(
             }
         }
 
+        if (activePage == "diagnostics") {
         Card(
             colors = CardDefaults.cardColors(containerColor = AdminPalette.Surface),
             border = BorderStroke(1.dp, gold.copy(alpha = 0.28f)),
@@ -304,6 +305,9 @@ fun AdminAddonsScreen(
             }
         }
 
+        }
+
+        if (activePage == "cs3") {
         Card(
             colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
             border = BorderStroke(1.dp, gold.copy(alpha = 0.35f)),
@@ -385,7 +389,8 @@ fun AdminAddonsScreen(
                 }
             }
         }
-        if (!showChannelCatalog) {
+        }
+        if (activePage == "repositories") {
         Card(colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
             shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -478,7 +483,7 @@ fun AdminAddonsScreen(
         }
 
         }
-        if (showChannelCatalog) {
+        if (activePage == "channels") {
             Text("القنوات المصنفة في Supabase (${liveChannels.size})", color = gold, fontWeight = FontWeight.Bold)
             LazyColumn(
                 Modifier.heightIn(max = 260.dp),
@@ -580,7 +585,7 @@ fun AdminAddonsScreen(
                     }
                 }
             }
-        } else {
+        } else if (activePage == "repositories") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("المستودعات (${repositories.size})", color = gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Button(
@@ -676,6 +681,7 @@ fun AdminAddonsScreen(
             }
         }
 
+        } else if (activePage == "cs3") {
         Card(
             colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
             border = BorderStroke(1.dp, gold.copy(alpha = 0.42f)),
