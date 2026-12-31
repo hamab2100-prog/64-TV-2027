@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Settings
 import java.net.URLDecoder
@@ -61,9 +60,9 @@ fun CloudStreamNativePlayer(
     var qualityMenuExpanded by remember { mutableStateOf(false) }
     var settingsMenuExpanded by remember { mutableStateOf(false) }
     var aspectMenuExpanded by remember { mutableStateOf(false) }
-    val serverLinks = remember(resolvedLink) { parsePlayerServers(resolvedLink) }
+    val qualityLinks = remember(resolvedLink) { parsePlayerQualities(resolvedLink) }
     var activeLink by remember(item.id, resolvedLink.url) { mutableStateOf(serverLinks.firstOrNull() ?: resolvedLink) }
-    var selectedServer by remember(item.id, resolvedLink.url) { mutableStateOf(0) }
+    var selectedQualityIndex by remember(item.id, resolvedLink.url) { mutableStateOf(0) }
     var resizeMode by remember(item.id) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL) }
     var controlsVisible by remember(item.id) { mutableStateOf(true) }
     var availableAudioTracks by remember(item.id, resolvedLink.url) { mutableStateOf(emptyList<PlayerAudioTrack>()) }
@@ -175,8 +174,11 @@ fun CloudStreamNativePlayer(
 
 
 private fun qualityLabel(link: LabStreamLink, index: Int): String {
-    val match = Regex("(?i)(\\d{3,4})\\s*p?").find(link.label + " " + link.url)
-    return match?.groupValues?.getOrNull(1)?.let { it + "p" } ?: "جودة " + (index + 1)
+    val declaredQuality = link.quality.takeIf { it > 0 }
+    val match = Regex("(?i)(\\d{3,4})\\s*p?").find(link.qualityLabel + " " + link.label + " " + link.url)
+    return declaredQuality?.let { it.toString() + "p" }
+        ?: match?.groupValues?.getOrNull(1)?.let { it + "p" }
+        ?: "جودة " + (index + 1)
 }
 
 private fun parsePlayerServers(link: LabStreamLink): List<LabStreamLink> {
