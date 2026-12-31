@@ -1225,7 +1225,8 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                         playback.isDash -> com.sixtyfourtv.cloudstream.lab.StreamFormat.DASH
                         else -> com.sixtyfourtv.cloudstream.lab.StreamFormat.VIDEO
                     }
-                    val streamUrl = playback.primaryUrl.ifBlank { playback.combinedStreamUrl }
+                    val combinedServers = playback.combinedStreamUrl.ifBlank { playback.primaryUrl }
+                    val streamUrl = combinedServers.substringBefore("|").trim()
                     require(streamUrl.startsWith("http://", true) || streamUrl.startsWith("https://", true)) {
                         "لم تُرجع الإضافة رابط بث مباشر صالحاً."
                     }
@@ -1233,7 +1234,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                         id = playback.pluginId + ":" + streamUrl.hashCode(),
                         label = playback.title,
                         source = playback.pluginId,
-                        url = streamUrl,
+                        url = combinedServers,
                         quality = 0,
                         qualityLabel = "Auto",
                         format = format,
