@@ -3,6 +3,10 @@ package com.example.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -33,6 +37,7 @@ fun CloudStreamNativePlayer(
     onChannelSelected: ((PlaylistItem) -> Unit)? = null,
     streamLink: LabStreamLink? = null,
     onPlaybackError: (String?) -> Unit = {},
+    requestFocusKey: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val resolvedLink = streamLink ?: LabStreamLink(
@@ -56,6 +61,14 @@ fun CloudStreamNativePlayer(
     val qualityLinks = remember(resolvedLink) { parseQualityVariants(resolvedLink) }
     var activeLink by remember(item.id, resolvedLink.url) { mutableStateOf(qualityLinks.firstOrNull() ?: resolvedLink) }
     var selectedQualityIndex by remember(item.id, resolvedLink.url) { mutableStateOf(0) }
+    var showQualityMenu by remember(item.id, resolvedLink.url) { mutableStateOf(false) }
+    val playerFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(item.id, requestFocusKey) {
+        if (requestFocusKey) {
+            delay(140)
+            runCatching { playerFocusRequester.requestFocus() }
+        }
+    }
     var resizeMode by remember(item.id) { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL) }
     val aspectLabel = when (resizeMode) {
         androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL -> "ملء"
@@ -75,29 +88,13 @@ fun CloudStreamNativePlayer(
             onStateChanged = { phase: PlaybackPhase, message: String? ->
                 onPlaybackError(if (phase == PlaybackPhase.ERROR) message ?: "تعذر تشغيل رابط القناة." else null)
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().focusRequester(playerFocusRequester),
             selectedVideoHeight = selectedHeight,
             resizeMode = resizeMode,
             onAvailableVideoHeights = { availableHeights = it },
             controllerQualityLabel = qualityControlLabel,
             controllerAspectLabel = aspectLabel,
-            onQualityControlClick = {
-                if (qualityLinks.size > 1) {
-                    val next = (selectedQualityIndex + 1) % qualityLinks.size
-                    activeLink = qualityLinks[next]
-                    selectedQualityIndex = next
-                    selectedHeight = null
-                } else {
-                    val heights = availableHeights.distinct().sortedDescending()
-                    if (heights.isNotEmpty()) {
-                        val current = heights.indexOf(selectedHeight)
-                        selectedHeight = if (current < 0) heights.first()
-                            else if (current + 1 < heights.size) heights[current + 1] else null
-                    } else {
-                        selectedHeight = null
-                    }
-                }
-            },
+            onQualityControlClick = { showQualityMenu = true },
             onAspectControlClick = {
                 resizeMode = when (resizeMode) {
                     androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL ->
@@ -108,6 +105,41 @@ fun CloudStreamNativePlayer(
                 }
             }
         )
+        DropdownMenu(
+            expanded = showQualityMenu,
+            onDismissRequest = { showQualityMenu = false }
+        ) {
+            if (qualityLinks.size > 1) {
+                qualityLinks.forEachIndexed { index, link ->
+                    DropdownMenuItem(
+                        text = { Text(link.label.ifBlank { qualityLabel(link, index) }) },
+                        onClick = {
+                            activeLink = link
+                            selectedQualityIndex = index
+                            selectedHeight = null
+                            showQualityMenu = false
+                        }
+                    )
+                }
+            } else {
+                DropdownMenuItem(
+                    text = { Text("تلقائي") },
+                    onClick = {
+                        selectedHeight = null
+                        showQualityMenu = false
+                    }
+                )
+                availableHeights.distinct().sortedDescending().forEach { height ->
+                    DropdownMenuItem(
+                        text = { Text("${normalizeQualityHeight(height) ?: height}p") },
+                        onClick = {
+                            selectedHeight = height
+                            showQualityMenu = false
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 
