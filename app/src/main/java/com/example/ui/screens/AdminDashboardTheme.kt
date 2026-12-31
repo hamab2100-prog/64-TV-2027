@@ -53,17 +53,17 @@ import java.util.Locale
 internal object AdminPalette {
     val Background = CinemaBackground        // #0E0728
     val Surface = CinemaSurface              // #171033
-    val SurfaceElevated = Color(0xFF211A40)  // Subtle warm lift between Surface and SurfaceWarm
+    val SurfaceElevated = Color(0xFF211A40)  // Raised indigo surface
     val SurfaceWarm = CinemaSurfaceWarm      // #29204D
-    val SidebarBg = Color(0xFF0B0807)        // Deep espresso-charcoal sidebar
+    val SidebarBg = Color(0xFF0A061C)        // Deep indigo sidebar
     val Border = CinemaBorder                // #514477
     val BorderSubtle = Color(0xFF352A55)
     val TextPrimary = CinemaText             // #F5F2FF
     val TextMuted = CinemaTextMuted          // #B8B1D0
     val AccentRed = CinemaAccent             // #8065D8
     val AccentCopper = CinemaAccentWarm      // #65C8E8
-    val AccentCopperSoft = Color(0x2EA66131)
-    val AccentRedSoft = Color(0x2EB30201)
+    val AccentCopperSoft = Color(0x2E65C8E8)
+    val AccentRedSoft = Color(0x2E8065D8)
     val Sage = CinemaSage                    // #7C877A
     val SageSoft = Color(0x287C877A)
 }
