@@ -1190,12 +1190,12 @@ fun MovieCardItem(
     val focused by interactionSource.collectIsFocusedAsState()
     val cinematicActive = pressed || focused
     val posterScale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isCarousel) 1f + carouselProximity * 0.09f else if (cinematicActive) 1.09f else 1f,
+        targetValue = (if (isCarousel) 1f + carouselProximity * 0.09f else 1f) + if (cinematicActive) 0.09f else 0f,
         animationSpec = androidx.compose.animation.core.tween(durationMillis = 190, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "poster_touch_lift"
     )
     val posterLift by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isCarousel) -7f * carouselProximity else if (cinematicActive) -7f else 0f,
+        targetValue = (if (isCarousel) -7f * carouselProximity else 0f) + if (cinematicActive) -7f else 0f,
         animationSpec = androidx.compose.animation.core.tween(durationMillis = 190, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "poster_touch_elevation"
     )
@@ -1219,7 +1219,7 @@ fun MovieCardItem(
                     scaleY = posterScale
                     translationY = posterLift * density
                 }
-                .zIndex(if (cinematicActive) 2f else 0f)
+                .zIndex(if (cinematicActive || carouselProximity > 0.05f) 2f else 0f)
                 .tvFocus(
                     shape = RoundedCornerShape(10.dp),
                     scaleFactor = 1.09f,
