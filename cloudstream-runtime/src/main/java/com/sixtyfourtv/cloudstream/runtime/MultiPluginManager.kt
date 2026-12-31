@@ -581,6 +581,7 @@ class MultiPluginManager(
                     val maxPagesReached: Boolean
                 )
                 val pageFetchSemaphore = Semaphore(3)
+                val providerPageMutexes = ConcurrentHashMap<MainAPI, Mutex>()
                 val pageBatches = coroutineScope {
                     remainingCursors.filter { it.hasNextAfterPage1 }.map { cursor ->
                         async {
@@ -593,7 +594,8 @@ class MultiPluginManager(
                                 var stopReason: String? = null
                                 while (page <= maxPagesPerSection && !stopped) {
                                     try {
-                                        val response = cursor.api.getMainPage(page, cursor.request)
+                                        val providerMutex = providerPageMutexes.computeIfAbsent(cursor.api) { Mutex() }
+                                        val response = providerMutex.withLock { cursor.api.getMainPage(page, cursor.request) }
                                         if (response == null) {
                                             stopReason = "null_response"
                                             stopped = true
