@@ -213,14 +213,7 @@ fun CategoryListScreen(
             .testTag("category_list_root")
     ) {
         if (categoryName == "LIVE" && !isSearchActive) {
-            // The previous Live TV layout has been intentionally removed.
-            // Keep this section visually empty until the new interface is implemented.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF080A0C))
-                    .testTag("live_section_new_ui_pending")
-            )
+            ModernLiveTvScreen(viewModel = viewModel, onBack = onBack)
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
 
