@@ -2,7 +2,6 @@ package com.lagradost.cloudstream3.utils
 
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.lagradost.cloudstream3.AudioFile
-import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.SubtitleFile
 import kotlinx.coroutines.CancellationException
 
@@ -120,22 +119,13 @@ open class ExtractorLink(
     @get:JsonIgnore
     val isDash: Boolean get() = type == ExtractorLinkType.DASH
 
-    @Transient
-    private var cachedVideoSize: Long? = null
-
-    suspend fun getVideoSize(timeoutSeconds: Long = 3L): Long? {
-        if (type != ExtractorLinkType.VIDEO) return null
-        cachedVideoSize = cachedVideoSize ?: runCatching {
-            val response = app.head(
-                url = url,
-                headers = headers,
-                referer = referer,
-                timeout = timeoutSeconds
-            )
-            response.headers["Content-Length"]?.toLongOrNull()
-        }.getOrNull()
-        return cachedVideoSize
-    }
+    /**
+     * Retained for binary compatibility. The host HTTP abstraction in this runtime
+     * does not expose a stable HEAD contract, so size remains unknown rather than
+     * issuing a request that cannot be compiled consistently.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun getVideoSize(timeoutSeconds: Long = 3L): Long? = null
 
     @JsonIgnore
     fun getAllHeaders(): Map<String, String> {
