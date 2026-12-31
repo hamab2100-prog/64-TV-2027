@@ -122,7 +122,7 @@ fun AdminAddonsScreen(
     var selectedAddonIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var liveChannels by remember { mutableStateOf<List<ManagedLiveChannel>>(emptyList()) }
     var liveCategories by remember { mutableStateOf<List<ManagedLiveCategory>>(emptyList()) }
-    var showChannelCatalog by remember { mutableStateOf(false) }
+    var activePage by remember { mutableStateOf("repositories") }
     var repositoryName by remember { mutableStateOf("") }
     var repositoryUrl by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
@@ -242,15 +242,30 @@ fun AdminAddonsScreen(
                 Text("إدارة إضافات Supabase", color = gold, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("المستودعات والإضافات المعتمدة", color = Color.LightGray, fontSize = 11.sp)
             }
-            IconButton(onClick = { showChannelCatalog = !showChannelCatalog }, modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))) {
-                Icon(
-                    Icons.Default.Tv,
-                    contentDescription = if (showChannelCatalog) "عرض الإضافات" else "عرض القنوات",
-                    tint = gold
-                )
-            }
             IconButton(onClick = { refreshKey++ }, modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))) {
                 Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = gold)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            listOf(
+                "repositories" to "إضافة مستودع",
+                "cs3" to "مزامنة قنوات CS3",
+                "channels" to "القنوات المباشرة",
+                "diagnostics" to "التشخيص"
+            ).forEach { (page, label) ->
+                val selected = activePage == page
+                Button(
+                    onClick = { activePage = page },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selected) gold else AdminPalette.SurfaceWarm,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp))
+                ) { Text(label, fontSize = 11.sp) }
             }
         }
 
