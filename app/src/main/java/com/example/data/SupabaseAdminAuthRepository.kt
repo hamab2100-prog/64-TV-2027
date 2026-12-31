@@ -48,32 +48,42 @@ class SupabaseAdminAuthRepository(context: Context) {
 
     data class AdminSession(val email: String, val role: String)
 
-    suspend fun signIn(email: String, password: String): AdminSession {
-        require(email.contains("@") && email.length <= 254) { "أدخل البريد الإلكتروني الصحيح." }
+    suspend fun signIn(identifier: String, password: String): AdminSession {
+        val login = identifier.trim()
+        require(
+            (login.contains("@") && login.length <= 254) ||
+                login.matches(Regex("^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$"))
+        ) { "أدخل البريد الإلكتروني أو اسم المستخدم الصحيح." }
         require(password.isNotEmpty() && password.length <= 256) { "أدخل كلمة المرور." }
 
-        val authJson = JSONObject()
-            .put("email", email.trim())
-            .put("password", password)
-
-        val authResponse = postJson(
-            "$PROJECT_URL/auth/v1/token?grant_type=password",
-            authJson,
-            bearer = null
-        )
+        val authResponse = if (login.contains("@")) {
+            postJson(
+                "$PROJECT_URL/auth/v1/token?grant_type=password",
+                JSONObject().put("email", login).put("password", password),
+                bearer = null
+            )
+        } else {
+            postJson(
+                "$PROJECT_URL/functions/v1/admin-login-api",
+                JSONObject().put("username", login).put("password", password),
+                bearer = null
+            )
+        }
         val accessToken = authResponse.optString("access_token")
         val refreshToken = authResponse.optString("refresh_token")
         if (accessToken.isBlank() || refreshToken.isBlank()) {
             throw IOException("لم يُرجع خادم المصادقة جلسة صالحة.")
         }
 
+        val authenticatedEmail = authResponse.optJSONObject("user")
+            ?.optString("email").orEmpty().ifBlank { login }
         val role = verifyAdminRole(accessToken)
         prefs.edit()
             .putString(ACCESS_TOKEN, accessToken)
             .putString(REFRESH_TOKEN, refreshToken)
-            .putString(EMAIL, email.trim())
+            .putString(EMAIL, authenticatedEmail)
             .apply()
-        return AdminSession(email.trim(), role)
+        return AdminSession(authenticatedEmail, role)
     }
 
     suspend fun restoreSession(): AdminSession? {
