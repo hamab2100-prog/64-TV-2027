@@ -216,11 +216,13 @@ private fun PlayerView.install64TvControls(
         ?: "Auto"
     addOrUpdate(QUALITY_CONTROL_TAG, selectedLabel, "اختيار جودة البث") { anchor ->
         PopupMenu(context, anchor).apply {
+            menu.setGroupCheckable(0, true, true)
             qualityOptions.forEachIndexed { index, option ->
                 val label = option.qualityLabel.ifBlank {
                     if (option.quality > 0) "${option.quality}p" else "السيرفر ${index + 1}"
                 }
                 menu.add(0, index, index, if (option.source.isNotBlank()) "$label · ${option.source}" else label)
+                    .isChecked = index == selectedQualityIndex
             }
             setOnMenuItemClickListener { item ->
                 onQualitySelected(item.itemId)
