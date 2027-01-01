@@ -979,6 +979,31 @@ class PluginHostController(private val appContext: Context) {
             .distinctBy { it.pluginId + "|" + it.itemUrl }
     }
 
+    /** Explains why loaded items were not exported to the shared catalog. */
+    fun buildMediaCatalogSkippedItems(section: PluginSectionKey): List<String> {
+        val records = _registry.value.plugins.associateBy { it.pluginId }
+        val seen = mutableSetOf<String>()
+        return manager.getMergedSectionItems(section).mapNotNull { item ->
+            val record = records[item.pluginId]
+            val reason = when {
+                record == null -> "سجل الإضافة غير موجود"
+                !record.enabled -> "الإضافة معطّلة على جهاز المدير"
+                !record.sourceUrl.startsWith("https://", ignoreCase = true) -> "مصدر الإضافة ليس HTTPS"
+                !(record.hasSignature ||
+                    (record.userApprovedUnsigned && record.approvedSha256.equals(record.sha256, ignoreCase = true))) ->
+                    "الإضافة غير معتمدة الثقة"
+                record.compatibilityStatus == PluginCompatibilityStatus.INCOMPATIBLE -> "الإضافة غير متوافقة مع الجهاز"
+                item.itemUrl.isBlank() || !item.itemUrl.startsWith("https://", ignoreCase = true) ->
+                    "مرجع العنصر ليس HTTPS صالحاً"
+                item.title.isBlank() -> "عنوان العنصر فارغ"
+                !seen.add(item.pluginId + "|" + item.itemUrl) -> "عنصر مكرر"
+                else -> return@mapNotNull null
+            }
+            val safeTitle = item.title.trim().ifBlank { "عنصر بلا عنوان" }
+            "$safeTitle — ${record?.displayName ?: item.pluginId}: $reason"
+        }.take(200)
+    }
+
     fun buildMediaSections(section: PluginSectionKey): List<LiveAddonSection> {
         val statesMap = runtimeStates.value
         return _registry.value.plugins
