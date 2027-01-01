@@ -26,6 +26,8 @@ android {
 }
 
 dependencies {
+    // CloudStream binary-compatibility host Activity superclass used by legacy CS3 plugins.
+    implementation(libs.androidx.appcompat)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.okhttp)
     // Pinned strictly to 2.13.1 matching CloudStream v4.9.1 (later versions break minSdk < 26 on Android TV)

@@ -112,7 +112,7 @@ sealed class AppScreen {
     ) : AppScreen()
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : com.lagradost.cloudstream3.MainActivity() {
     
     // Instantiate our shared IPTV Business Logic ViewModel
     private val viewModel: IPTVViewModel by viewModels()
@@ -270,6 +270,7 @@ class MainActivity : ComponentActivity() {
     // Triggering a fresh build and redeployment to unfreeze and restart the emulator container.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.lagradost.cloudstream3.MainActivity.activity = this
         
         // Force the application to launch and lock in horizontal landscape layout as requested
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -672,7 +673,7 @@ class MainActivity : ComponentActivity() {
                                     DashboardScreen(
                                         viewModel = viewModel,
                                         onNavigateToCategory = { category ->
-                                            if (category == "MEDIA_HOME" || category == "MOVIE" || category == "SERIES") {
+                                            if (category == "MEDIA_HOME" || category == "MOVIE" || category == "SERIES" || category == "ANIME") {
                                                 navigationStack = navigationStack + AppScreen.MediaHome(category)
                                             } else if (category == "LIVE" || category == "FAVORITES") {
                                                 viewModel.selectCategory(category)
@@ -687,7 +688,13 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onOpenMediaDetails = { media ->
                                             navigationStack = navigationStack + AppScreen.MediaDetails(media)
-                                        }
+                                        },
+                                         isAdminAuthenticated = isAdminAuthenticated,
+                                         onNavigateToAdmin = {
+                                             if (isAdminAuthenticated) {
+                                                 navigationStack = navigationStack + AppScreen.AdminPanel
+                                             }
+                                         }
                                     )
                                 }
                                 is AppScreen.MediaHome -> {
@@ -1189,6 +1196,13 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (com.lagradost.cloudstream3.MainActivity.activity === this) {
+            com.lagradost.cloudstream3.MainActivity.activity = null
+        }
+        super.onDestroy()
     }
 }
 

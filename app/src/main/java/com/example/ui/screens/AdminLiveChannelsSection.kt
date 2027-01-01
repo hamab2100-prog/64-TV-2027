@@ -1,430 +1,275 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.AddonChannelLoadState
-import com.example.data.ChannelAutoClassifier
-import com.example.data.ChannelVisibilityStore
-import com.example.data.LiveAddonSection
+import com.example.data.LivePresentationChannel
+import com.example.data.LivePresentationGroup
 import com.example.data.PlaylistItem
-import java.util.Locale
 
-private enum class ChannelVisibilityFilter(val label: String) {
-    ALL("الكل"),
-    VISIBLE("الظاهرة"),
-    HIDDEN("المخفية")
+private class EditableLiveChannel(
+    val id: String,
+    titleState: androidx.compose.runtime.MutableState<String>,
+    groupState: androidx.compose.runtime.MutableState<String>
+) {
+    var title by titleState
+    var group by groupState
 }
-
-private data class ManagedChannelRow(
-    val title: String,
-    val group: String,
-    val sourceLabel: String,
-    val isVisible: Boolean
-)
 
 @Composable
 internal fun AdminLiveChannelsSection(
-    supabaseLiveChannels: List<PlaylistItem>,
-    liveAddonSections: List<LiveAddonSection>,
-    isSupabaseLoading: Boolean,
-    isSyncingLiveCatalog: Boolean,
+    channels: List<PlaylistItem>,
+    isBusy: Boolean,
+    isSaving: Boolean,
+    saveMessage: String?,
     syncMessage: String?,
-    supabaseError: String?,
-    onRefreshSupabaseCatalog: () -> Unit,
-    onSyncPluginsToSupabase: () -> Unit,
-    onNavigatePlugins: () -> Unit
+    onRefresh: () -> Unit,
+    onSync: () -> Unit,
+    onSave: (List<LivePresentationGroup>) -> Unit
 ) {
-    val context = LocalContext.current
-    val visibilityRevision = ChannelVisibilityStore.revision
+    val unassignedGroup = "قنوات غير مصنفة"
+    var search by remember { mutableStateOf("") }
+    var newGroup by remember { mutableStateOf("") }
+    var activeGroup by remember { mutableStateOf("") }
+    val createdGroups = remember { mutableStateListOf<String>() }
+    val rows = remember { mutableStateListOf<EditableLiveChannel>() }
+    var lastFingerprint by remember { mutableStateOf("") }
 
-    var query by remember { mutableStateOf("") }
-    var selectedGroup by remember { mutableStateOf("الكل") }
-    var visibilityFilter by remember { mutableStateOf(ChannelVisibilityFilter.ALL) }
-
-    val allChannels = remember(supabaseLiveChannels, liveAddonSections, visibilityRevision) {
-        val seen = linkedSetOf<String>()
-        val collected = mutableListOf<ManagedChannelRow>()
-
-        supabaseLiveChannels.forEach { item ->
-            val key = item.title.trim().lowercase(Locale.ROOT)
-            if (key.isNotBlank() && seen.add(key)) {
-                val group = ChannelAutoClassifier.classifyGroup(item.title, item.groupName)
-                collected.add(
-                    ManagedChannelRow(
-                        title = item.title,
-                        group = group,
-                        sourceLabel = "Supabase",
-                        isVisible = ChannelVisibilityStore.isVisible(context, item.title)
+    // Catalog entries have stable opaque 64tv IDs. Raw plugin entries are synced first
+    // by the explicit sync action; after refresh they appear here without exposing URLs.
+    val catalogRows = remember(channels) {
+        channels.mapNotNull { item ->
+            if (!item.url.startsWith("64tv://channel/")) return@mapNotNull null
+            val id = item.url.removePrefix("64tv://channel/").substringBefore('?')
+            if (!id.matches(Regex("[0-9a-fA-F-]{36}"))) return@mapNotNull null
+            Triple(id, item.title, unassignedGroup)
+        }.distinctBy { it.first }
+    }
+    val fingerprint = remember(catalogRows) {
+        catalogRows.joinToString("|") { "${it.first}:${it.second}:${it.third}" }
+    }
+    LaunchedEffect(fingerprint) {
+        if (fingerprint != lastFingerprint) {
+            val editsById = rows.associateBy { it.id }
+            rows.clear()
+            catalogRows.forEach { (id, title, group) ->
+                val previous = editsById[id]
+                rows.add(
+                    EditableLiveChannel(
+                        id,
+                        mutableStateOf(previous?.title ?: title),
+                        mutableStateOf(previous?.group ?: group)
                     )
                 )
             }
-        }
-        liveAddonSections.forEach { section ->
-            val loaded = section.state as? AddonChannelLoadState.Loaded ?: return@forEach
-            loaded.items.forEach { item ->
-                val key = item.title.trim().lowercase(Locale.ROOT)
-                if (key.isNotBlank() && seen.add(key)) {
-                    val group = ChannelAutoClassifier.classifyGroup(item.title, item.groupName)
-                    collected.add(
-                        ManagedChannelRow(
-                            title = item.title,
-                            group = group,
-                            sourceLabel = section.displayTitle.ifBlank { "إضافة CS3" },
-                            isVisible = ChannelVisibilityStore.isVisible(context, item.title)
-                        )
-                    )
-                }
-            }
-        }
-        collected
-    }
-
-    val sortedGroups = remember(allChannels) {
-        listOf("الكل") + ChannelAutoClassifier.sortGroups(allChannels.map { it.group })
-    }
-
-    val filteredChannels = remember(allChannels, query, selectedGroup, visibilityFilter) {
-        val needle = query.trim().lowercase(Locale.ROOT)
-        allChannels.filter { row ->
-            val groupMatch = selectedGroup == "الكل" || row.group == selectedGroup
-            val visMatch = when (visibilityFilter) {
-                ChannelVisibilityFilter.ALL -> true
-                ChannelVisibilityFilter.VISIBLE -> row.isVisible
-                ChannelVisibilityFilter.HIDDEN -> !row.isVisible
-            }
-            val queryMatch = needle.isBlank() ||
-                row.title.lowercase(Locale.ROOT).contains(needle) ||
-                row.group.lowercase(Locale.ROOT).contains(needle) ||
-                row.sourceLabel.lowercase(Locale.ROOT).contains(needle)
-            groupMatch && visMatch && queryMatch
+            lastFingerprint = fingerprint
         }
     }
 
-    val visibleCount = remember(allChannels) { allChannels.count { it.isVisible } }
-    val hiddenCount = allChannels.size - visibleCount
-    val displayCap = 120
+    // Only groups explicitly created by the manager are presentation groups.
+    val groupNames = remember(createdGroups.toList()) {
+        createdGroups.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+    }
+    LaunchedEffect(groupNames) {
+        if (activeGroup !in groupNames) activeGroup = groupNames.firstOrNull().orEmpty()
+    }
+    val assigned = rows.filter { it.group == activeGroup }
+    val available = rows.filter { it.group != activeGroup }.filter {
+        search.isBlank() || it.title.contains(search, true)
+    }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AdminSectionHeader(
-            title = "إدارة القنوات المباشرة",
-            subtitle = "تصفية القنوات المستوردة حسب التصنيف، وإظهار أو إخفاء أي قناة محلياً",
+            title = "تنظيم القنوات المباشرة",
+            subtitle = "أنشئ أقسامك بنفسك، ثم اختر القنوات التي تريد وضعها داخل كل قسم واحفظ التنظيم.",
             icon = Icons.Default.LiveTv,
-            trailing = {
-                AdminStatusPill(
-                    text = "${allChannels.size} قناة",
-                    tint = if (allChannels.isEmpty()) AdminPalette.TextMuted else AdminPalette.Sage
-                )
-            }
+            trailing = { AdminStatusPill(text = "${rows.size} قناة", tint = AdminPalette.Sage) }
         )
-
-        // Controls card
         AdminDashboardCard(
-            containerBrush = Brush.verticalGradient(
-                colors = listOf(AdminPalette.SurfaceElevated, AdminPalette.Surface)
-            ),
+            containerBrush = Brush.verticalGradient(listOf(AdminPalette.SurfaceElevated, AdminPalette.Surface)),
             borderColor = AdminPalette.BorderSubtle
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onRefreshSupabaseCatalog,
-                    enabled = !isSupabaseLoading,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, AdminPalette.AccentCopper.copy(alpha = 0.6f)),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
-                        .testTag("admin_live_refresh_btn")
-                ) {
-                    if (isSupabaseLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AdminPalette.AccentCopper)
-                    } else {
-                        Icon(Icons.Default.Refresh, contentDescription = null, tint = AdminPalette.AccentCopper, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text("تحديث الكتالوج", color = AdminPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onRefresh, enabled = !isBusy, modifier = Modifier.weight(1f)) {
+                    Text("تحديث القنوات")
                 }
-
                 Button(
-                    onClick = onSyncPluginsToSupabase,
-                    enabled = !isSyncingLiveCatalog,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AdminPalette.AccentCopper,
-                        contentColor = AdminPalette.Background
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .weight(1.2f)
-                        .heightIn(min = 48.dp)
-                        .tvDashboardFocus(shape = RoundedCornerShape(10.dp))
-                        .testTag("admin_live_sync_supabase_btn")
+                    onClick = onSync,
+                    enabled = !isBusy,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = AdminPalette.AccentCopper)
+                ) { Text("مزامنة الإضافات") }
+            }
+            if (!syncMessage.isNullOrBlank()) {
+                Text(syncMessage, color = AdminPalette.Sage, fontSize = 11.sp)
+            }
+            Spacer(Modifier.height(5.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = newGroup,
+                    onValueChange = { newGroup = it },
+                    label = { Text("اسم القسم الجديد") },
+                    singleLine = true,
+                    colors = adminTextFieldColors(),
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = {
+                        val name = newGroup.trim()
+                        if (name.isNotEmpty() && groupNames.none { it.equals(name, true) }) {
+                            createdGroups.add(name)
+                            activeGroup = name
+                            newGroup = ""
+                        }
+                    },
+                    enabled = newGroup.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AdminPalette.AccentCopper)
                 ) {
-                    if (isSyncingLiveCatalog) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AdminPalette.Background)
-                    } else {
-                        Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text("مزامنة القنوات إلى Supabase", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Default.Add, null)
+                    Text("إنشاء")
                 }
             }
-
-            if (!syncMessage.isNullOrBlank()) {
-                Spacer(Modifier.height(10.dp))
-                StatusBanner(syncMessage)
-            }
-            if (!supabaseError.isNullOrBlank()) {
-                Spacer(Modifier.height(10.dp))
-                StatusBanner("تنبيه: $supabaseError")
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SmallMetricChip("إجمالي القنوات", "${allChannels.size}", AdminPalette.TextPrimary, Modifier.weight(1f))
-                SmallMetricChip("الظاهرة", "$visibleCount", AdminPalette.Sage, Modifier.weight(1f))
-                SmallMetricChip("المخفية", "$hiddenCount", AdminPalette.AccentRed, Modifier.weight(1f))
-                SmallMetricChip("التصنيفات", "${(sortedGroups.size - 1).coerceAtLeast(0)}", AdminPalette.AccentCopper, Modifier.weight(1f))
-            }
-
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text("بحث في القنوات أو التصنيف أو المصدر") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = AdminPalette.AccentCopper) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(
-                            onClick = { query = "" },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Icon(Icons.Default.Close, contentDescription = "مسح البحث", tint = AdminPalette.TextMuted)
-                        }
+            Text("الأقسام التي أنشأتها", color = AdminPalette.TextMuted, fontSize = 12.sp)
+            if (groupNames.isEmpty()) {
+                Text("لم تنشئ أي قسم بعد. اكتب اسماً واضغط «إنشاء» لتبدأ تنظيم القنوات.", color = AdminPalette.TextMuted, fontSize = 12.sp)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    groupNames.forEach { group ->
+                        FilterChip(
+                            selected = activeGroup == group,
+                            onClick = { activeGroup = group; search = "" },
+                            label = { Text(group, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        )
                     }
-                },
+                }
+            }
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                label = { Text("بحث في القنوات المتاحة") },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
                 singleLine = true,
                 colors = adminTextFieldColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("admin_live_search_input")
+                modifier = Modifier.fillMaxWidth()
             )
-
-            Spacer(Modifier.height(10.dp))
-            // Visibility filter pills
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ChannelVisibilityFilter.entries.forEach { filter ->
-                    val selected = visibilityFilter == filter
-                    Surface(
-                        color = if (selected) AdminPalette.AccentCopper else AdminPalette.Background.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, if (selected) AdminPalette.AccentCopper else AdminPalette.BorderSubtle),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .tvDashboardFocus(shape = RoundedCornerShape(10.dp), scaleFactor = 1.02f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { visibilityFilter = filter }
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
-                            Text(
-                                text = filter.label,
-                                color = if (selected) AdminPalette.Background else AdminPalette.TextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Category pills
-            if (sortedGroups.size > 1) {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    sortedGroups.forEach { grp ->
-                        val selected = selectedGroup == grp
-                        Surface(
-                            color = if (selected) AdminPalette.SurfaceWarm else AdminPalette.Background.copy(alpha = 0.5f),
-                            border = BorderStroke(1.dp, if (selected) AdminPalette.AccentCopper else AdminPalette.BorderSubtle),
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .tvDashboardFocus(shape = RoundedCornerShape(999.dp), scaleFactor = 1.02f)
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable { selectedGroup = grp }
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                                Text(
-                                    text = grp,
-                                    color = if (selected) AdminPalette.TextPrimary else AdminPalette.TextMuted,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (allChannels.isEmpty()) {
-            AdminEmptyStateCard(
-                title = "لا توجد قنوات مستوردة بعد",
-                subtitle = "أضف إضافة بث مباشر معتمدة أو حدّث كتالوج Supabase لعرض القنوات وتنظيمها هنا.",
-                icon = Icons.Default.LiveTv,
-                actionLabel = "الانتقال لإدارة الإضافات",
-                onAction = onNavigatePlugins
-            )
-        } else if (filteredChannels.isEmpty()) {
-            AdminEmptyStateCard(
-                title = "لا توجد قنوات مطابقة للفلتر",
-                subtitle = "جرّب مسح البحث أو اختيار تصنيف آخر.",
-                icon = Icons.Default.SearchOff
-            )
-        } else {
+            if (isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(
-                text = if (filteredChannels.size > displayCap) {
-                    "عرض أول $displayCap من ${filteredChannels.size} قناة مطابقة (استخدم البحث لتضييق القائمة)"
-                } else {
-                    "القنوات المطابقة (${filteredChannels.size})"
-                },
+                "القنوات الموجودة في هذا القسم: ${assigned.size}",
                 color = AdminPalette.AccentCopper,
-                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
+            if (rows.isEmpty()) {
+                Text(
+                    "لا توجد قنوات في الكتالوج بعد. اضغط «مزامنة الإضافات» لاستخراج قنوات الإضافات المثبتة، ثم «تحديث القنوات».",
+                    color = AdminPalette.TextMuted,
+                    fontSize = 12.sp
+                )
+            }
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                filteredChannels.take(displayCap).forEach { row ->
-                    Surface(
-                        color = if (row.isVisible) AdminPalette.Surface else AdminPalette.Background.copy(alpha = 0.7f),
-                        border = BorderStroke(
-                            1.dp,
-                            if (row.isVisible) AdminPalette.BorderSubtle else AdminPalette.AccentRed.copy(alpha = 0.35f)
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
+        // Assigned channels are shown separately so the manager can inspect and remove
+        // any item from this group. Removing returns it to the unassigned picker.
+        AdminDashboardCard(
+            containerBrush = Brush.verticalGradient(listOf(AdminPalette.Surface, AdminPalette.Background)),
+            borderColor = AdminPalette.BorderSubtle
+        ) {
+            Text("محتويات قسم «$activeGroup»", color = AdminPalette.TextPrimary, fontWeight = FontWeight.Bold)
+            if (assigned.isEmpty()) {
+                Text("لا توجد قنوات في هذا القسم. اختر قنوات من القائمة التالية.", color = AdminPalette.TextMuted, fontSize = 12.sp)
+            } else {
+                assigned.forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (row.isVisible) AdminPalette.SageSoft else AdminPalette.AccentRedSoft)
-                                    .border(
-                                        1.dp,
-                                        if (row.isVisible) AdminPalette.Sage.copy(alpha = 0.35f) else AdminPalette.AccentRed.copy(alpha = 0.35f),
-                                        RoundedCornerShape(10.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (row.isVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = if (row.isVisible) "ظاهرة" else "مخفية",
-                                    tint = if (row.isVisible) AdminPalette.Sage else AdminPalette.AccentRed,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = row.title,
-                                    color = if (row.isVisible) AdminPalette.TextPrimary else AdminPalette.TextMuted,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${row.group}  •  ${row.sourceLabel}",
-                                    color = AdminPalette.TextMuted,
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Switch(
-                                checked = row.isVisible,
-                                onCheckedChange = { next ->
-                                    ChannelVisibilityStore.setVisible(context, row.title, next)
-                                },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .tvDashboardFocus(shape = RoundedCornerShape(999.dp), scaleFactor = 1.04f)
-                                    .testTag("admin_channel_vis_${row.title.hashCode()}"),
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = AdminPalette.Background,
-                                    checkedTrackColor = AdminPalette.Sage,
-                                    uncheckedThumbColor = AdminPalette.TextPrimary,
-                                    uncheckedTrackColor = AdminPalette.AccentRed.copy(alpha = 0.45f)
-                                )
-                            )
+                        OutlinedTextField(
+                            value = row.title,
+                            onValueChange = { row.title = it },
+                            label = { Text("اسم القناة") },
+                            singleLine = true,
+                            colors = adminTextFieldColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { row.group = unassignedGroup }) {
+                            Icon(Icons.Default.RemoveCircleOutline, contentDescription = "إزالة من القسم", tint = AdminPalette.AccentCopper)
                         }
                     }
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun SmallMetricChip(
-    label: String,
-    value: String,
-    tint: androidx.compose.ui.graphics.Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        color = AdminPalette.Background.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, AdminPalette.BorderSubtle),
-        shape = RoundedCornerShape(10.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        AdminDashboardCard(
+            containerBrush = Brush.verticalGradient(listOf(AdminPalette.Surface, AdminPalette.Background)),
+            borderColor = AdminPalette.BorderSubtle
         ) {
-            Text(value, color = tint, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(label, color = AdminPalette.TextMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (activeGroup.isBlank()) "أنشئ قسماً أولاً لاختيار قنواته" else "اختر القنوات لإضافتها إلى «$activeGroup»", color = AdminPalette.TextPrimary, fontWeight = FontWeight.Bold)
+            Text("عند تحديد القناة ستختفي من هذه القائمة وتظهر في محتويات القسم أعلاه.", color = AdminPalette.TextMuted, fontSize = 11.sp)
+            if (available.isEmpty()) {
+                Text("لا توجد قنوات أخرى متاحة لهذا القسم.", color = AdminPalette.TextMuted, fontSize = 12.sp)
+            } else {
+                available.forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Checkbox(
+                            checked = false,
+                            enabled = activeGroup.isNotBlank(),
+                            onCheckedChange = { checked -> if (checked && activeGroup.isNotBlank()) row.group = activeGroup }
+                        )
+                        OutlinedTextField(
+                            value = row.title,
+                            onValueChange = { row.title = it },
+                            label = { Text("اسم القناة") },
+                            singleLine = true,
+                            colors = adminTextFieldColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(row.group, color = AdminPalette.TextMuted, fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (!saveMessage.isNullOrBlank()) {
+                Text(saveMessage, color = AdminPalette.Sage, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            }
+            Button(
+                onClick = {
+                    val payload = groupNames.map { name ->
+                        val entries = rows.filter { it.group == name && it.title.isNotBlank() }
+                        LivePresentationGroup(name, entries.mapIndexed { index, item ->
+                            LivePresentationChannel(item.id, item.title.trim(), index)
+                        })
+                    }
+                    onSave(payload)
+                },
+                enabled = !isSaving && groupNames.isNotEmpty() && rows.all { it.title.isNotBlank() },
+                colors = ButtonDefaults.buttonColors(containerColor = AdminPalette.AccentCopper)
+            ) {
+                if (isSaving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Default.Save, null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (isSaving) "جارٍ الحفظ..." else "حفظ التنظيم")
+            }
         }
     }
 }

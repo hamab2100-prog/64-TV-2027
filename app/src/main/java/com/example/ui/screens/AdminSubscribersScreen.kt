@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
@@ -64,7 +65,9 @@ internal fun AdminSubscribersScreen(
     var plan by remember { mutableStateOf("month_1") }
     var status by remember { mutableStateOf("active") }
     var planMenuExpanded by remember { mutableStateOf(false) }
-    var contentTab by remember { mutableStateOf("live_tv") }
+    var selectedContentTypes by remember { mutableStateOf(setOf("live_tv", "movie", "series")) }
+    var pendingDelete by remember { mutableStateOf<SubscriberAccount?>(null) }
+    var isDeleting by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
@@ -90,14 +93,14 @@ internal fun AdminSubscribersScreen(
         reloadData()
     }
 
-    val visibleItems = remember(catalog, contentTab, search) {
-        val source = when (contentTab) {
-            "live_tv" -> catalog.liveChannels
-            "movie" -> catalog.mediaItems.filter { it.type == "movie" }
-            else -> catalog.mediaItems.filter { it.type == "series" }
+    val visibleItems = remember(catalog, selectedContentTypes, search) {
+        val source = buildList {
+            if ("live_tv" in selectedContentTypes) addAll(catalog.liveChannels)
+            if ("movie" in selectedContentTypes) addAll(catalog.mediaItems.filter { it.type == "movie" })
+            if ("series" in selectedContentTypes) addAll(catalog.mediaItems.filter { it.type == "series" })
         }
         source.filter { search.isBlank() || it.title.contains(search.trim(), ignoreCase = true) }
-            .take(250)
+            .take(750)
     }
 
     fun resetForm() {
@@ -342,8 +345,14 @@ internal fun AdminSubscribersScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("live_tv" to "البث", "movie" to "الأفلام", "series" to "المسلسلات").forEach { (value, label) ->
                             FilterChip(
-                                selected = contentTab == value,
-                                onClick = { contentTab = value },
+                                selected = value in selectedContentTypes,
+                                onClick = {
+                                    selectedContentTypes = if (value in selectedContentTypes) {
+                                        selectedContentTypes - value
+                                    } else {
+                                        selectedContentTypes + value
+                                    }
+                                },
                                 label = { Text(label, fontSize = 10.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = SubscriberGold.copy(alpha = 0.22f),
@@ -353,6 +362,7 @@ internal fun AdminSubscribersScreen(
                             )
                         }
                     }
+                    Text("يمكن اختيار نوع واحد أو أكثر في الاشتراك نفسه.", color = SubscriberMuted, fontSize = 10.sp)
                     OutlinedTextField(
                         value = search,
                         onValueChange = { search = it },
@@ -444,7 +454,8 @@ internal fun AdminSubscribersScreen(
                                         message = error.message ?: "تعذر تغيير حالة الحساب."
                                     }
                                 }
-                            }
+                            },
+                            onDelete = { pendingDelete = account }
                         )
                     }
                 }
@@ -461,6 +472,42 @@ internal fun AdminSubscribersScreen(
                 Text(message, color = SubscriberMuted, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
             }
         }
+    }
+
+    pendingDelete?.let { account ->
+        AlertDialog(
+            onDismissRequest = { if (!isDeleting) pendingDelete = null },
+            title = { Text("حذف اشتراك المشترك؟", color = Color.White) },
+            text = { Text("سيتم حذف حساب ${account.username} وصلاحيات المحتوى المرتبطة به، ولن يتمكن من تسجيل الدخول مجدداً.", color = SubscriberMuted) },
+            confirmButton = {
+                TextButton(
+                    enabled = !isDeleting,
+                    onClick = {
+                        val token = adminAccessToken.orEmpty()
+                        scope.launch {
+                            isDeleting = true
+                            try {
+                                repository.deleteAccount(token, account.userId)
+                                accounts = repository.loadAccounts(token)
+                                if (editingUserId == account.userId) resetForm()
+                                message = "تم حذف اشتراك ${account.username}."
+                                pendingDelete = null
+                            } catch (error: Exception) {
+                                message = error.message ?: "تعذر حذف الاشتراك."
+                            } finally {
+                                isDeleting = false
+                            }
+                        }
+                    }
+                ) { Text(if (isDeleting) "جارٍ الحذف..." else "حذف نهائي", color = Color(0xFFFF8A80)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !isDeleting, onClick = { pendingDelete = null }) {
+                    Text("إلغاء", color = Color.White)
+                }
+            },
+            containerColor = SubscriberSurface
+        )
     }
 }
 
@@ -510,7 +557,8 @@ private fun SubscriberContentRow(
 private fun SubscriberAccountRow(
     account: SubscriberAccount,
     onEdit: () -> Unit,
-    onToggleStatus: () -> Unit
+    onToggleStatus: () -> Unit,
+    onDelete: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -542,6 +590,9 @@ private fun SubscriberAccountRow(
         TextButton(onClick = onEdit) { Text("تعديل", color = SubscriberGold, fontSize = 10.sp) }
         TextButton(onClick = onToggleStatus) {
             Text(if (account.status == "active") "إيقاف" else "تفعيل", color = SubscriberMuted, fontSize = 10.sp)
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.Default.Delete, contentDescription = "حذف الاشتراك", tint = Color(0xFFFF8A80), modifier = Modifier.size(17.dp))
         }
     }
 }

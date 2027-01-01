@@ -729,6 +729,35 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adminAccessToken(): String? = adminAuthRepository.currentAccessToken()
 
+    private val _isSavingLivePresentation = MutableStateFlow(false)
+    val isSavingLivePresentation: StateFlow<Boolean> = _isSavingLivePresentation.asStateFlow()
+    private val _livePresentationMessage = MutableStateFlow<String?>(null)
+    val livePresentationMessage: StateFlow<String?> = _livePresentationMessage.asStateFlow()
+
+    fun saveLiveChannelPresentation(groups: List<com.example.data.LivePresentationGroup>) {
+        if (_isSavingLivePresentation.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isSavingLivePresentation.value = true
+            _livePresentationMessage.value = null
+            try {
+                val token = adminAuthRepository.currentAccessToken()
+                    ?: throw IllegalStateException("جلسة المدير غير متاحة. أعد تسجيل الدخول.")
+                val result = supabaseLiveCatalogRepository.saveLivePresentation(groups, token)
+                result.onSuccess { saved ->
+                    _livePresentationMessage.value =
+                        "تم حفظ تنظيم " + saved.optInt("channels") + " قناة ضمن " + saved.optInt("groups") + " أقسام."
+                    loadSupabaseLiveCatalog(forceRefresh = true).join()
+                }.onFailure { error ->
+                    _livePresentationMessage.value = error.message ?: "تعذر حفظ تنظيم القنوات."
+                }
+            } catch (error: Exception) {
+                _livePresentationMessage.value = error.message ?: "تعذر حفظ تنظيم القنوات."
+            } finally {
+                _isSavingLivePresentation.value = false
+            }
+        }
+    }
+
     fun loadSupabaseLiveCatalog(forceRefresh: Boolean = false): kotlinx.coroutines.Job {
         if (!forceRefresh) {
             supabaseLiveCatalogLoadJob?.let { if (it.isActive) return it }
@@ -779,6 +808,10 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         }
         val accessToken = adminAuthRepository.currentAccessToken()
             ?: return@withContext Result.failure(IllegalStateException("جلسة المدير غير متاحة."))
+        // Force a complete discovery/load pass before taking the runtime snapshot.
+        // Previously this exported only items already present in memory, so newly installed
+        // CS3 providers could appear to have no content.
+        loadSelectedContentOnce(forceRefresh = true).join()
         val movies = pluginHost.buildMediaCatalogSyncItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
         val series = pluginHost.buildMediaCatalogSyncItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
         if (movies.isEmpty() && series.isEmpty()) {
@@ -843,6 +876,10 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             }
             val accessToken = adminAuthRepository.currentAccessToken()
                 ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
+            // Load every enabled CS3 provider and wait for its full paginated catalog
+            // before reading the live sections. Previously this path read the runtime
+            // snapshot immediately, so the first sync could see zero channels.
+            refreshLivePlugins(force = true).join()
             val entries = pluginHost.buildLiveSections(includeDuplicateChannels = true).flatMap { section ->
                 val loaded = section.state as? com.example.data.AddonChannelLoadState.Loaded
                     ?: return@flatMap emptyList()
@@ -892,6 +929,9 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
                 val accessToken = adminAuthRepository.currentAccessToken()
                     ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
 
+                // The button can be used before the Live screen is opened. Perform a
+                // complete CS3 discovery first, then export the loaded channel snapshot.
+                refreshLivePlugins(force = true).join()
                 val entries = pluginHost.buildLiveSections(includeDuplicateChannels = true).flatMap { section ->
                     val loaded = section.state as? com.example.data.AddonChannelLoadState.Loaded
                         ?: return@flatMap emptyList()
