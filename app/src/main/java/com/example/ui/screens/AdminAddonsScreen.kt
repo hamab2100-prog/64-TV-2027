@@ -381,11 +381,11 @@ fun AdminAddonsScreen(
                                     onSuccess = { it },
                                     onFailure = { it.message.orEmpty() }
                                 )
-                                val runtimeDetails = runtimeRaw.substringAfter("\\nSKIPPED_ITEMS:\\n", "")
+                                val runtimeDetails = runtimeRaw.substringAfter("\nSKIPPED_ITEMS:\n", "")
                                     .lines().map { it.trim() }.filter { it.isNotBlank() }
                                 skippedReport += runtimeDetails
                                 skippedMediaItems = skippedReport.distinct().take(250)
-                                val runtimeMessage = runtimeRaw.substringBefore("\\nSKIPPED_ITEMS:\\n").trim()
+                                val runtimeMessage = runtimeRaw.substringBefore("\nSKIPPED_ITEMS:\n").trim()
                                 val jsonMessage = "مصادر JSON: $totalSaved عنصر، $totalSources مصدر تشغيل، $totalSkipped متجاوز."
                                 status = listOf(runtimeMessage, jsonMessage).filter { it.isNotBlank() }.joinToString(" ")
                                 if (runtimeResult.isFailure && totalSaved == 0 && totalSources == 0) {
