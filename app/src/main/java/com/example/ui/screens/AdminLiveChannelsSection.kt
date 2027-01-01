@@ -42,6 +42,7 @@ internal fun AdminLiveChannelsSection(
 ) {
     var search by remember { mutableStateOf("") }
     var newGroup by remember { mutableStateOf("") }
+    val createdGroups = remember { mutableStateListOf<String>() }
     var selectedFilter by remember { mutableStateOf("الكل") }
     val rows = remember { mutableStateListOf<EditableLiveChannel>() }
     var lastSource by remember { mutableStateOf("") }
@@ -63,7 +64,7 @@ internal fun AdminLiveChannelsSection(
         }
     }
 
-    val groups = remember(rows.toList()) { rows.map { it.group }.filter { it.isNotBlank() }.distinct().sorted() }
+    val groups = remember(rows.toList(), createdGroups.toList()) { (rows.map { it.group } + createdGroups).filter { it.isNotBlank() }.distinct().sorted() }
     val filtered = rows.filter {
         (selectedFilter == "الكل" || it.group == selectedFilter) &&
             (search.isBlank() || it.title.contains(search, true) || it.group.contains(search, true))
@@ -92,8 +93,8 @@ internal fun AdminLiveChannelsSection(
                 Button(
                     onClick = {
                         val name = newGroup.trim()
-                        if (name.isNotEmpty() && rows.none { it.group.equals(name, true) }) {
-                            rows.forEach { if (it.group.isBlank()) it.group = name }
+                        if (name.isNotEmpty() && groups.none { it.equals(name, true) }) {
+                            createdGroups.add(name)
                             newGroup = ""
                             selectedFilter = name
                         }
@@ -190,12 +191,13 @@ internal fun AdminLiveChannelsSection(
             }
             Button(
                 onClick = {
-                    val result = rows.filter { it.title.isNotBlank() }.groupBy { it.group.ifBlank { "قنوات أخرى" } }
-                        .map { (name, entries) ->
-                            LivePresentationGroup(name, entries.mapIndexed { index, item ->
-                                LivePresentationChannel(item.id, item.title.trim(), index)
-                            })
-                        }
+                    val names = (groups + rows.filter { it.group.isBlank() }.map { "قنوات أخرى" }).distinct()
+                    val result = names.map { name ->
+                        val entries = rows.filter { (it.group.ifBlank { "قنوات أخرى" }) == name && it.title.isNotBlank() }
+                        LivePresentationGroup(name, entries.mapIndexed { index, item ->
+                            LivePresentationChannel(item.id, item.title.trim(), index)
+                        })
+                    }
                     onSave(result)
                 },
                 enabled = !isSaving && rows.isNotEmpty() && rows.all { it.title.isNotBlank() },
