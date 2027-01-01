@@ -4,7 +4,11 @@ import android.net.Uri
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.view.Gravity
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.TextView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,8 +43,11 @@ fun OscarVideoPlayer(
     retryNonce: Int,
     onStateChanged: (PlaybackPhase, String?) -> Unit,
     modifier: Modifier = Modifier,
-    resizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-    onControllerVisibilityChanged: (Boolean) -> Unit = {}
+    resizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_FILL,
+    qualityOptions: List<LabStreamLink> = listOf(link),
+    selectedQualityIndex: Int = 0,
+    onQualitySelected: (Int) -> Unit = {},
+    onResizeModeSelected: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -137,17 +144,99 @@ fun OscarVideoPlayer(
                 keepScreenOn = true
                 this.resizeMode = resizeMode
                 layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility -> onControllerVisibilityChanged(visibility == View.VISIBLE) })
+                install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected)
                 post { showController() }
             }
         },
         update = { view ->
             if (view.player !== exoPlayer) view.player = exoPlayer
+            // FILL always measures against the actual PlayerView bounds on each device.
             view.resizeMode = resizeMode
-            view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility -> onControllerVisibilityChanged(visibility == View.VISIBLE) })
+            view.install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected)
         },
         modifier = modifier
     )
+}
+
+
+private const val QUALITY_CONTROL_TAG = "64tv_native_quality"
+private const val ASPECT_CONTROL_TAG = "64tv_native_aspect"
+
+/** Adds 64 TV options directly to Media3's bottom controller row. */
+@OptIn(UnstableApi::class)
+private fun PlayerView.install64TvControls(
+    qualityOptions: List<LabStreamLink>,
+    selectedQualityIndex: Int,
+    resizeMode: Int,
+    onQualitySelected: (Int) -> Unit,
+    onResizeModeSelected: (Int) -> Unit
+) {
+    val bottomBarId = resources.getIdentifier("exo_bottom_bar", "id", context.packageName)
+    val bottomBar = if (bottomBarId != 0) findViewById<ViewGroup>(bottomBarId) else null
+    val host: ViewGroup = bottomBar ?: this
+
+    fun addOrUpdate(tagValue: String, label: String, description: String, onClick: (TextView) -> Unit) {
+        val control = host.findViewWithTag<TextView>(tagValue) ?: TextView(context).also {
+            it.tag = tagValue
+            it.isFocusable = true
+            it.isClickable = true
+            it.gravity = Gravity.CENTER
+            it.setTextColor(android.graphics.Color.WHITE)
+            it.textSize = 13f
+            val horizontalPadding = (12 * resources.displayMetrics.density).toInt()
+            it.setPadding(horizontalPadding, 0, horizontalPadding, 0)
+            it.background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33FFFFFF),
+                android.graphics.drawable.ColorDrawable(0x22000000),
+                null
+            )
+            val params = if (host is LinearLayout) {
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            } else {
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (44 * resources.displayMetrics.density).toInt(), Gravity.BOTTOM or Gravity.END)
+            }
+            host.addView(it, params)
+        }
+        control.text = label
+        control.contentDescription = description
+        control.setOnClickListener { onClick(control) }
+    }
+
+    val selected = qualityOptions.getOrNull(selectedQualityIndex)
+    val selectedLabel = selected?.qualityLabel?.takeIf { it.isNotBlank() }
+        ?: selected?.quality?.takeIf { it > 0 }?.let { "${it}p" }
+        ?: "Auto"
+    addOrUpdate(QUALITY_CONTROL_TAG, selectedLabel, "اختيار جودة البث") { anchor ->
+        PopupMenu(context, anchor).apply {
+            qualityOptions.forEachIndexed { index, option ->
+                val label = option.qualityLabel.ifBlank {
+                    if (option.quality > 0) "${option.quality}p" else "السيرفر ${index + 1}"
+                }
+                menu.add(0, index, index, if (option.source.isNotBlank()) "$label · ${option.source}" else label)
+            }
+            setOnMenuItemClickListener { item ->
+                onQualitySelected(item.itemId)
+                true
+            }
+        }.show()
+    }
+
+    val aspectLabel = when (resizeMode) {
+        AspectRatioFrameLayout.RESIZE_MODE_FIT -> "FIT"
+        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "CROP"
+        else -> "FULL"
+    }
+    addOrUpdate(ASPECT_CONTROL_TAG, aspectLabel, "ملاءمة أبعاد الصورة للشاشة") { anchor ->
+        PopupMenu(context, anchor).apply {
+            menu.add(0, AspectRatioFrameLayout.RESIZE_MODE_FILL, 0, "ملء الشاشة تلقائياً")
+            menu.add(0, AspectRatioFrameLayout.RESIZE_MODE_FIT, 1, "إظهار الصورة كاملة")
+            menu.add(0, AspectRatioFrameLayout.RESIZE_MODE_ZOOM, 2, "ملء مع قص الأطراف")
+            setOnMenuItemClickListener { item ->
+                onResizeModeSelected(item.itemId)
+                true
+            }
+        }.show()
+    }
 }
 
 @OptIn(UnstableApi::class)
