@@ -457,6 +457,10 @@ fun AdminPanelScreen(
                             }
                         }
                     }
+                    AdminSectionTab.SECTION_VISIBILITY -> {
+                        AdminSectionVisibilityScreen(plugins = pluginRegistry.plugins)
+                    }
+
                     AdminSectionTab.MEDIA_CATALOG,
                     AdminSectionTab.SETTINGS,
                     AdminSectionTab.SECURITY_LOG -> {
