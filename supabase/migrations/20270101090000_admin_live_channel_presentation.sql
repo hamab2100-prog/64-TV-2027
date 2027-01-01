@@ -31,7 +31,7 @@ begin
     v_slug := 'live-' || substr(md5(lower(v_name)), 1, 24);
     insert into public.categories(slug,name,content_type,is_active)
       values(v_slug,v_name,'live_tv',true)
-      on conflict(slug) do update set name=excluded.name,is_active=true
+      on conflict(slug) do update set name=excluded.name,is_active=true,display_order=v_group_count
       returning id into v_category_id;
 
     if jsonb_typeof(v_group->'channels') <> 'array' then
@@ -41,6 +41,8 @@ begin
       update public.live_channels
       set title=left(trim(coalesce(v_channel->>'title','')),200),
           category_id=v_category_id,
+          manual_category_id=v_category_id,
+          is_manual_category=true,
           display_order=greatest(0,coalesce((v_channel->>'display_order')::integer,0))
       where id=(v_channel->>'id')::uuid
         and is_active=true and is_published=true
