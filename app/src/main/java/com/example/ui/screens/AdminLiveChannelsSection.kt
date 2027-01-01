@@ -39,7 +39,8 @@ private data class ManagedChannelRow(
     val title: String,
     val group: String,
     val sourceLabel: String,
-    val isVisible: Boolean
+    val isVisible: Boolean,
+    val channelId: String?
 )
 
 @Composable
@@ -52,7 +53,9 @@ internal fun AdminLiveChannelsSection(
     supabaseError: String?,
     onRefreshSupabaseCatalog: () -> Unit,
     onSyncPluginsToSupabase: () -> Unit,
-    onNavigatePlugins: () -> Unit
+    onNavigatePlugins: () -> Unit,
+    viewerCounts: Map<String, Int> = emptyMap(),
+    viewerCountsAvailable: Boolean = false
 ) {
     val context = LocalContext.current
     val visibilityRevision = ChannelVisibilityStore.revision
@@ -74,7 +77,9 @@ internal fun AdminLiveChannelsSection(
                         title = item.title,
                         group = group,
                         sourceLabel = "Supabase",
-                        isVisible = ChannelVisibilityStore.isVisible(context, item.title)
+                        isVisible = ChannelVisibilityStore.isVisible(context, item.title),
+                        channelId = item.url.takeIf { it.startsWith("64tv://channel/") }
+                            ?.removePrefix("64tv://channel/")?.substringBefore('?')
                     )
                 )
             }
@@ -381,6 +386,20 @@ internal fun AdminLiveChannelsSection(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Default.Visibility, contentDescription = "المشاهدون الآن", tint = AdminPalette.Sage, modifier = Modifier.size(13.dp))
+                                    val count = row.channelId?.let { viewerCounts[it] }
+                                    Text(
+                                        text = when {
+                                            !viewerCountsAvailable -> "بانتظار بيانات المشاهدة"
+                                            row.channelId == null -> "غير مرتبطة بكتالوج المشتركين"
+                                            else -> "${count ?: 0} يشاهدون الآن"
+                                        },
+                                        color = if (viewerCountsAvailable && row.channelId != null) AdminPalette.Sage else AdminPalette.TextMuted,
+                                        fontSize = 10.sp,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                             Switch(
                                 checked = row.isVisible,
