@@ -184,7 +184,7 @@ private fun PlayerView.install64TvControls(
     // custom control at the same FrameLayout gravity (the overlap visible in the screenshot).
     val bottomBarId = resources.getIdentifier("exo_bottom_bar", "id", "androidx.media3.ui")
     val bottomBar = if (bottomBarId != 0) findViewById<ViewGroup>(bottomBarId) else null
-    val host: ViewGroup = bottomBar ?: run {
+    val host: ViewGroup = (bottomBar as? LinearLayout) ?: run {
         // Safe fallback: create one horizontal row inside the controller overlay.
         val controllerId = resources.getIdentifier("exo_controller", "id", "androidx.media3.ui")
         val controller = if (controllerId != 0) findViewById<ViewGroup>(controllerId) else this
