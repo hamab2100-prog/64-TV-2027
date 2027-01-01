@@ -26,7 +26,8 @@ fun CloudStreamNativePlayer(
     streamLink: LabStreamLink? = null,
     streamLinks: List<LabStreamLink> = emptyList(),
     onExpand: (() -> Unit)? = null,
-    isResolving: Boolean = false
+    isResolving: Boolean = false,
+    viewerCount: Int? = null
 ) {
     val fallbackLink = streamLink ?: LabStreamLink(
         id = item.id.toString(), label = item.title, source = "64 TV", url = item.url,
@@ -66,7 +67,8 @@ fun CloudStreamNativePlayer(
                     { onChannelSelected(playlist[currentIndex + 1]) }
                 } else null,
                 onExpand = onExpand,
-                onClose = onClose
+                onClose = onClose,
+                viewerCount = viewerCount
             )
         }
     }
