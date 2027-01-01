@@ -904,41 +904,9 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                             }
                         }
 
-                        // 2b. Plugin lazy link-resolution indicator & error feedback
-                        val isResolvingLink by viewModel.isResolvingPluginLink.collectAsState()
+                        // Link extraction stays silent; the player surface remains unobstructed.
                         val pluginPlaybackError by viewModel.pluginPlaybackError.collectAsState()
-                        if (isResolvingLink) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.55f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                androidx.compose.material3.Surface(
-                                    color = Color(0xFF14161D),
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFD700))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                    ) {
-                                        androidx.compose.material3.CircularProgressIndicator(
-                                            color = Color(0xFFFFD700),
-                                            modifier = Modifier.size(24.dp),
-                                            strokeWidth = 2.5.dp
-                                        )
-                                        Text(
-                                            text = "جاري استخراج رابط البث...",
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        } else if (!pluginPlaybackError.isNullOrBlank()) {
+                        if (!pluginPlaybackError.isNullOrBlank()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
