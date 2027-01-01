@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.ContextThemeWrapper
 import android.widget.LinearLayout
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.R as Media3R
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -22,11 +23,7 @@ class Media3NativeControlsLayoutTest {
         val themedContext = ContextThemeWrapper(applicationContext, R.style.Theme_MyApplication)
 
         val playerView = PlayerView(themedContext)
-        val controlsId = themedContext.resources.getIdentifier(
-            "exo_basic_controls",
-            "id",
-            "androidx.media3.ui"
-        )
+        val controlsId = Media3R.id.exo_basic_controls
 
         assertTrue("Media3 native controls row resource must exist", controlsId != 0)
         assertNotNull(
