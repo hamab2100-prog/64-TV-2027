@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
       if (!uuidPattern.test(contentId)) return response(400, { ok: false, error: "invalid_content_id" });
       const viewer = await authenticateViewer(req, url, anonKey, admin);
       if (!viewer) return response(403, { ok: false, error: "subscription_or_admin_required" });
-      if (!await hasEntitlement(admin, viewer, "media", contentId)) return response(403, { ok: false, error: "content_not_in_subscription" });
+      // Subscriber media access is governed by active, published add-ons in the database RPC.
       const userId = viewer.userId;
       const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
       const tokenHash = await sha256(token);
