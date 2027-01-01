@@ -52,7 +52,8 @@ fun OscarVideoPlayer(
     onPrevious: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
     onExpand: (() -> Unit)? = null,
-    onClose: (() -> Unit)? = null
+    onClose: (() -> Unit)? = null,
+    viewerCount: Int? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -149,7 +150,7 @@ fun OscarVideoPlayer(
                 keepScreenOn = true
                 this.resizeMode = resizeMode
                 layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected, onPrevious, onNext, onExpand, onClose)
+                install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected, onPrevious, onNext, onExpand, onClose, viewerCount)
                 post { showController() }
             }
         },
@@ -157,7 +158,7 @@ fun OscarVideoPlayer(
             if (view.player !== exoPlayer) view.player = exoPlayer
             // FILL always measures against the actual PlayerView bounds on each device.
             view.resizeMode = resizeMode
-            view.install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected, onPrevious, onNext, onExpand, onClose)
+            view.install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected, onPrevious, onNext, onExpand, onClose, viewerCount)
         },
         modifier = modifier
     )
@@ -166,6 +167,7 @@ fun OscarVideoPlayer(
 
 private const val QUALITY_CONTROL_TAG = "64tv_native_quality"
 private const val ASPECT_CONTROL_TAG = "64tv_native_aspect"
+private const val VIEWER_COUNT_CONTROL_TAG = "64tv_native_viewer_count"
 
 /** Adds 64 TV options directly to Media3's bottom controller row. */
 @OptIn(UnstableApi::class)
@@ -178,7 +180,8 @@ private fun PlayerView.install64TvControls(
     onPrevious: (() -> Unit)?,
     onNext: (() -> Unit)?,
     onExpand: (() -> Unit)?,
-    onClose: (() -> Unit)?
+    onClose: (() -> Unit)?,
+    viewerCount: Int?
 ) {
     // Media3 1.1.1 defines exo_bottom_bar as a FrameLayout, not a LinearLayout.
     // Its native horizontal button row is exo_basic_controls. Add every 64 TV control
@@ -252,6 +255,11 @@ private fun PlayerView.install64TvControls(
     addAction("64tv_next", "›", "التالي", onNext)
     addAction("64tv_expand", "⛶", "ملء الشاشة", onExpand)
     addAction("64tv_close", "×", "إغلاق المشغل", onClose)
+    if (viewerCount == null) {
+        host.findViewWithTag<View>(VIEWER_COUNT_CONTROL_TAG)?.let(host::removeView)
+    } else {
+        addOrUpdate(VIEWER_COUNT_CONTROL_TAG, "◉ $viewerCount", "عدد مشاهدي القناة") { }
+    }
 
     val aspectLabel = when (resizeMode) {
         AspectRatioFrameLayout.RESIZE_MODE_FIT -> "FIT"
