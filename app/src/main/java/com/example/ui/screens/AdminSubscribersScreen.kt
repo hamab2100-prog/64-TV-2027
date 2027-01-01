@@ -78,12 +78,24 @@ internal fun AdminSubscribersScreen(
             return
         }
         isLoading = true
+        val errors = mutableListOf<String>()
         try {
-            catalog = repository.loadCatalog(token)
-            accounts = repository.loadAccounts(token)
-            message = "تم تحديث الحسابات وكتالوج المحتوى."
-        } catch (error: Exception) {
-            message = error.message ?: "تعذر تحميل بيانات الاشتراكات."
+            // Load the account list independently: a catalog failure must never hide existing subscriptions.
+            try {
+                accounts = repository.loadAccounts(token)
+            } catch (error: Exception) {
+                errors += error.message ?: "تعذر تحميل قائمة الاشتراكات."
+            }
+            try {
+                catalog = repository.loadCatalog(token)
+            } catch (error: Exception) {
+                errors += error.message ?: "تعذر تحميل كتالوج المحتوى."
+            }
+            message = if (errors.isEmpty()) {
+                "تم تحديث الحسابات وكتالوج المحتوى."
+            } else {
+                errors.joinToString(" • ")
+            }
         } finally {
             isLoading = false
         }
@@ -416,6 +428,12 @@ internal fun AdminSubscribersScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("الحسابات المنشأة", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Text("${accounts.size} حساب", color = SubscriberGold, fontSize = 11.sp)
+                    TextButton(
+                        enabled = !isLoading,
+                        onClick = { scope.launch { reloadData() } }
+                    ) {
+                        Text(if (isLoading) "جارٍ التحديث..." else "تحديث", color = SubscriberGold, fontSize = 10.sp)
+                    }
                 }
                 if (accounts.isEmpty()) {
                     Text("لا توجد حسابات مشترِكين بعد.", color = SubscriberMuted, fontSize = 11.sp)
