@@ -194,7 +194,7 @@ internal fun AdminLiveChannelsSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(row.title, color = AdminPalette.TextPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        OutlinedTextField(\n                            value = row.title,\n                            onValueChange = { row.title = it },\n                            label = { Text("اسم القناة") },\n                            singleLine = true,\n                            colors = adminTextFieldColors(),\n                            modifier = Modifier.weight(1f)\n                        )
                         IconButton(onClick = { row.group = unassignedGroup }) {
                             Icon(Icons.Default.RemoveCircleOutline, contentDescription = "إزالة من القسم", tint = AdminPalette.AccentCopper)
                         }
