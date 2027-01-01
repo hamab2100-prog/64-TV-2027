@@ -287,29 +287,29 @@ fun DashboardScreen(
 
     // Four curated home spotlights: newest movie, newest series, a featured live channel,
     // and a currently-live match. The spotlight changes every four seconds.
-    val heroItems = remember(displayedMovies, displayedSeries, mostWatchedChannels, todayMatches, allPlaylistItems, isArabic) {
+    val heroItems = remember(displayedMovies, displayedSeries, mostWatchedChannels, todayMatches, allPlaylistItems, isArabic, isMoviesSectionVisible, isSeriesSectionVisible, isLiveSectionVisible) {
         buildList {
-            displayedMovies.maxByOrNull { it.releaseDate }?.let { media ->
+            if (isMoviesSectionVisible) displayedMovies.maxByOrNull { it.releaseDate }?.let { media ->
                 add(DashboardHeroSlide(
                     key = "movie:${media.id}", kindLabel = if (isArabic) "أحدث فيلم" else "LATEST MOVIE",
                     title = media.title, imageUrl = media.backdropUrl, posterUrl = media.posterUrl,
                     year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
                 ))
             }
-            displayedSeries.maxByOrNull { it.releaseDate }?.let { media ->
+            if (isSeriesSectionVisible) displayedSeries.maxByOrNull { it.releaseDate }?.let { media ->
                 add(DashboardHeroSlide(
                     key = "series:${media.id}", kindLabel = if (isArabic) "أحدث مسلسل" else "LATEST SERIES",
                     title = media.title, imageUrl = media.backdropUrl, posterUrl = media.posterUrl,
                     year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
                 ))
             }
-            mostWatchedChannels.firstOrNull()?.let { channel ->
+            if (isLiveSectionVisible) mostWatchedChannels.firstOrNull()?.let { channel ->
                 add(DashboardHeroSlide(
                     key = "channel:${channel.id}", kindLabel = if (isArabic) "أفضل قناة" else "FEATURED CHANNEL",
                     title = channel.title, posterUrl = channel.logoUrl, subtitle = channel.groupName, channel = channel
                 ))
             }
-            todayMatches.firstOrNull { it.status.uppercase(Locale.ROOT) in setOf("LIVE", "1H", "HT", "2H", "ET", "P", "BT", "INT") }?.let { match ->
+            if (isLiveSectionVisible) todayMatches.firstOrNull { it.status.uppercase(Locale.ROOT) in setOf("LIVE", "1H", "HT", "2H", "ET", "P", "BT", "INT") }?.let { match ->
                 val matchChannel = allPlaylistItems.firstOrNull {
                     it.category.equals("LIVE", true) && match.channel.isNotBlank() &&
                         (it.title.contains(match.channel, true) || match.channel.contains(it.title, true))
