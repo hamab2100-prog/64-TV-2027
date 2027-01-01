@@ -114,9 +114,8 @@ internal fun PluginMediaDetailsContent(
             } else {
                 "تعذر جلب معلومات إضافية لهذا الفيلم"
             }
-        } finally {
-            isLoading = false
         }
+        isLoading = false
     }
 
     BackHandler(enabled = true) { onBack() }
