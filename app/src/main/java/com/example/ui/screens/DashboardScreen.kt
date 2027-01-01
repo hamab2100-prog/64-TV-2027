@@ -701,24 +701,38 @@ fun DashboardScreen(
                         isArabic = isArabic,
                         moviesImage = displayedMovies.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedMovies.firstOrNull()?.posterUrl.orEmpty() },
                         seriesImage = displayedSeries.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedSeries.firstOrNull()?.posterUrl.orEmpty() },
+                        animeImage = displayedAnime.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedAnime.firstOrNull()?.posterUrl.orEmpty() },
                         liveImage = mostWatchedChannels.firstOrNull()?.logoUrl.orEmpty(),
+                        showMovies = isMoviesSectionVisible,
+                        showSeries = isSeriesSectionVisible,
+                        showAnime = isAnimeSectionVisible,
+                        showLive = isLiveSectionVisible,
+                        showQuran = isQuranSectionVisible,
                         onMovies = { onNavigateToCategory("MOVIE") },
                         onSeries = { onNavigateToCategory("SERIES") },
+                        onAnime = { onNavigateToCategory("ANIME") },
                         onLive = { onNavigateToCategory("LIVE") },
                         onQuran = { showMatchesOverlay = true }
                     )
                 }
-                item(key = "latest_movies_row") {
+                if (isMoviesSectionVisible) item(key = "latest_movies_row") {
                     CinematicMediaCarousel(
                         title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
                         items = displayedMovies.take(24),
                         onItemClick = onOpenMediaDetails
                     )
                 }
-                item(key = "latest_series_row") {
+                if (isSeriesSectionVisible) item(key = "latest_series_row") {
                     CinematicMediaCarousel(
                         title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
                         items = displayedSeries.take(24),
+                        onItemClick = onOpenMediaDetails
+                    )
+                }
+                if (isAnimeSectionVisible) item(key = "latest_anime_row") {
+                    CinematicMediaCarousel(
+                        title = "ANIME",
+                        items = displayedAnime.take(24),
                         onItemClick = onOpenMediaDetails
                     )
                 }
@@ -1390,19 +1404,26 @@ private fun CategoryTilesRow(
     isArabic: Boolean,
     moviesImage: String,
     seriesImage: String,
+    animeImage: String,
     liveImage: String,
+    showMovies: Boolean,
+    showSeries: Boolean,
+    showAnime: Boolean,
+    showLive: Boolean,
+    showQuran: Boolean,
     onMovies: () -> Unit,
     onSeries: () -> Unit,
+    onAnime: () -> Unit,
     onLive: () -> Unit,
     onQuran: () -> Unit
 ) {
-    val tiles = listOf(
-        Triple(if (isArabic) "الأفلام" else "MOVIES", moviesImage, Icons.Default.Movie),
-        Triple(if (isArabic) "المسلسلات" else "TV SHOWS", seriesImage, Icons.Default.Theaters),
-        Triple(if (isArabic) "البث المباشر" else "LIVE TV", liveImage, Icons.Default.LiveTv),
-        Triple(if (isArabic) "القرآن الكريم" else "QURAN", "", Icons.Default.MenuBook)
-    )
-    val actions = listOf(onMovies, onSeries, onLive, onQuran)
+    val tiles = buildList {
+        if (showMovies) add(Triple(if (isArabic) "الأفلام" else "MOVIES", moviesImage, Icons.Default.Movie) to onMovies)
+        if (showSeries) add(Triple(if (isArabic) "المسلسلات" else "TV SHOWS", seriesImage, Icons.Default.Theaters) to onSeries)
+        if (showAnime) add(Triple("ANIME", animeImage, Icons.Default.Star) to onAnime)
+        if (showLive) add(Triple(if (isArabic) "البث المباشر" else "LIVE TV", liveImage, Icons.Default.LiveTv) to onLive)
+        if (showQuran) add(Triple(if (isArabic) "القرآن الكريم" else "QURAN", "", Icons.Default.MenuBook) to onQuran)
+    }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
         Text(
             text = if (isArabic) "استكشف الأقسام" else "EXPLORE CATEGORIES",
@@ -1416,7 +1437,9 @@ private fun CategoryTilesRow(
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            itemsIndexed(tiles) { index, tile ->
+            itemsIndexed(tiles) { _, tileEntry ->
+                val tile = tileEntry.first
+                val action = tileEntry.second
                 val shape = RoundedCornerShape(12.dp)
                 Column(modifier = Modifier.width(178.dp)) {
                     Box(
@@ -1427,7 +1450,7 @@ private fun CategoryTilesRow(
                             .background(AppSurface)
                             .border(1.dp, AppBorder.copy(alpha = 0.7f), shape)
                             .tvFocus(shape = shape, scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
-                            .clickable(onClick = actions[index])
+                            .clickable(onClick = action)
                     ) {
                         if (tile.second.isNotBlank()) {
                             AsyncImage(
