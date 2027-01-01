@@ -821,34 +821,43 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         }
         val accessToken = adminAuthRepository.currentAccessToken()
             ?: return@withContext Result.failure(IllegalStateException("جلسة المدير غير متاحة."))
-        // Force a complete discovery/load pass before taking the runtime snapshot.
-        // Previously this exported only items already present in memory, so newly installed
-        // CS3 providers could appear to have no content.
+
+        // Refresh enabled provider catalogs before taking a snapshot.
         loadSelectedContentOnce(forceRefresh = true).join()
+        val movieSkipped = pluginHost.buildMediaCatalogSkippedItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
+        val seriesSkipped = pluginHost.buildMediaCatalogSkippedItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
+        val skippedDetails = (movieSkipped + seriesSkipped).toMutableList()
+
         val movies = pluginHost.buildMediaCatalogSyncItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.MOVIE)
         val series = pluginHost.buildMediaCatalogSyncItems(com.sixtyfourtv.cloudstream.runtime.PluginSectionKey.SERIES)
         if (movies.isEmpty() && series.isEmpty()) {
+            val report = if (skippedDetails.isEmpty()) "" else
+                "\nSKIPPED_ITEMS:\n" + skippedDetails.take(100).joinToString("\n")
             return@withContext Result.failure(
-                IllegalStateException("لا يوجد محتوى أفلام أو مسلسلات محمّل من إضافات CS3 المعتمدة حالياً.")
+                IllegalStateException("لا توجد عناصر CS3 صالحة للمزامنة حالياً.$report")
             )
         }
 
         val repository = com.example.data.SupabaseMediaCatalogRepository()
         var saved = 0
         var skipped = 0
-        if (movies.isNotEmpty()) {
-            val result = repository.syncRuntimeCatalog("movies", movies, accessToken)
+        for ((section, items) in listOf("movies" to movies, "series" to series)) {
+            if (items.isEmpty()) continue
+            val result = repository.syncRuntimeCatalog(section, items, accessToken)
                 .getOrElse { return@withContext Result.failure(it) }
             saved += result.saved
             skipped += result.skipped
+            skippedDetails += result.skippedDetails
         }
-        if (series.isNotEmpty()) {
-            val result = repository.syncRuntimeCatalog("series", series, accessToken)
-                .getOrElse { return@withContext Result.failure(it) }
-            saved += result.saved
-            skipped += result.skipped
+
+        val report = buildString {
+            append("تمت مزامنة كتالوج CS3: $saved عنصر، وتم تخطي $skipped عنصر.")
+            if (skippedDetails.isNotEmpty()) {
+                append("\nSKIPPED_ITEMS:\n")
+                append(skippedDetails.distinct().take(100).joinToString("\n"))
+            }
         }
-        Result.success("تمت مزامنة كتالوج CS3 إلى Supabase: $saved عنصر، وتم تخطي $skipped عنصر.")
+        Result.success(report)
     }
 
     /**
