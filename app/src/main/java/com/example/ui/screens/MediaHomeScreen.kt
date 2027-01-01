@@ -279,6 +279,31 @@ fun MediaHomeScreen(
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                         }
+                    } else if (isAnimeCategory) {
+                        item(key = "carousel_anime_popular") {
+                            CategoryRowWidget(
+                                title = "✨ ANIME • الأكثر مشاهدة",
+                                items = mediaList.take(18),
+                                onItemClick = { item -> onMediaClick(item) }
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
+                        item(key = "carousel_anime_top") {
+                            CategoryRowWidget(
+                                title = "⭐ أفضل أعمال الأنمي",
+                                items = topRatedList,
+                                onItemClick = { item -> onMediaClick(item) }
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
+                        item(key = "carousel_anime_recent") {
+                            CategoryRowWidget(
+                                title = "🔥 أحدث الأنميات",
+                                items = recentList,
+                                onItemClick = { item -> onMediaClick(item) }
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
                     } else if (isSeriesCategory) {
                         item(key = "carousel_series_popular") {
                             CategoryRowWidget(
@@ -326,7 +351,12 @@ fun MediaHomeScreen(
                     // 3. Complete grid of all approved plugin catalog items
                     item(key = "grid_header_title") {
                         Text(
-                            text = if (isMovieCategory) "🎬 جميع الأفلام" else if (isSeriesCategory) "📺 جميع المسلسلات" else "🎥 جميع الأعمال السينمائية",
+                            text = when {
+                                isMovieCategory -> "🎬 جميع الأفلام"
+                                isSeriesCategory -> "📺 جميع المسلسلات"
+                                isAnimeCategory -> "✨ جميع أعمال ANIME"
+                                else -> "🎥 جميع الأعمال السينمائية"
+                            },
                             color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
@@ -384,7 +414,12 @@ fun MediaHomeScreen(
                                     modifier = Modifier.size(52.dp)
                                 )
                                 Text(
-                                    text = if (isMovieCategory) "لا توجد أفلام متاحة حالياً" else if (isSeriesCategory) "لا توجد مسلسلات أو أنمي متاح حالياً" else "لا يوجد محتوى متاح حالياً",
+                                    text = when {
+                                        isMovieCategory -> "لا توجد أفلام متاحة حالياً"
+                                        isSeriesCategory -> "لا توجد مسلسلات متاحة حالياً"
+                                        isAnimeCategory -> "لا يوجد محتوى ANIME متاح حالياً"
+                                        else -> "لا يوجد محتوى متاح حالياً"
+                                    },
                                     color = Color.White,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
@@ -454,6 +489,7 @@ fun MediaHomeScreen(
             val categoryFilter = when {
                 isMovieCategory -> "MOVIE"
                 isSeriesCategory -> "SERIES"
+                isAnimeCategory -> "ANIME"
                 else -> "ALL"
             }
             TmdbSearchOverlay(
