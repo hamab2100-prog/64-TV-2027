@@ -133,6 +133,7 @@ fun AdminAddonsScreen(
     var busyId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
+    var skippedMediaItems by remember { mutableStateOf<List<String>>(emptyList()) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var diagnosticsEnabled by remember { mutableStateOf(com.example.util.AppDiagnostics.isEnabled()) }
     // Keep per-channel visibility changes separate from the large catalog list.
@@ -332,6 +333,7 @@ fun AdminAddonsScreen(
                             busyId = "sync_media_catalog"
                             error = null
                             status = null
+                            skippedMediaItems = emptyList()
                             try {
                                 // CS3 sources are indexed from the installed runtime. The legacy
                                 // endpoint below only imports JSON sources and skips source_type=cs3.
@@ -339,6 +341,7 @@ fun AdminAddonsScreen(
                                 var totalSaved = 0
                                 var totalSources = 0
                                 var totalSkipped = 0
+                                val skippedReport = mutableListOf<String>()
                                 val token = adminAccessToken?.takeIf { it.isNotBlank() }
                                     ?: throw IllegalStateException("انتهت جلسة المدير. أعد تسجيل الدخول.")
                                 for (section in listOf("movies", "series")) {
@@ -364,7 +367,16 @@ fun AdminAddonsScreen(
                                     totalSaved += result.optInt("saved")
                                     totalSources += result.optInt("sources")
                                     totalSkipped += result.optInt("skipped")
+                                    val details = result.optJSONArray("skipped_items") ?: JSONArray()
+                                    for (i in 0 until details.length()) {
+                                        val item = details.optJSONObject(i) ?: continue
+                                        val addon = item.optString("addon").ifBlank { "إضافة غير معروفة" }
+                                        val title = item.optString("title").ifBlank { "عنصر بلا عنوان" }
+                                        val reason = item.optString("reason").ifBlank { "سبب غير محدد" }
+                                        skippedReport += "$addon — $title: $reason"
+                                    }
                                 }
+                                skippedMediaItems = skippedReport.take(250)
                                 val runtimeMessage = runtimeResult.getOrNull().orEmpty()
                                 val jsonMessage = "مصادر JSON: $totalSaved عمل، $totalSources مصدر، $totalSkipped متجاوز."
                                 status = listOf(runtimeMessage, jsonMessage).filter { it.isNotBlank() }.joinToString(" ")
@@ -392,6 +404,24 @@ fun AdminAddonsScreen(
                 }
             }
         }
+            if (skippedMediaItems.isNotEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
+                    border = BorderStroke(1.dp, Color(0xFFFFB36B).copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("العناصر التي لم تُستورد (${skippedMediaItems.size})", color = Color(0xFFFFB36B), fontWeight = FontWeight.Bold)
+                        Text("هذه العناصر لم تُخفَ بصمت؛ يظهر هنا اسم الإضافة والعنصر وسبب عدم إدخاله. بعض العناصر تحتاج رابط تشغيل صالحاً أو تصحيح بيانات المصدر.", color = Color.LightGray, fontSize = 10.sp)
+                        LazyColumn(Modifier.heightIn(max = 280.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            items(skippedMediaItems) { item ->
+                                Text("• $item", color = Color.White, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (activePage == "repositories") {
         Card(colors = CardDefaults.cardColors(containerColor = AdminPalette.SurfaceElevated),
