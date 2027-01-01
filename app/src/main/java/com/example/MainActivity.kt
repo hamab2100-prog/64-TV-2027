@@ -430,6 +430,28 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 val nowPlaying by viewModel.nowPlaying.collectAsState()
                 val nowPlayingStreamLink by viewModel.nowPlayingStreamLink.collectAsState()
                 val nowPlayingStreamLinks by viewModel.nowPlayingStreamLinks.collectAsState()
+                val supabaseLiveChannels by viewModel.supabaseLiveChannels.collectAsState()
+                var liveViewerCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+                var viewerCountsAvailable by remember { mutableStateOf(false) }
+
+                // Viewer counts are fetched only in the manager app and shown only in its live player.
+                androidx.compose.runtime.LaunchedEffect(isAdminAuthenticated) {
+                    if (!isAdminAuthenticated) {
+                        liveViewerCounts = emptyMap()
+                        viewerCountsAvailable = false
+                        return@LaunchedEffect
+                    }
+                    val viewerRepository = com.example.data.SupabaseViewerCountsRepository()
+                    while (true) {
+                        viewerRepository.fetchCounts(viewModel.adminAccessToken().orEmpty())
+                            .onSuccess {
+                                liveViewerCounts = it
+                                viewerCountsAvailable = true
+                            }
+                            .onFailure { viewerCountsAvailable = false }
+                        delay(20_000)
+                    }
+                }
 
                 // Dynamically manage immersive mode and system bars visibility
                 // Always force hiding the status/navigation system bars for full immersive cinematic display.
@@ -442,6 +464,19 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 if (nowPlaying != null) {
                     lastActiveChannel = nowPlaying
                 }
+                val activeViewerChannelId = remember(lastActiveChannel?.id, supabaseLiveChannels) {
+                    val catalogChannel = lastActiveChannel?.let { active ->
+                        supabaseLiveChannels.firstOrNull { it.id == active.id }
+                    }
+                    catalogChannel?.url
+                        ?.takeIf { it.startsWith("64tv://channel/") }
+                        ?.removePrefix("64tv://channel/")
+                        ?.substringBefore('?')
+                        ?.takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
+                }
+                val activeViewerCount = if (isAdminAuthenticated && viewerCountsAvailable && activeViewerChannelId != null) {
+                    liveViewerCounts[activeViewerChannelId] ?: 0
+                } else null
                 val completeList by viewModel.pagedAndFilteredItems.collectAsState()
 
                 val isUpdateRequired by viewModel.isUpdateRequired.collectAsState()
@@ -894,6 +929,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                                     playlist = completeList,
                                     streamLink = nowPlayingStreamLink,
                                     streamLinks = nowPlayingStreamLinks,
+                                    viewerCount = activeViewerCount,
                                     isResolving = nowPlayingStreamLinks.isEmpty() &&
                                         (com.example.plugins.PluginHostController.decodeRef(activeChannel.url) != null ||
                                             activeChannel.url.startsWith("64tv://content/")),
