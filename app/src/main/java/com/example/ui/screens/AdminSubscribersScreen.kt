@@ -57,6 +57,7 @@ internal fun AdminSubscribersScreen(
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var isSyncingCatalog by remember { mutableStateOf(false) }
+    var isCatalogLoaded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
     var editingUserId by remember { mutableStateOf<String?>(null) }
@@ -88,7 +89,9 @@ internal fun AdminSubscribersScreen(
             }
             try {
                 catalog = repository.loadCatalog(token)
+                isCatalogLoaded = true
             } catch (error: Exception) {
+                isCatalogLoaded = false
                 errors += error.message ?: "تعذر تحميل كتالوج المحتوى."
             }
             message = if (errors.isEmpty()) {
@@ -137,6 +140,11 @@ internal fun AdminSubscribersScreen(
             try {
                 val currentId = editingUserId
                 if (currentId == null) {
+                    if (!isCatalogLoaded) {
+                        message = "حدّث كتالوج المحتوى أولاً قبل إنشاء حساب جديد."
+                        isSaving = false
+                        return@launch
+                    }
                     if (password.length < 8) {
                         message = "أدخل كلمة مرور لا تقل عن 8 أحرف."
                         isSaving = false
@@ -156,16 +164,22 @@ internal fun AdminSubscribersScreen(
                     message = "تم إنشاء الحساب وحفظ المحتوى المسموح به."
                 } else {
                     repository.updateAccount(token, currentId, plan, status)
-                    repository.setContent(
-                        token,
-                        currentId,
-                        selectedIds.intersect(catalog.liveChannels.map { it.id }.toSet()),
-                        selectedIds.intersect(catalog.mediaItems.map { it.id }.toSet())
-                    )
+                    if (isCatalogLoaded) {
+                        repository.setContent(
+                            token,
+                            currentId,
+                            selectedIds.intersect(catalog.liveChannels.map { it.id }.toSet()),
+                            selectedIds.intersect(catalog.mediaItems.map { it.id }.toSet())
+                        )
+                    }
                     if (password.isNotBlank()) repository.resetPassword(token, currentId, password)
                     password = ""
                     accounts = repository.loadAccounts(token)
-                    message = "تم تحديث الاشتراك والمحتوى للحساب."
+                    message = if (isCatalogLoaded) {
+                        "تم تحديث الاشتراك والمحتوى للحساب."
+                    } else {
+                        "تم تحديث بيانات الاشتراك. لم تتغير صلاحيات المحتوى لأن الكتالوج غير محمّل."
+                    }
                 }
             } catch (error: Exception) {
                 message = error.message ?: "تعذر حفظ الحساب."
