@@ -130,6 +130,7 @@ fun MediaHomeScreen(
             isSearching = false
         } else {
             isSearching = true
+            searchResults = emptyList()
             // Debounce key-by-key input and filter the catalog off the UI thread.
             kotlinx.coroutines.delay(120)
             val results = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -544,17 +545,10 @@ fun TmdbSearchOverlay(
     }
 
     val activeList = remember(query, searchResults, allCatalog, categoryFilter) {
-        val baseList = if (query.isNotBlank()) {
-            if (searchResults.isNotEmpty()) searchResults else allCatalog.filter {
-                it.title.contains(query, ignoreCase = true) || it.overview.contains(query, ignoreCase = true)
-            }
-        } else {
-            allCatalog
-        }
-
+        val baseList = if (query.isNotBlank()) searchResults else allCatalog
         when (categoryFilter) {
             "MOVIE" -> baseList.filter { it.type.equals("movie", ignoreCase = true) }
-            "SERIES" -> baseList.filter { !it.type.equals("movie", ignoreCase = true) }
+            "SERIES" -> baseList.filter { it.type.equals("series", ignoreCase = true) }
             else -> baseList
         }
     }
@@ -631,7 +625,11 @@ fun TmdbSearchOverlay(
                         .background(Color(0xFF0E0728))
                         .padding(12.dp)
                 ) {
-                    if (activeList.isEmpty()) {
+                    if (isSearching) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = MediaAccent, strokeWidth = 2.dp)
+                        }
+                    } else if (activeList.isEmpty()) {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
