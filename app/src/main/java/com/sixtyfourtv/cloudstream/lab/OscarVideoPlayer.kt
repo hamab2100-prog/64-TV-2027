@@ -4,6 +4,21 @@ import android.net.Uri
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.C
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +38,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.TrackSelectionDialogBuilder
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 
@@ -43,11 +61,14 @@ fun OscarVideoPlayer(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    val trackSelector = remember { DefaultTrackSelector(context) }
     val exoPlayer = remember {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply {
             playWhenReady = true
         }
     }
+    var resizeModeIndex by remember { mutableIntStateOf(0) }
+    val resizeModes = remember { intArrayOf(AspectRatioFrameLayout.RESIZE_MODE_FIT, AspectRatioFrameLayout.RESIZE_MODE_ZOOM, AspectRatioFrameLayout.RESIZE_MODE_FILL) }
 
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
@@ -152,12 +173,15 @@ fun OscarVideoPlayer(
         }
     }
 
-    AndroidView(
+    var playerView: PlayerView? by remember { androidx.compose.runtime.mutableStateOf(null) }
+    Box(modifier = modifier) {
+      AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
                 player = exoPlayer
                 useController = true
                 keepScreenOn = true
+                resizeMode = resizeModes[resizeModeIndex]
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
@@ -165,12 +189,27 @@ fun OscarVideoPlayer(
             }
         },
         update = { view ->
-            if (view.player !== exoPlayer) {
-                view.player = exoPlayer
-            }
+            if (view.player !== exoPlayer) view.player = exoPlayer
+            view.resizeMode = resizeModes[resizeModeIndex]
+            playerView = view
         },
-        modifier = modifier
-    )
+        modifier = Modifier.fillMaxSize()
+      )
+      Row(
+        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        IconButton(onClick = {
+            runCatching {
+                TrackSelectionDialogBuilder(context, "جودة الفيديو", exoPlayer, C.TRACK_TYPE_VIDEO).build().show()
+            }
+        }) { Icon(Icons.Default.HighQuality, contentDescription = "اختيار جودة الفيديو", tint = androidx.compose.ui.graphics.Color.White) }
+        IconButton(onClick = { resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size }) {
+            Icon(Icons.Default.AspectRatio, contentDescription = "تغيير أبعاد الصورة", tint = androidx.compose.ui.graphics.Color.White)
+        }
+      }
+    }
 }
 
 @OptIn(UnstableApi::class)
