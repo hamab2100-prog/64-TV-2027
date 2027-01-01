@@ -112,9 +112,8 @@ fun MediaDetailsScreen(
             } catch (_: Exception) {
                 // Keep the details page usable with its built-in season/episode fallback.
                 tvSeriesDetails = null
-            } finally {
-                isLoadingDetails = false
             }
+            isLoadingDetails = false
         }
     }
 
