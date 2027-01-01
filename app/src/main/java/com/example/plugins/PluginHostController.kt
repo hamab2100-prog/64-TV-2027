@@ -962,6 +962,7 @@ class PluginHostController(private val appContext: Context) {
                 }
                 RuntimeMediaCatalogItem(
                     pluginId = item.pluginId,
+                    pluginName = record.displayName,
                     addonSourceUrl = record.sourceUrl,
                     itemUrl = itemUrl,
                     pluginRef = encodeRef(item.pluginId, itemUrl, isEpisode = false),
