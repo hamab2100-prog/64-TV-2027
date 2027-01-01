@@ -95,7 +95,9 @@ internal fun AdminLiveChannelsSection(
                             title = item.title,
                             group = group,
                             sourceLabel = section.displayTitle.ifBlank { "إضافة CS3" },
-                            isVisible = ChannelVisibilityStore.isVisible(context, item.title)
+                            isVisible = ChannelVisibilityStore.isVisible(context, item.title),
+                            channelId = item.url.takeIf { it.startsWith("64tv://channel/") }
+                                ?.removePrefix("64tv://channel/")?.substringBefore('?')
                         )
                     )
                 }
