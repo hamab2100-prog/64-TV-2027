@@ -156,7 +156,7 @@ fun OscarVideoPlayer(
             if (view.player !== exoPlayer) view.player = exoPlayer
             // FILL always measures against the actual PlayerView bounds on each device.
             view.resizeMode = resizeMode
-            view.install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected)
+            view.install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected, onPrevious, onNext, onExpand, onClose)
         },
         modifier = modifier
     )
