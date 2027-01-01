@@ -175,6 +175,15 @@ Deno.serve(async (req: Request) => {
           const item = rawItem as Record<string, unknown>;
           const stream = str(item.stream_url ?? item.streamUrl ?? item.url ?? item.link, 2048);
           const title = str(item.title ?? item.name ?? item.label, 200) || addonName + " " + (index + 1);
+          const restrictedText = [
+            title, str(item.group_title, 120), str(item.category, 120),
+            ...(Array.isArray(item.genres) ? item.genres.map((value) => str(value, 60)) : []),
+          ].join(" ").toLowerCase();
+          if (item.adult === true || item.is_adult === true || item.nsfw === true ||
+              /(^|[^a-z])(adult|xxx|porn|pornography|hentai|erotic)([^a-z]|$)|18\\s*\\+/i.test(restrictedText)) {
+            addSkipped(addonName, "محتوى محجوب لملاءمة العمر", "محتوى مقيّد عمرياً");
+            continue;
+          }
           if (!/^https?:\/\//i.test(stream)) {
             addSkipped(addonName, title, "لا يحتوي العنصر على رابط تشغيل HTTP/HTTPS صالح");
             continue;
