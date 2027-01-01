@@ -13,6 +13,8 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -28,9 +30,12 @@ import java.util.Locale
 private data class EditableLiveChannel(
     val id: String,
     val originalTitle: String,
-    var title: String,
-    var group: String
-)
+    titleState: androidx.compose.runtime.MutableState<String>,
+    groupState: androidx.compose.runtime.MutableState<String>
+) {
+    var title by titleState
+    var group by groupState
+}
 
 @Composable
 internal fun AdminLiveChannelsSection(
@@ -52,7 +57,7 @@ internal fun AdminLiveChannelsSection(
             val id = item.url.removePrefix("64tv://channel/").substringBefore('?')
             if (!item.url.startsWith("64tv://channel/") ||
                 !id.matches(Regex("[0-9a-fA-F-]{36}"))) null
-            else EditableLiveChannel(id, item.title, item.title, item.groupName.ifBlank { "قنوات أخرى" })
+            else EditableLiveChannel(id, item.title, mutableStateOf(item.title), mutableStateOf(item.groupName.ifBlank { "قنوات أخرى" }))
         }.distinctBy { it.id }
     }
     val fingerprint = remember(managed) { managed.joinToString("|") { it.id + ":" + it.title + ":" + it.group } }
