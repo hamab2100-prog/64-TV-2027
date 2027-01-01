@@ -305,6 +305,7 @@ class MultiPluginManager(
         }
 
         val syncStartMs = System.currentTimeMillis()
+        val isVavooArabiaOnly = record.displayName.trim().equals("Vavoo", ignoreCase = true)
         activeRecords[record.pluginId] = record
 
         // Step 1: Hydrate cache immediately before touching network or DEX loader.
@@ -312,9 +313,14 @@ class MultiPluginManager(
         var hadAnyCache = false
         for (section in PluginSectionKey.entries) {
             val env = cacheStore.read(record.pluginId, section, expectedSha256 = record.sha256.ifBlank { null })
-            if (env != null && env.items.isNotEmpty()) {
+            val cachedItems = if (isVavooArabiaOnly && env != null) {
+                env.items.filter { it.categoryName.trim().equals("Arabia", ignoreCase = true) }
+            } else {
+                env?.items.orEmpty()
+            }
+            if (env != null && cachedItems.isNotEmpty()) {
                 hadAnyCache = true
-                env.items.forEach { item ->
+                cachedItems.forEach { item ->
                     if (item.apiName.isNotBlank() && item.itemUrl.isNotBlank()) {
                         itemProviderNames["${record.pluginId}|${item.itemUrl.trim()}"] = item.apiName
                     }
@@ -323,7 +329,7 @@ class MultiPluginManager(
                     pluginId = record.pluginId,
                     pluginName = record.displayName,
                     section = section,
-                    items = env.items,
+                    items = cachedItems,
                     stage = PluginLoadStage.CACHED,
                     fromCache = true,
                     syncComplete = env.syncComplete,
@@ -390,6 +396,11 @@ class MultiPluginManager(
                 fun addItem(item: PluginCatalogItem): Boolean {
                     val urlKey = item.itemUrl.trim()
                     if (urlKey.isEmpty()) return false
+                    // Also prevent old/non-Arabia cache or mixed provider responses from
+                    // leaking other Vavoo categories into the catalog.
+                    if (isVavooArabiaOnly &&
+                        !item.categoryName.trim().equals("Arabia", ignoreCase = true)
+                    ) return false
                     val seen = sectionSeenUrls.getOrPut(item.section) { linkedSetOf() }
                     val dedupKey = "${item.categoryName.trim().lowercase()}|$urlKey|${item.title.trim().lowercase()}"
                     if (!seen.add(dedupKey)) {
@@ -414,6 +425,17 @@ class MultiPluginManager(
                 for (api in providers) {
                     val fallbackSection = inferFallbackSection(api)
                     val entries = api.mainPage
+                    // Vavoo is intentionally restricted to Arabia: never request its other
+                    // provider categories, and do not fall back to the provider-wide request.
+                    val selectedEntries = if (isVavooArabiaOnly) {
+                        entries.filter { it.name.trim().equals("Arabia", ignoreCase = true) }
+                    } else {
+                        entries
+                    }
+                    if (entries.isEmpty() && isVavooArabiaOnly) {
+                        stopReasons.add("no_selected_category:Arabia")
+                        continue
+                    }
                     if (entries.isEmpty()) {
                         // Do not assume every plugin declares mainPage or sets hasMainPage=true.
                         // Always try a safe page-1 default request and classify whatever real items come back.
@@ -460,7 +482,7 @@ class MultiPluginManager(
                         continue
                     }
 
-                    for (entry in entries) {
+                    for (entry in selectedEntries) {
                         val req = MainPageRequest(entry.name, entry.data, entry.horizontalImages)
                         try {
                             val resp = api.getMainPage(1, req)
