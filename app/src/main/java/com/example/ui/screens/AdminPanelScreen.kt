@@ -679,8 +679,7 @@ fun AdminPanelScreen(
 
                     AdminSectionTab.SUBSCRIBERS -> {
                         AdminSubscribersScreen(
-                            adminAccessToken = viewModel.adminAccessToken(),
-                            onSyncCatalog = { viewModel.syncAllSubscriberCatalogsToSupabase() }
+                            adminAccessToken = viewModel.adminAccessToken()
                         )
                     }
 
