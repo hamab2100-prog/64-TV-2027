@@ -135,23 +135,15 @@ Deno.serve(async (req: Request) => {
     if (rateError || allowed !== true) return reply(429, { ok: false, error: "rate_limit_exceeded" });
 
     if (action === "catalog") {
-      const [live, media] = await Promise.all([
-        db.from("live_channels")
-          .select("id,title,logo_url,category_id,display_order")
-          .eq("is_active", true).eq("is_published", true)
-          .order("display_order", { ascending: true }).order("title", { ascending: true }).limit(1000),
-        db.from("content_items")
-          .select("id,content_type,title,poster_url,year,genres,display_order")
-          .eq("is_published", true)
-          .in("content_type", ["movie", "series"])
-          .order("display_order", { ascending: true }).order("title", { ascending: true }).limit(1000),
-      ]);
-      if (live.error || media.error) return reply(503, { ok: false, error: "content_catalog_unavailable" });
+      const { data: live, error } = await db.from("live_channels")
+        .select("id,title,logo_url,category_id,display_order")
+        .eq("is_active", true).eq("is_published", true)
+        .order("display_order", { ascending: true }).order("title", { ascending: true }).limit(1000);
+      if (error) return reply(503, { ok: false, error: "live_channel_catalog_unavailable" });
       return reply(200, {
         ok: true,
-        live_channels: live.data ?? [],
-        media_items: media.data ?? [],
-        counts: { live: live.data?.length ?? 0, media: media.data?.length ?? 0 },
+        live_channels: live ?? [],
+        counts: { live: live?.length ?? 0 },
       });
     }
 
@@ -209,15 +201,12 @@ Deno.serve(async (req: Request) => {
         .select("user_id,username,subscription_plan,status,starts_at,expires_at,created_at,updated_at,last_login_at")
         .eq("user_id", userId).maybeSingle();
       if (error || !account) return reply(404, { ok: false, error: "account_not_found" });
-      const [live, media] = await Promise.all([
-        db.from("subscriber_live_access").select("live_channel_id").eq("user_id", userId),
-        db.from("subscriber_media_access").select("content_item_id").eq("user_id", userId),
-      ]);
-      if (live.error || media.error) return reply(503, { ok: false, error: "account_content_unavailable" });
+      const { data: live, error: liveError } = await db.from("subscriber_live_access")
+        .select("live_channel_id").eq("user_id", userId);
+      if (liveError) return reply(503, { ok: false, error: "account_live_access_unavailable" });
       return reply(200, {
         ok: true, account: safeAccount(account),
-        live_channel_ids: (live.data ?? []).map((x) => x.live_channel_id),
-        media_content_ids: (media.data ?? []).map((x) => x.content_item_id),
+        live_channel_ids: (live ?? []).map((x) => x.live_channel_id),
       });
     }
 
@@ -229,7 +218,7 @@ Deno.serve(async (req: Request) => {
       if (password.length < 8 || password.length > 128) return reply(400, { ok: false, error: "invalid_password" });
       if (!plans.has(plan)) return reply(400, { ok: false, error: "invalid_subscription_plan" });
       const liveIds = stringArray(payload.live_channel_ids ?? []);
-      const mediaIds = stringArray(payload.media_content_ids ?? []);
+      const mediaIds: string[] = [];
       const { data: existing } = await db.from("subscriber_accounts").select("user_id").eq("username", username).maybeSingle();
       if (existing) return reply(409, { ok: false, error: "username_already_exists" });
 
@@ -324,7 +313,7 @@ Deno.serve(async (req: Request) => {
     if (action === "accounts.set_content") {
       const userId = String(payload.user_id ?? "");
       const liveIds = stringArray(payload.live_channel_ids ?? []);
-      const mediaIds = stringArray(payload.media_content_ids ?? []);
+      const mediaIds: string[] = [];
       const { data, error } = await db.rpc("replace_subscriber_entitlements", {
         p_user_id: userId, p_live_channel_ids: liveIds, p_media_content_ids: mediaIds,
       });
