@@ -33,6 +33,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.R as Media3R
 
 private const val PLAYER_TAG = "OscarVideoPlayer"
 
@@ -182,8 +183,7 @@ private fun PlayerView.install64TvControls(
     // Media3 1.1.1 defines exo_bottom_bar as a FrameLayout, not a LinearLayout.
     // Its native horizontal button row is exo_basic_controls. Add every 64 TV control
     // directly to that row so no detached/floating controller is created.
-    val controlsId = resources.getIdentifier("exo_basic_controls", "id", "androidx.media3.ui")
-    val host = if (controlsId != 0) findViewById<LinearLayout>(controlsId) else null
+    val host = findViewById<LinearLayout>(Media3R.id.exo_basic_controls)
     if (host == null) {
         Log.w(PLAYER_TAG, "Media3 native exo_basic_controls row was not found; skipping custom controls")
         return
