@@ -180,7 +180,7 @@ Deno.serve(async (req: Request) => {
             ...(Array.isArray(item.genres) ? item.genres.map((value) => str(value, 60)) : []),
           ].join(" ").toLowerCase();
           if (item.adult === true || item.is_adult === true || item.nsfw === true ||
-              /(^|[^a-z])(adult|xxx|porn|pornography|hentai|erotic)([^a-z]|$)|18\\s*\\+/i.test(restrictedText)) {
+              /(^|[^a-z])(adult|xxx|porn|pornography|hentai|erotic)([^a-z]|$)|18\s*\+/i.test(restrictedText)) {
             addSkipped(addonName, "محتوى محجوب لملاءمة العمر", "محتوى مقيّد عمرياً");
             continue;
           }
