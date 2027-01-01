@@ -1,13 +1,15 @@
 package com.lagradost.cloudstream3
 
+import com.lagradost.cloudstream3.utils.AtomicList
+import com.lagradost.cloudstream3.utils.AtomicMutableList
+import com.lagradost.cloudstream3.utils.atomicListOf
+
 /**
- * Isolated registry aligned with official CloudStream v4.9.1 `APIHolder`
- * (defined in `library/src/commonMain/kotlin/com/lagradost/cloudstream3/MainAPI.kt`).
+ * CloudStream v4.9.1 provider registry API shape.
  *
- * NOTE ON OFFICIAL DIFFERENCE:
- * Official v4.9.1 backs `allProviders` and `apis` with `kotlinx-atomicfu`'s `AtomicList<MainAPI>`.
- * This isolated PoC keeps `@Synchronized` `MutableList<MainAPI>` to avoid adding `kotlinx-atomicfu`
- * while no audited plugin reads `APIHolder.allProviders` or `APIHolder.apis` directly.
+ * The official implementation uses atomicfu-backed AtomicList. 64 TV keeps the
+ * same public list types and method surface while using a JVM-monitor-backed
+ * implementation in this isolated Android runtime module.
  */
 object APIHolder {
     val unixTimeMS: Long
@@ -16,21 +18,18 @@ object APIHolder {
     val unixTime: Long
         get() = unixTimeMS / 1000L
 
-    val allProviders: MutableList<MainAPI> = mutableListOf()
-    var apis: MutableList<MainAPI> = mutableListOf()
+    val allProviders: AtomicMutableList<MainAPI> = atomicListOf()
+    var apis: AtomicList<MainAPI> = atomicListOf()
     var apiMap: Map<String, Int>? = null
 
     private val pluginMapping: MutableMap<String, String> = linkedMapOf()
 
-    /** String extension helper matching official v4.9.1 `APIHolder.capitalize()`. */
-    fun String.capitalize(): String {
-        return this.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-    }
+    fun String.capitalize(): String =
+        replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
-    @Synchronized
     fun initAll() {
-        for (api in allProviders) {
-            api.init()
+        allProviders.withLock {
+            allProviders.forEach { it.init() }
         }
         apiMap = null
     }
@@ -44,18 +43,18 @@ object APIHolder {
 
     @Synchronized
     fun addPluginMapping(plugin: MainAPI) {
-        apis.removeAll { it === plugin || (it.name == plugin.name && it.sourcePlugin == plugin.sourcePlugin) }
-        apis.add(plugin)
-        val pluginName = plugin.sourcePlugin
-        if (pluginName != null) {
-            pluginMapping[plugin.name] = pluginName
-        }
+        apis = apis.filter {
+            it !== plugin && !(it.name == plugin.name && it.sourcePlugin == plugin.sourcePlugin)
+        } + plugin
+        plugin.sourcePlugin?.let { pluginMapping[plugin.name] = it }
         initMap(forcedUpdate = true)
     }
 
     @Synchronized
     fun removePluginMapping(plugin: MainAPI) {
-        apis.removeAll { it === plugin || (it.name == plugin.name && it.sourcePlugin == plugin.sourcePlugin) }
+        apis = apis.filter {
+            it !== plugin && !(it.name == plugin.name && it.sourcePlugin == plugin.sourcePlugin)
+        }
         pluginMapping.remove(plugin.name)
         initMap(forcedUpdate = true)
     }
@@ -63,33 +62,48 @@ object APIHolder {
     @Synchronized
     fun unregisterByPlugin(pluginFilename: String?) {
         if (pluginFilename == null) return
-        val removed = allProviders.filter { it.sourcePlugin == pluginFilename }
+        val removed = allProviders.withLock { allProviders.filter { it.sourcePlugin == pluginFilename } }
         removed.forEach { removePluginMapping(it) }
         allProviders.removeAll { it.sourcePlugin == pluginFilename }
-        apis.removeAll { it.sourcePlugin == pluginFilename }
+        apis = apis.filter { it.sourcePlugin != pluginFilename }
+        pluginMapping.entries.removeAll { it.value == pluginFilename }
         initMap(forcedUpdate = true)
     }
 
     @Synchronized
     fun getPluginMapping(apiName: String): String? = pluginMapping[apiName]
 
-    @Synchronized
     fun getApiFromNameNull(apiName: String?): MainAPI? {
-        if (apiName.isNullOrBlank()) return null
-        return allProviders.firstOrNull { it.name.equals(apiName, ignoreCase = true) }
+        if (apiName == null) return null
+        return allProviders.withLock {
+            apis.withLock {
+                apiMap?.get(apiName)?.let { apis.getOrNull(it) }
+                    ?: apis.firstOrNull { it.name.equals(apiName, ignoreCase = true) }
+                    ?: allProviders.firstOrNull { it.name.equals(apiName, ignoreCase = true) }
+            }
+        }
+    }
+
+    fun getApiFromUrlNull(url: String?): MainAPI? {
+        if (url == null) return null
+        return allProviders.withLock {
+            allProviders.firstOrNull { url.startsWith(it.mainUrl) }
+        }
     }
 
     @Synchronized
     fun clearAllForTest() {
         allProviders.clear()
-        apis.clear()
+        apis = atomicListOf()
         pluginMapping.clear()
         apiMap = null
     }
 
     private fun initMap(forcedUpdate: Boolean = false) {
-        if (apiMap == null || forcedUpdate) {
-            apiMap = apis.mapIndexed { index, api -> api.name to index }.toMap()
+        apis.withLock {
+            if (apiMap == null || forcedUpdate) {
+                apiMap = apis.mapIndexed { index, api -> api.name to index }.toMap()
+            }
         }
     }
 
@@ -97,8 +111,8 @@ object APIHolder {
         allProviders.removeAll {
             it === element || (it.name == element.name && it.sourcePlugin == element.sourcePlugin)
         }
-        apis.removeAll {
-            it === element || (it.name == element.name && it.sourcePlugin == element.sourcePlugin)
+        apis = apis.filter {
+            it !== element && !(it.name == element.name && it.sourcePlugin == element.sourcePlugin)
         }
     }
 }

@@ -166,7 +166,9 @@ fun DashboardScreen(
     onNavigateToCategory: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    onOpenMediaDetails: (MediaModel) -> Unit = {}
+    onOpenMediaDetails: (MediaModel) -> Unit = {},
+    isAdminAuthenticated: Boolean = false,
+    onNavigateToAdmin: () -> Unit = {}
 ) {
     SideEffect { com.example.util.AppDiagnostics.setCurrentScreen("Dashboard") }
     val currentLang by viewModel.language.collectAsState()
@@ -181,6 +183,12 @@ fun DashboardScreen(
     val movieAddonSections by viewModel.movieAddonSections.collectAsState()
     val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
     val context = LocalContext.current
+    val sectionSettingsRevision = com.example.data.AppSectionSettingsStore.revision
+    val isLiveSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "LIVE")
+    val isMoviesSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "MOVIE")
+    val isSeriesSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "SERIES")
+    val isAnimeSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "ANIME")
+    val isQuranSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "QURAN")
     val todayMatches by viewModel.todayMatches.collectAsState()
     val mostWatchedChannels by produceState(
         initialValue = emptyList<PlaylistItem>(),
@@ -258,38 +266,50 @@ fun DashboardScreen(
             }
         }
     }
-    val displayedMovies = remember(pluginMovies, addonMovieModels) {
-        (pluginMovies + addonMovieModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
+    val displayedMovies = remember(pluginMovies, addonMovieModels, sectionSettingsRevision) {
+        (pluginMovies + addonMovieModels)
+            .filterNot { it.isAnime || (it.sourcePluginId.isNotBlank() &&
+                com.example.data.AppSectionSettingsStore.isPluginRoutedToAnime(context, it.sourcePluginId)) }
+            .distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
-    val displayedSeries = remember(pluginSeries, addonSeriesModels) {
-        (pluginSeries + addonSeriesModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
+    val displayedSeries = remember(pluginSeries, addonSeriesModels, sectionSettingsRevision) {
+        (pluginSeries + addonSeriesModels)
+            .filterNot { it.isAnime || (it.sourcePluginId.isNotBlank() &&
+                com.example.data.AppSectionSettingsStore.isPluginRoutedToAnime(context, it.sourcePluginId)) }
+            .distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
+    }
+    val displayedAnime = remember(pluginMovies, pluginSeries, sectionSettingsRevision) {
+        (pluginMovies + pluginSeries)
+            .filter { it.isAnime || (it.sourcePluginId.isNotBlank() &&
+                com.example.data.AppSectionSettingsStore.isPluginRoutedToAnime(context, it.sourcePluginId)) }
+            .distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
 
     // Four curated home spotlights: newest movie, newest series, a featured live channel,
     // and a currently-live match. The spotlight changes every four seconds.
-    val heroItems = remember(displayedMovies, displayedSeries, mostWatchedChannels, todayMatches, allPlaylistItems, isArabic) {
+    val heroItems = remember(displayedMovies, displayedSeries, mostWatchedChannels, todayMatches, allPlaylistItems, isArabic, isMoviesSectionVisible, isSeriesSectionVisible, isLiveSectionVisible) {
         buildList {
-            displayedMovies.maxByOrNull { it.releaseDate }?.let { media ->
+            if (isMoviesSectionVisible) displayedMovies.maxByOrNull { it.releaseDate }?.let { media ->
                 add(DashboardHeroSlide(
                     key = "movie:${media.id}", kindLabel = if (isArabic) "أحدث فيلم" else "LATEST MOVIE",
                     title = media.title, imageUrl = media.backdropUrl, posterUrl = media.posterUrl,
                     year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
                 ))
             }
-            displayedSeries.maxByOrNull { it.releaseDate }?.let { media ->
+            if (isSeriesSectionVisible) displayedSeries.maxByOrNull { it.releaseDate }?.let { media ->
                 add(DashboardHeroSlide(
                     key = "series:${media.id}", kindLabel = if (isArabic) "أحدث مسلسل" else "LATEST SERIES",
                     title = media.title, imageUrl = media.backdropUrl, posterUrl = media.posterUrl,
                     year = media.releaseDate.take(4), rating = media.rating, subtitle = media.overview, media = media
                 ))
             }
-            mostWatchedChannels.firstOrNull()?.let { channel ->
+            if (isLiveSectionVisible) mostWatchedChannels.firstOrNull()?.let { channel ->
                 add(DashboardHeroSlide(
                     key = "channel:${channel.id}", kindLabel = if (isArabic) "أفضل قناة" else "FEATURED CHANNEL",
                     title = channel.title, posterUrl = channel.logoUrl, subtitle = channel.groupName, channel = channel
                 ))
             }
-            todayMatches.firstOrNull { it.status.uppercase(Locale.ROOT) in setOf("LIVE", "1H", "HT", "2H", "ET", "P", "BT", "INT") }?.let { match ->
+            if (isLiveSectionVisible) todayMatches.firstOrNull { it.status.uppercase(Locale.ROOT) in setOf("LIVE", "1H", "HT", "2H", "ET", "P", "BT", "INT") }?.let { match ->
                 val matchChannel = allPlaylistItems.firstOrNull {
                     it.category.equals("LIVE", true) && match.channel.isNotBlank() &&
                         (it.title.contains(match.channel, true) || match.channel.contains(it.title, true))
@@ -351,10 +371,11 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterVertically)
             ) {
                 HomeRailAction(Icons.Default.Home, "Home", currentCategory.equals("HOME", true)) { scope.launch { homeListState.animateScrollToItem(0) } }
-                HomeRailAction(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
-                HomeRailAction(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
-                HomeRailAction(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
-                HomeRailAction(Icons.Default.MenuBook, if (isArabic) "قرآن" else "Quran", currentCategory.equals("QURAN", true)) { showMatchesOverlay = true }
+                if (isLiveSectionVisible) HomeRailAction(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
+                if (isMoviesSectionVisible) HomeRailAction(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
+                if (isSeriesSectionVisible) HomeRailAction(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
+                if (isAnimeSectionVisible) HomeRailAction(Icons.Default.Star, "ANIME", currentCategory.equals("ANIME", true)) { onNavigateToCategory("ANIME") }
+                if (isQuranSectionVisible) HomeRailAction(Icons.Default.MenuBook, if (isArabic) "قرآن" else "Quran", currentCategory.equals("QURAN", true)) { showMatchesOverlay = true }
             }
             Column(modifier = Modifier.fillMaxSize().weight(1f)) {
             // Reference layout: cinematic feature panel followed by independently scrolling content rows.
@@ -680,28 +701,42 @@ fun DashboardScreen(
                         isArabic = isArabic,
                         moviesImage = displayedMovies.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedMovies.firstOrNull()?.posterUrl.orEmpty() },
                         seriesImage = displayedSeries.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedSeries.firstOrNull()?.posterUrl.orEmpty() },
+                        animeImage = displayedAnime.firstOrNull()?.backdropUrl.orEmpty().ifBlank { displayedAnime.firstOrNull()?.posterUrl.orEmpty() },
                         liveImage = mostWatchedChannels.firstOrNull()?.logoUrl.orEmpty(),
+                        showMovies = isMoviesSectionVisible,
+                        showSeries = isSeriesSectionVisible,
+                        showAnime = isAnimeSectionVisible,
+                        showLive = isLiveSectionVisible,
+                        showQuran = isQuranSectionVisible,
                         onMovies = { onNavigateToCategory("MOVIE") },
                         onSeries = { onNavigateToCategory("SERIES") },
+                        onAnime = { onNavigateToCategory("ANIME") },
                         onLive = { onNavigateToCategory("LIVE") },
                         onQuran = { showMatchesOverlay = true }
                     )
                 }
-                item(key = "latest_movies_row") {
+                if (isMoviesSectionVisible) item(key = "latest_movies_row") {
                     CinematicMediaCarousel(
                         title = if (isArabic) "أحدث الأفلام" else "Latest Movies",
                         items = displayedMovies.take(24),
                         onItemClick = onOpenMediaDetails
                     )
                 }
-                item(key = "latest_series_row") {
+                if (isSeriesSectionVisible) item(key = "latest_series_row") {
                     CinematicMediaCarousel(
                         title = if (isArabic) "أحدث المسلسلات" else "Latest Series",
                         items = displayedSeries.take(24),
                         onItemClick = onOpenMediaDetails
                     )
                 }
-                item(key = "popular_live_channels_row") {
+                if (isAnimeSectionVisible) item(key = "latest_anime_row") {
+                    CinematicMediaCarousel(
+                        title = "ANIME",
+                        items = displayedAnime.take(24),
+                        onItemClick = onOpenMediaDetails
+                    )
+                }
+                if (isLiveSectionVisible) item(key = "popular_live_channels_row") {
                     MostWatchedChannelsSection(
                         title = if (isArabic) "القنوات المميزة" else "Featured Channels",
                         seeAllLabel = if (isArabic) "عرض الكل" else "See All",
@@ -759,6 +794,7 @@ fun DashboardScreen(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() }
                     ) {}
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -817,7 +853,7 @@ fun DashboardScreen(
                         onNavigateToCategory("FAVORITES")
                     }
                 )
-                DrawerMenuItem(
+                if (isQuranSectionVisible) DrawerMenuItem(
                     icon = Icons.Default.MenuBook,
                     label = if (isArabic) "القرآن الكريم" else "Quran",
                     tag = "quran_btn",
@@ -845,7 +881,17 @@ fun DashboardScreen(
                     }
                 )
 
-                Spacer(modifier = Modifier.weight(1f))
+                if (isAdminAuthenticated) {
+                    DrawerMenuItem(
+                        icon = Icons.Default.Settings,
+                        label = if (isArabic) "غرفة المدير" else "Admin Room",
+                        tag = "admin_room_btn",
+                        onClick = {
+                            showMenuDrawer = false
+                            onNavigateToAdmin()
+                        }
+                    )
+                }
 
                 HorizontalDivider(color = AppBorder.copy(alpha = 0.7f))
 
@@ -1358,19 +1404,26 @@ private fun CategoryTilesRow(
     isArabic: Boolean,
     moviesImage: String,
     seriesImage: String,
+    animeImage: String,
     liveImage: String,
+    showMovies: Boolean,
+    showSeries: Boolean,
+    showAnime: Boolean,
+    showLive: Boolean,
+    showQuran: Boolean,
     onMovies: () -> Unit,
     onSeries: () -> Unit,
+    onAnime: () -> Unit,
     onLive: () -> Unit,
     onQuran: () -> Unit
 ) {
-    val tiles = listOf(
-        Triple(if (isArabic) "الأفلام" else "MOVIES", moviesImage, Icons.Default.Movie),
-        Triple(if (isArabic) "المسلسلات" else "TV SHOWS", seriesImage, Icons.Default.Theaters),
-        Triple(if (isArabic) "البث المباشر" else "LIVE TV", liveImage, Icons.Default.LiveTv),
-        Triple(if (isArabic) "القرآن الكريم" else "QURAN", "", Icons.Default.MenuBook)
-    )
-    val actions = listOf(onMovies, onSeries, onLive, onQuran)
+    val tiles = buildList {
+        if (showMovies) add(Triple(if (isArabic) "الأفلام" else "MOVIES", moviesImage, Icons.Default.Movie) to onMovies)
+        if (showSeries) add(Triple(if (isArabic) "المسلسلات" else "TV SHOWS", seriesImage, Icons.Default.Theaters) to onSeries)
+        if (showAnime) add(Triple("ANIME", animeImage, Icons.Default.Star) to onAnime)
+        if (showLive) add(Triple(if (isArabic) "البث المباشر" else "LIVE TV", liveImage, Icons.Default.LiveTv) to onLive)
+        if (showQuran) add(Triple(if (isArabic) "القرآن الكريم" else "QURAN", "", Icons.Default.MenuBook) to onQuran)
+    }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
         Text(
             text = if (isArabic) "استكشف الأقسام" else "EXPLORE CATEGORIES",
@@ -1384,7 +1437,9 @@ private fun CategoryTilesRow(
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            itemsIndexed(tiles) { index, tile ->
+            itemsIndexed(tiles) { _, tileEntry ->
+                val tile = tileEntry.first
+                val action = tileEntry.second
                 val shape = RoundedCornerShape(12.dp)
                 Column(modifier = Modifier.width(178.dp)) {
                     Box(
@@ -1395,7 +1450,7 @@ private fun CategoryTilesRow(
                             .background(AppSurface)
                             .border(1.dp, AppBorder.copy(alpha = 0.7f), shape)
                             .tvFocus(shape = shape, scaleFactor = 1.08f, focusedBorderColor = AppAccentGold)
-                            .clickable(onClick = actions[index])
+                            .clickable(onClick = action)
                     ) {
                         if (tile.second.isNotBlank()) {
                             AsyncImage(

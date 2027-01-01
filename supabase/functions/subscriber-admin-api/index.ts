@@ -155,6 +155,46 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "live.presentation.save") {
+      const groups = payload.groups;
+      if (!Array.isArray(groups) || groups.length > 100) {
+        return reply(400, { ok: false, error: "invalid_live_presentation" });
+      }
+      let total = 0;
+      const normalized = groups.map((rawGroup) => {
+        if (!rawGroup || typeof rawGroup !== "object" || Array.isArray(rawGroup)) {
+          throw new Error("invalid_live_presentation");
+        }
+        const group = rawGroup as Record<string, unknown>;
+        const name = String(group.name ?? "").trim().slice(0, 100);
+        if (!name || !Array.isArray(group.channels) || group.channels.length > 1000) {
+          throw new Error("invalid_live_presentation");
+        }
+        const channels = group.channels.map((rawChannel) => {
+          if (!rawChannel || typeof rawChannel !== "object" || Array.isArray(rawChannel)) {
+            throw new Error("invalid_live_presentation");
+          }
+          const channel = rawChannel as Record<string, unknown>;
+          const id = String(channel.id ?? "").trim();
+          const title = String(channel.title ?? "").trim().slice(0, 200);
+          const display_order = Number(channel.display_order ?? 0);
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ||
+              !title || !Number.isInteger(display_order) || display_order < 0) {
+            throw new Error("invalid_live_presentation");
+          }
+          total += 1;
+          return { id, title, display_order };
+        });
+        return { name, channels };
+      });
+      if (total > 2000) return reply(400, { ok: false, error: "too_many_live_channels" });
+      const { data, error } = await db.rpc("replace_live_channel_presentation", {
+        p_groups: normalized,
+      });
+      if (error) return reply(400, { ok: false, error: "live_presentation_save_failed" });
+      return reply(200, { ok: true, result: data });
+    }
+
     if (action === "accounts.list") {
       const { data, error } = await db.from("subscriber_accounts")
         .select("user_id,username,subscription_plan,status,starts_at,expires_at,created_at,updated_at,last_login_at")
@@ -257,6 +297,28 @@ Deno.serve(async (req: Request) => {
           .eq("user_id", userId).is("revoked_at", null);
       }
       return reply(200, { ok: true, account: safeAccount(data) });
+    }
+
+    if (action === "accounts.delete") {
+      const userId = String(payload.user_id ?? "").trim();
+      if (!userId) return reply(400, { ok: false, error: "account_not_found" });
+      const { data: account, error: lookupError } = await db.from("subscriber_accounts")
+        .select("username").eq("user_id", userId).maybeSingle();
+      if (lookupError || !account) return reply(404, { ok: false, error: "account_not_found" });
+
+      // Subscriber identities are app-managed records, not Supabase Auth users.
+      // Deleting the account cascades to its sessions and content entitlements.
+      const { error: deleteError } = await db.from("subscriber_accounts")
+        .delete().eq("user_id", userId);
+      if (deleteError) return reply(503, { ok: false, error: "account_delete_failed" });
+
+      await db.rpc("log_64tv_security_event", {
+        p_actor_id: userData.user.id,
+        p_action: "subscriber.account.delete",
+        p_reason: "username=" + String(account.username),
+        p_role: role,
+      });
+      return reply(200, { ok: true });
     }
 
     if (action === "accounts.set_content") {

@@ -73,8 +73,8 @@ fun AdminPanelScreen(
     val isUserAdmin by viewModel.isAdminAuthenticated.collectAsState()
     val isSyncingLiveCatalog by viewModel.isSyncingLiveCatalog.collectAsState()
     val liveCatalogSyncMessage by viewModel.liveCatalogSyncMessage.collectAsState()
-    val isSupabaseLiveLoading by viewModel.isSupabaseLiveLoading.collectAsState()
-    val supabaseLiveError by viewModel.supabaseLiveError.collectAsState()
+    val isSavingLivePresentation by viewModel.isSavingLivePresentation.collectAsState()
+    val livePresentationMessage by viewModel.livePresentationMessage.collectAsState()
     var liveViewerCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var viewerCountsAvailable by remember { mutableStateOf(false) }
 
@@ -142,13 +142,12 @@ fun AdminPanelScreen(
         }
         val viewerRepository = com.example.data.SupabaseViewerCountsRepository()
         while (true) {
-            val result = viewerRepository.fetchCounts(viewModel.adminAccessToken().orEmpty())
-            result.onSuccess {
-                liveViewerCounts = it
-                viewerCountsAvailable = true
-            }.onFailure {
-                viewerCountsAvailable = false
-            }
+            viewerRepository.fetchCounts(viewModel.adminAccessToken().orEmpty())
+                .onSuccess {
+                    liveViewerCounts = it
+                    viewerCountsAvailable = true
+                }
+                .onFailure { viewerCountsAvailable = false }
             delay(20_000)
         }
     }
@@ -480,6 +479,10 @@ fun AdminPanelScreen(
                             }
                         }
                     }
+                    AdminSectionTab.SECTION_VISIBILITY -> {
+                        AdminSectionVisibilityScreen(plugins = pluginRegistry.plugins)
+                    }
+
                     AdminSectionTab.MEDIA_CATALOG,
                     AdminSectionTab.SETTINGS,
                     AdminSectionTab.SECURITY_LOG -> {
@@ -720,15 +723,14 @@ fun AdminPanelScreen(
 
                     AdminSectionTab.LIVE_CHANNELS -> {
                         AdminLiveChannelsSection(
-                            supabaseLiveChannels = supabaseLiveChannels,
-                            liveAddonSections = liveAddonSections,
-                            isSupabaseLoading = isSupabaseLiveLoading,
-                            isSyncingLiveCatalog = isSyncingLiveCatalog,
+                            channels = managedLiveChannels,
+                            isBusy = pluginBusy || isSyncingLiveCatalog,
+                            isSaving = isSavingLivePresentation,
+                            saveMessage = livePresentationMessage,
                             syncMessage = liveCatalogSyncMessage,
-                            supabaseError = supabaseLiveError,
-                            onRefreshSupabaseCatalog = { viewModel.loadSupabaseLiveCatalog(forceRefresh = true) },
-                            onSyncPluginsToSupabase = { viewModel.syncInstalledLivePluginsToSupabase() },
-                            onNavigatePlugins = { activeTab = AdminSectionTab.PLUGIN_LINKS },
+                            onRefresh = { viewModel.loadSupabaseLiveCatalog(forceRefresh = true) },
+                            onSync = { viewModel.syncInstalledLivePluginsToSupabase() },
+                            onSave = { groups -> viewModel.saveLiveChannelPresentation(groups) },
                             viewerCounts = liveViewerCounts,
                             viewerCountsAvailable = viewerCountsAvailable
                         )
@@ -761,6 +763,7 @@ fun AdminPanelScreen(
                 modifier = Modifier
                     .widthIn(min = 126.dp, max = 154.dp)
                     .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
                     .background(
                         color = AdminPalette.Surface.copy(alpha = 0.40f),
                         shape = RoundedCornerShape(16.dp)

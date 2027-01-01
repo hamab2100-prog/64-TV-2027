@@ -128,6 +128,14 @@ class SubscriberAdminRepository {
         )
     }
 
+    suspend fun deleteAccount(accessToken: String, userId: String) {
+        request(
+            "accounts.delete",
+            JSONObject().put("user_id", userId),
+            accessToken
+        )
+    }
+
     suspend fun resetPassword(accessToken: String, userId: String, password: String) {
         request(
             "accounts.reset_password",
@@ -164,6 +172,7 @@ class SubscriberAdminRepository {
                         "invalid_session" -> "انتهت جلسة المدير. أعد تسجيل الدخول."
                         "rate_limit_exceeded" -> "طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة."
                         "account_not_found" -> "الحساب المطلوب غير موجود."
+                        "account_delete_failed" -> "تعذر حذف حساب المشترك من النظام."
                         else -> "تعذر تنفيذ العملية (HTTP ${response.code})."
                     }
                     throw IOException(message)

@@ -6,8 +6,10 @@ import com.fasterxml.jackson.databind.json.JsonMapper
 import com.fasterxml.jackson.module.kotlin.kotlinModule
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.syncproviders.SyncIdName
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
@@ -23,6 +25,7 @@ val json: Json = Json {
     explicitNulls = false
     ignoreUnknownKeys = true
 }
+
 
 val mapper: JsonMapper = JsonMapper.builder()
     .addModule(kotlinModule())
@@ -74,6 +77,12 @@ enum class SearchQuality {
  * CloudStream provider VPN requirement. Kept in the public package and with the
  * original enum entry names so existing CS3 bytecode can resolve its DEX references.
  */
+enum class ProviderType { MetaProvider, DirectProvider }
+
+enum class ShowStatus { Completed, Ongoing }
+
+enum class DubStatus(val id: Int) { None(-1), Dubbed(1), Subbed(0) }
+
 enum class VPNStatus {
     None,
     MightBeNeeded,
@@ -144,6 +153,11 @@ class Score private constructor(
         fun from100(value: String?): Score? = from(value, 100)
     }
 }
+
+data class AudioFile(
+    var url: String,
+    var headers: Map<String, String>? = null
+)
 
 data class SubtitleFile(
     val lang: String,
@@ -256,6 +270,12 @@ data class Episode(
     var date: Long? = null,
     var runTime: Int? = null
 )
+
+interface IDownloadableMinimum {
+    val url: String
+    val referer: String
+    val headers: Map<String, String>
+}
 
 interface LoadResponse {
     var name: String
@@ -561,27 +581,56 @@ suspend fun MainAPI.newTvSeriesLoadResponse(
 abstract class MainAPI {
     open var name: String = "NONE"
     open var mainUrl: String = "NONE"
-    open var lang: String = "ar"
+    open var storedCredentials: String? = null
+    open var canBeOverridden: Boolean = true
+    open var lang: String = "en"
     open var hasMainPage: Boolean = false
     open var hasQuickSearch: Boolean = false
-    open var supportedTypes: Set<TvType> = setOf(TvType.Live, TvType.Movie, TvType.TvSeries)
+    open var sequentialMainPage: Boolean = false
+    open var sequentialMainPageDelay: Long = 0L
+    open var sequentialMainPageScrollDelay: Long = 0L
+    var lastHomepageRequest: Long = 0L
+    open val instantLinkLoading: Boolean = false
+    open val hasChromecastSupport: Boolean = true
+    open val hasDownloadSupport: Boolean = true
+    open val usesWebView: Boolean = false
+    open val loadLinksTimeoutMs: Long? = null
+    open val getMainPageTimeoutMs: Long? = null
+    open val searchTimeoutMs: Long? = null
+    open val quickSearchTimeoutMs: Long? = null
+    open val loadTimeoutMs: Long? = null
+    open var supportedTypes: Set<TvType> = setOf(TvType.Movie, TvType.TvSeries, TvType.Cartoon, TvType.Anime, TvType.OVA)
+    open val supportedSyncNames: Set<SyncIdName> = emptySet()
+    open val providerType: ProviderType = ProviderType.DirectProvider
     open val vpnStatus: VPNStatus = VPNStatus.None
-    open val mainPage: List<MainPageData> = emptyList()
+    open val mainPage: List<MainPageData> = listOf(MainPageData("", "", false))
     var sourcePlugin: String? = null
 
-    open fun init() {
-    }
+    open fun init() {}
 
     open suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse? {
-        return null
+        throw NotImplementedError()
+    }
+
+    open suspend fun search(query: String, page: Int): SearchResponseList? {
+        val results = search(query) ?: return null
+        return newSearchResponseList(results, false)
     }
 
     open suspend fun search(query: String): List<SearchResponse>? {
-        return null
+        throw NotImplementedError()
+    }
+
+    open suspend fun quickSearch(query: String): List<SearchResponse>? {
+        throw NotImplementedError()
     }
 
     open suspend fun load(url: String): LoadResponse? {
-        return null
+        throw NotImplementedError()
+    }
+
+    open suspend fun extractorVerifierJob(extractorData: String?) {
+        throw NotImplementedError()
     }
 
     open suspend fun loadLinks(
@@ -590,6 +639,10 @@ abstract class MainAPI {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        return false
+        throw NotImplementedError()
     }
+
+    open fun getVideoInterceptor(extractorLink: ExtractorLink): Interceptor? = null
+
+    open suspend fun getLoadUrl(name: SyncIdName, id: String): String? = null
 }

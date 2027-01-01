@@ -14,6 +14,8 @@ data class MediaModel(
     @Json(name = "rating") val rating: Double = 0.0,
     @Json(name = "backdrop_url") val backdropUrl: String = "",
     @Json(name = "release_date") val releaseDate: String = "",
-    @Json(name = "tmdb_id") val tmdbId: Int = 0
+    @Json(name = "tmdb_id") val tmdbId: Int = 0,
+    @Json(name = "is_anime") val isAnime: Boolean = false,
+    @Json(name = "source_plugin_id") val sourcePluginId: String = ""
 )
 
