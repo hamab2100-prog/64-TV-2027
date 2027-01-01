@@ -1345,7 +1345,7 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val (playable, links) = resolvePluginPlayback(item).getOrThrow()
-                setNowPlaying(playable, links)
+                if (_nowPlaying.value?.id == item.id) setNowPlaying(playable, links)
             } catch (error: Exception) {
                 if (_nowPlaying.value?.id == item.id) setNowPlaying(null)
                 _pluginPlaybackError.value =
