@@ -73,6 +73,10 @@ fun AdminPanelScreen(
     val isUserAdmin by viewModel.isAdminAuthenticated.collectAsState()
     val isSyncingLiveCatalog by viewModel.isSyncingLiveCatalog.collectAsState()
     val liveCatalogSyncMessage by viewModel.liveCatalogSyncMessage.collectAsState()
+    val isSupabaseLiveLoading by viewModel.isSupabaseLiveLoading.collectAsState()
+    val supabaseLiveError by viewModel.supabaseLiveError.collectAsState()
+    var liveViewerCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var viewerCountsAvailable by remember { mutableStateOf(false) }
 
     val savedAdminToken by viewModel.supabaseAdminToken.collectAsState()
     var adminTokenInput by remember { mutableStateOf("") }
@@ -129,6 +133,25 @@ fun AdminPanelScreen(
     val backgroundBrush = Brush.verticalGradient(
         colors = listOf(AdminPalette.Background, AdminPalette.Surface, AdminPalette.Background)
     )
+
+    LaunchedEffect(isUserAdmin) {
+        if (!isUserAdmin) {
+            liveViewerCounts = emptyMap()
+            viewerCountsAvailable = false
+            return@LaunchedEffect
+        }
+        val viewerRepository = com.example.data.SupabaseViewerCountsRepository()
+        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+            val result = viewerRepository.fetchCounts(viewModel.adminAccessToken())
+            result.onSuccess {
+                liveViewerCounts = it
+                viewerCountsAvailable = true
+            }.onFailure {
+                viewerCountsAvailable = false
+            }
+            delay(20_000)
+        }
+    }
 
     // Pre-fill existing app update data from Supabase
     LaunchedEffect(isUserAdmin) {
@@ -697,8 +720,17 @@ fun AdminPanelScreen(
 
                     AdminSectionTab.LIVE_CHANNELS -> {
                         AdminLiveChannelsSection(
-                            channels = managedLiveChannels,
-                            isBusy = pluginBusy || isSyncingLiveCatalog
+                            supabaseLiveChannels = supabaseLiveChannels,
+                            liveAddonSections = liveAddonSections,
+                            isSupabaseLoading = isSupabaseLiveLoading,
+                            isSyncingLiveCatalog = isSyncingLiveCatalog,
+                            syncMessage = liveCatalogSyncMessage,
+                            supabaseError = supabaseLiveError,
+                            onRefreshSupabaseCatalog = { viewModel.loadSupabaseLiveCatalog(forceRefresh = true) },
+                            onSyncPluginsToSupabase = { viewModel.syncInstalledLivePluginsToSupabase() },
+                            onNavigatePlugins = { activeTab = AdminSectionTab.PLUGIN_LINKS },
+                            viewerCounts = liveViewerCounts,
+                            viewerCountsAvailable = viewerCountsAvailable
                         )
                     }
 
