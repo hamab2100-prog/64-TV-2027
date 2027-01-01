@@ -104,9 +104,17 @@ fun MediaDetailsScreen(
     LaunchedEffect(media, isSeries, realTmdbIdInt, isSupabaseCatalogItem) {
         if (isSeries && !isSupabaseCatalogItem) {
             isLoadingDetails = true
-            val repository = FreeMediaRepository()
-            tvSeriesDetails = repository.fetchTvSeriesDetails(realTmdbIdInt)
-            isLoadingDetails = false
+            tvSeriesDetails = null
+            try {
+                tvSeriesDetails = FreeMediaRepository().fetchTvSeriesDetails(realTmdbIdInt)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep the details page usable with its built-in season/episode fallback.
+                tvSeriesDetails = null
+            } finally {
+                isLoadingDetails = false
+            }
         }
     }
 
