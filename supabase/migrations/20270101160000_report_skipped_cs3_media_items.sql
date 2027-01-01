@@ -75,7 +75,7 @@ begin
        and (a.target_section in (case when v_type='movie' then 'movies' else 'series' end,'mixed')
          or a.source_type='cs3')
        and (
-         lower(trim(a.source_url))=lower(trim(v_addon_source_url)
+         lower(trim(a.source_url))=lower(trim(v_addon_source_url))
          or lower(a.slug)=v_slug_from_url
          or (v_plugin_name<>'' and lower(a.name)=lower(v_plugin_name))
          or (v_plugin_name<>'' and lower(coalesce(a.metadata->>'internalName',''))=lower(v_plugin_name))
