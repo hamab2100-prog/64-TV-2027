@@ -179,9 +179,32 @@ private fun PlayerView.install64TvControls(
     onExpand: (() -> Unit)?,
     onClose: (() -> Unit)?
 ) {
-    val bottomBarId = resources.getIdentifier("exo_bottom_bar", "id", context.packageName)
+    // Media3 UI resources belong to the androidx.media3.ui package, not the app package.
+    // Looking the id up under context.packageName silently returned 0 and placed every
+    // custom control at the same FrameLayout gravity (the overlap visible in the screenshot).
+    val bottomBarId = resources.getIdentifier("exo_bottom_bar", "id", "androidx.media3.ui")
     val bottomBar = if (bottomBarId != 0) findViewById<ViewGroup>(bottomBarId) else null
-    val host: ViewGroup = bottomBar ?: this
+    val host: ViewGroup = bottomBar ?: run {
+        // Safe fallback: create one horizontal row inside the controller overlay.
+        val controllerId = resources.getIdentifier("exo_controller", "id", "androidx.media3.ui")
+        val controller = if (controllerId != 0) findViewById<ViewGroup>(controllerId) else this
+        val existing = controller.findViewWithTag<LinearLayout>("64tv_native_controls_row")
+        existing ?: LinearLayout(context).apply {
+            tag = "64tv_native_controls_row"
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isFocusable = false
+            val params = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                (48 * resources.displayMetrics.density).toInt(),
+                Gravity.BOTTOM or Gravity.END
+            ).apply {
+                marginEnd = (72 * resources.displayMetrics.density).toInt()
+                bottomMargin = (4 * resources.displayMetrics.density).toInt()
+            }
+            controller.addView(this, params)
+        }
+    }
 
     fun addOrUpdate(tagValue: String, label: String, description: String, onClick: (TextView) -> Unit) {
         val control = host.findViewWithTag<TextView>(tagValue) ?: TextView(context).also {
@@ -201,7 +224,8 @@ private fun PlayerView.install64TvControls(
             val params = if (host is LinearLayout) {
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
             } else {
-                FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (44 * resources.displayMetrics.density).toInt(), Gravity.BOTTOM or Gravity.END)
+                // A non-linear host is never used for individual controls: keep one row.
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (44 * resources.displayMetrics.density).toInt())
             }
             host.addView(it, params)
         }
