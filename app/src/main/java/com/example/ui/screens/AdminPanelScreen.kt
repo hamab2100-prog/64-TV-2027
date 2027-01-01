@@ -707,6 +707,9 @@ fun AdminPanelScreen(
                             isBusy = pluginBusy || isSyncingLiveCatalog,
                             isSaving = isSavingLivePresentation,
                             saveMessage = livePresentationMessage,
+                            syncMessage = liveCatalogSyncMessage,
+                            onRefresh = { viewModel.loadSupabaseLiveCatalog(forceRefresh = true) },
+                            onSync = { viewModel.syncInstalledLivePluginsToSupabase() },
                             onSave = { groups -> viewModel.saveLiveChannelPresentation(groups) }
                         )
                     }
