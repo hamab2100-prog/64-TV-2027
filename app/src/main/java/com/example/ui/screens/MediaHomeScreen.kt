@@ -653,7 +653,7 @@ fun TmdbSearchOverlay(
                         ) {
                             gridItems(
                                 items = activeList,
-                                key = { item -> item.id.ifBlank { item.streamVideoUrl } }
+                                key = { item -> "${item.id}|${item.streamVideoUrl}" }
                             ) { item ->
                                 MovieCardItem(
                                     media = item,
