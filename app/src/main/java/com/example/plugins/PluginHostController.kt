@@ -1062,7 +1062,9 @@ class PluginHostController(private val appContext: Context) {
             type = typeStr,
             rating = rating?.toDouble() ?: 0.0,
             releaseDate = year?.toString().orEmpty(),
-            tmdbId = 0
+            tmdbId = 0,
+            isAnime = isAnime,
+            sourcePluginId = pluginId
         )
     }
 

@@ -13,6 +13,9 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.SubtitleFile
+import com.lagradost.cloudstream3.AudioFile
+import com.lagradost.cloudstream3.plugins.BasePlugin
+import com.lagradost.cloudstream3.utils.ExtractorApi
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.VPNStatus
 import com.lagradost.cloudstream3.fixUrl
@@ -29,6 +32,8 @@ import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.DataStore
 import com.lagradost.cloudstream3.utils.DataStore.getSharedPrefs
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.AtomicList
+import com.lagradost.cloudstream3.utils.AtomicMutableList
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.INFER_TYPE
 import com.lagradost.cloudstream3.utils.PREFERENCES_NAME
@@ -67,6 +72,80 @@ class CloudStreamAbiCompatibilityTest {
     fun tearDown() {
         APIHolder.clearAllForTest()
         CloudStreamApp.clearContext()
+    }
+
+    @Test
+    fun verifyApiHolderAtomicListAbiAndRegistryLifecycle() {
+        val holder = APIHolder::class.java
+        assertEquals(AtomicMutableList::class.java, holder.getMethod("getAllProviders").returnType)
+        assertEquals(AtomicList::class.java, holder.getMethod("getApis").returnType)
+
+        val provider = object : MainAPI() {
+            override var name = "ABI Registry Provider"
+            override var mainUrl = "https://abi-registry.example.invalid"
+            override var hasMainPage = false
+        }
+        provider.sourcePlugin = "abi-test-plugin"
+
+        APIHolder.registerProvider(provider)
+        assertTrue(APIHolder.allProviders.withLock { provider in APIHolder.allProviders })
+        assertTrue(APIHolder.apis.withLock { provider in APIHolder.apis })
+        assertEquals(provider, APIHolder.getApiFromNameNull(provider.name))
+        assertEquals(provider, APIHolder.getApiFromUrlNull(provider.mainUrl + "/path"))
+
+        APIHolder.unregisterByPlugin("abi-test-plugin")
+        assertFalse(APIHolder.allProviders.withLock { provider in APIHolder.allProviders })
+        assertFalse(APIHolder.apis.withLock { provider in APIHolder.apis })
+    }
+
+    @Test
+    fun verifyExtractorAndBasePluginCompatibilityDescriptors() {
+        val base = BasePlugin::class.java
+        assertEquals(String::class.java, base.getMethod("getFilename").returnType)
+        assertEquals(String::class.java, base.getMethod("get__filename").returnType)
+        assertEquals(Void.TYPE, base.getMethod("set__filename", String::class.java).returnType)
+        base.getMethod("registerMainAPI", MainAPI::class.java)
+        base.getMethod("registerExtractorAPI", ExtractorApi::class.java)
+
+        val extractor = ExtractorApi::class.java
+        extractor.getMethod(
+            "getUrl",
+            String::class.java,
+            String::class.java,
+            Continuation::class.java
+        )
+        extractor.getMethod(
+            "getUrl",
+            String::class.java,
+            String::class.java,
+            Function1::class.java,
+            Function1::class.java,
+            Continuation::class.java
+        )
+        extractor.getMethod(
+            "getSafeUrl",
+            String::class.java,
+            String::class.java,
+            Function1::class.java,
+            Function1::class.java,
+            Continuation::class.java
+        )
+        extractor.getMethod("getExtractorUrl", String::class.java)
+
+        val link = ExtractorLink::class.java
+        link.getConstructor(
+            String::class.java,
+            String::class.java,
+            String::class.java,
+            String::class.java,
+            Int::class.javaPrimitiveType,
+            Map::class.java,
+            String::class.java,
+            ExtractorLinkType::class.java,
+            List::class.java
+        )
+        assertEquals(List::class.java, link.getMethod("getAudioTracks").returnType)
+        assertNotNull(AudioFile("https://audio.example.invalid/aac"))
     }
 
     @Test

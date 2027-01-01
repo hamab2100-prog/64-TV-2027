@@ -86,20 +86,20 @@ internal fun Modifier.adminSectionMotion(
 }
 
 internal object AdminPalette {
-    val Background = CinemaBackground        // #0E0728
-    val Surface = CinemaSurface              // #171033
-    val SurfaceElevated = Color(0xFF211A40)  // Raised indigo surface
-    val SurfaceWarm = CinemaSurfaceWarm      // #29204D
-    val SidebarBg = Color(0xFF0A061C)        // Deep indigo sidebar
-    val Border = CinemaBorder                // #514477
-    val BorderSubtle = Color(0xFF352A55)
-    val TextPrimary = CinemaText             // #F5F2FF
-    val TextMuted = CinemaTextMuted          // #B8B1D0
-    val AccentRed = CinemaAccent             // #8065D8
-    val AccentCopper = CinemaAccentWarm      // #65C8E8
-    val AccentCopperSoft = Color(0x2E65C8E8)
-    val AccentRedSoft = Color(0x2E8065D8)
-    val Sage = CinemaSage                    // #7C877A
+    val Background = CinemaBackground
+    val Surface = CinemaSurface
+    val SurfaceElevated = Color(0xFF241B15)
+    val SurfaceWarm = CinemaSurfaceWarm
+    val SidebarBg = Color(0xFF0B0907)
+    val Border = CinemaBorder
+    val BorderSubtle = Color(0xFF3D3027)
+    val TextPrimary = CinemaText
+    val TextMuted = CinemaTextMuted
+    val AccentRed = CinemaAccent
+    val AccentCopper = CinemaAccentWarm
+    val AccentCopperSoft = Color(0x33A66131)
+    val AccentRedSoft = Color(0x33B30201)
+    val Sage = CinemaSage
     val SageSoft = Color(0x287C877A)
 }
 
@@ -116,6 +116,7 @@ internal enum class AdminSectionTab(
     PLUGIN_LINKS("روابط الإضافات", "مستودعات ومصادر", com.example.ui.screens.AdminIcons.Links, "admin_tab_plugin_links"),
     LIVE_CHANNELS("القنوات المباشرة", "تنظيم وإخفاء", com.example.ui.screens.AdminIcons.Live, "admin_tab_live_channels"),
     MEDIA_CATALOG("الأفلام والمسلسلات", "المصادر والتوجيه", com.example.ui.screens.AdminIcons.Media, "admin_tab_media_catalog"),
+    SECTION_VISIBILITY("إدارة ظهور الأقسام", "تفعيل وتعطيل وتوجيه الأنمي", com.example.ui.screens.AdminIcons.Visibility, "admin_tab_section_visibility"),
     SUBSCRIBERS("حسابات المشتركين", "إنشاء وإدارة الاشتراكات", com.example.ui.screens.AdminIcons.Subscribers, "admin_tab_subscribers"),
     SETTINGS("إعدادات النظام", "البيئة والمزامنة", com.example.ui.screens.AdminIcons.Settings, "admin_tab_settings"),
     SECURITY_LOG("السجل والأمان", "التشخيص والتحقق", com.example.ui.screens.AdminIcons.Security, "admin_tab_security_log")
@@ -131,6 +132,7 @@ internal object AdminIcons {
     val Subscribers: ImageVector get() = androidx.compose.material.icons.Icons.Filled.People
     val Settings: ImageVector get() = androidx.compose.material.icons.Icons.Filled.Tune
     val Security: ImageVector get() = androidx.compose.material.icons.Icons.Filled.Security
+    val Visibility: ImageVector get() = androidx.compose.material.icons.Icons.Filled.Visibility
 }
 
 /**
