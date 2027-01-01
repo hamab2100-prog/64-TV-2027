@@ -377,12 +377,19 @@ fun AdminAddonsScreen(
                                     }
                                 }
                                 skippedMediaItems = skippedReport.take(250)
-                                val runtimeMessage = runtimeResult.getOrNull().orEmpty()
-                                val jsonMessage = "مصادر JSON: $totalSaved عمل، $totalSources مصدر، $totalSkipped متجاوز."
+                                val runtimeRaw = runtimeResult.fold(
+                                    onSuccess = { it },
+                                    onFailure = { it.message.orEmpty() }
+                                )
+                                val runtimeDetails = runtimeRaw.substringAfter("\\nSKIPPED_ITEMS:\\n", "")
+                                    .lines().map { it.trim() }.filter { it.isNotBlank() }
+                                skippedReport += runtimeDetails
+                                skippedMediaItems = skippedReport.distinct().take(250)
+                                val runtimeMessage = runtimeRaw.substringBefore("\\nSKIPPED_ITEMS:\\n").trim()
+                                val jsonMessage = "مصادر JSON: $totalSaved عنصر، $totalSources مصدر تشغيل، $totalSkipped متجاوز."
                                 status = listOf(runtimeMessage, jsonMessage).filter { it.isNotBlank() }.joinToString(" ")
                                 if (runtimeResult.isFailure && totalSaved == 0 && totalSources == 0) {
-                                    error = runtimeResult.exceptionOrNull()?.message
-                                        ?: "لا يوجد محتوى CS3 محمّل من الإضافات المعتمدة."
+                                    error = runtimeMessage.ifBlank { "لا يوجد محتوى CS3 صالح للمزامنة." }
                                 }
                             } catch (e: Exception) {
                                 error = e.message ?: "تعذرت فهرسة المحتوى."
