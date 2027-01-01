@@ -15,7 +15,8 @@ data class MediaCatalogSyncResult(
     val addonsSeen: Int,
     val saved: Int,
     val sources: Int,
-    val skipped: Int
+    val skipped: Int,
+    val skippedDetails: List<String> = emptyList()
 )
 
 data class RuntimeMediaCatalogItem(
@@ -172,6 +173,7 @@ class SupabaseMediaCatalogRepository {
             var saved = 0
             var sources = 0
             var skipped = 0
+            val skippedDetails = mutableListOf<String>()
             for (batch in items.chunked(500)) {
                 val array = org.json.JSONArray()
                 batch.forEach { item ->
@@ -217,6 +219,14 @@ class SupabaseMediaCatalogRepository {
                     saved += result.optInt("saved")
                     sources += result.optInt("sources")
                     skipped += result.optInt("skipped")
+                    val details = result.optJSONArray("skipped_items") ?: org.json.JSONArray()
+                    for (i in 0 until details.length()) {
+                        val detail = details.optJSONObject(i) ?: continue
+                        val addon = detail.optString("addon").ifBlank { "إضافة غير معروفة" }
+                        val title = detail.optString("title").ifBlank { "عنصر بلا عنوان" }
+                        val reason = detail.optString("reason").ifBlank { "سبب غير محدد" }
+                        if (skippedDetails.size < 200) skippedDetails += "$addon — $title: $reason"
+                    }
                 }
             }
             Result.success(MediaCatalogSyncResult(
@@ -224,7 +234,8 @@ class SupabaseMediaCatalogRepository {
                 addonsSeen = items.map { it.pluginId }.distinct().size,
                 saved = saved,
                 sources = sources,
-                skipped = skipped
+                skipped = skipped,
+                skippedDetails = skippedDetails
             ))
         } catch (error: Exception) {
             Result.failure(error)
@@ -264,7 +275,17 @@ class SupabaseMediaCatalogRepository {
                         addonsSeen = root.optInt("addons_seen"),
                         saved = root.optInt("saved"),
                         sources = root.optInt("sources"),
-                        skipped = root.optInt("skipped")
+                        skipped = root.optInt("skipped"),
+                        skippedDetails = buildList {
+                            val details = root.optJSONArray("skipped_items") ?: org.json.JSONArray()
+                            for (i in 0 until details.length()) {
+                                val detail = details.optJSONObject(i) ?: continue
+                                val addon = detail.optString("addon").ifBlank { "إضافة غير معروفة" }
+                                val title = detail.optString("title").ifBlank { "عنصر بلا عنوان" }
+                                val reason = detail.optString("reason").ifBlank { "سبب غير محدد" }
+                                if (size < 200) add("$addon — $title: $reason")
+                            }
+                        }
                     ))
                 }
             } catch (e: Exception) {
