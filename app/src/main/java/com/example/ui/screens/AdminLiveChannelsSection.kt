@@ -43,6 +43,9 @@ internal fun AdminLiveChannelsSection(
     isBusy: Boolean,
     isSaving: Boolean,
     saveMessage: String?,
+    syncMessage: String?,
+    onRefresh: () -> Unit,
+    onSync: () -> Unit,
     onSave: (List<LivePresentationGroup>) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
@@ -86,6 +89,19 @@ internal fun AdminLiveChannelsSection(
             containerBrush = Brush.verticalGradient(listOf(AdminPalette.SurfaceElevated, AdminPalette.Surface)),
             borderColor = AdminPalette.BorderSubtle
         ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onRefresh, enabled = !isBusy, modifier = Modifier.weight(1f)) {
+                    Text("تحديث القنوات")
+                }
+                Button(onClick = onSync, enabled = !isBusy, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = AdminPalette.AccentCopper)) {
+                    Text("مزامنة الإضافات")
+                }
+            }
+            if (!syncMessage.isNullOrBlank()) {
+                Text(syncMessage, color = AdminPalette.Sage, fontSize = 11.sp)
+            }
+            Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = newGroup,
