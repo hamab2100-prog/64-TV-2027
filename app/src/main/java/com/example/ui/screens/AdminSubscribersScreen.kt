@@ -47,8 +47,7 @@ private val subscriptionPlans = listOf(
 // Manager-only subscription workspace: every grant is stored centrally in Supabase.
 @Composable
 internal fun AdminSubscribersScreen(
-    adminAccessToken: String?,
-    onSyncCatalog: suspend () -> Result<String>
+    adminAccessToken: String?
 ) {
     val repository = remember { SubscriberAdminRepository() }
     val scope = rememberCoroutineScope()
@@ -56,7 +55,6 @@ internal fun AdminSubscribersScreen(
     var catalog by remember { mutableStateOf(SubscriberCatalog(emptyList(), emptyList())) }
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
-    var isSyncingCatalog by remember { mutableStateOf(false) }
     var isCatalogLoaded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
@@ -66,7 +64,6 @@ internal fun AdminSubscribersScreen(
     var plan by remember { mutableStateOf("month_1") }
     var status by remember { mutableStateOf("active") }
     var planMenuExpanded by remember { mutableStateOf(false) }
-    var selectedContentTypes by remember { mutableStateOf(setOf("live_tv", "movie", "series")) }
     var pendingDelete by remember { mutableStateOf<SubscriberAccount?>(null) }
     var isDeleting by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
@@ -108,13 +105,9 @@ internal fun AdminSubscribersScreen(
         reloadData()
     }
 
-    val visibleItems = remember(catalog, selectedContentTypes, search) {
-        val source = buildList {
-            if ("live_tv" in selectedContentTypes) addAll(catalog.liveChannels)
-            if ("movie" in selectedContentTypes) addAll(catalog.mediaItems.filter { it.type == "movie" })
-            if ("series" in selectedContentTypes) addAll(catalog.mediaItems.filter { it.type == "series" })
-        }
-        source.filter { search.isBlank() || it.title.contains(search.trim(), ignoreCase = true) }
+    val visibleItems = remember(catalog, search) {
+        catalog.liveChannels
+            .filter { search.isBlank() || it.title.contains(search.trim(), ignoreCase = true) }
             .take(750)
     }
 
@@ -140,11 +133,6 @@ internal fun AdminSubscribersScreen(
             try {
                 val currentId = editingUserId
                 if (currentId == null) {
-                    if (!isCatalogLoaded) {
-                        message = "حدّث كتالوج المحتوى أولاً قبل إنشاء حساب جديد."
-                        isSaving = false
-                        return@launch
-                    }
                     if (password.length < 8) {
                         message = "أدخل كلمة مرور لا تقل عن 8 أحرف."
                         isSaving = false
@@ -155,30 +143,28 @@ internal fun AdminSubscribersScreen(
                         username = username,
                         password = password,
                         plan = plan,
-                        liveIds = selectedIds.intersect(catalog.liveChannels.map { it.id }.toSet()),
-                        mediaIds = selectedIds.intersect(catalog.mediaItems.map { it.id }.toSet())
+                        liveIds = selectedIds.intersect(catalog.liveChannels.map { it.id }.toSet())
                     )
                     accounts = repository.loadAccounts(token)
                     password = ""
                     resetForm()
-                    message = "تم إنشاء الحساب وحفظ المحتوى المسموح به."
+                    message = "تم إنشاء الحساب. أفلام ومسلسلات الإضافات المفعّلة متاحة تلقائياً للمشترك النشط."
                 } else {
                     repository.updateAccount(token, currentId, plan, status)
                     if (isCatalogLoaded) {
                         repository.setContent(
                             token,
                             currentId,
-                            selectedIds.intersect(catalog.liveChannels.map { it.id }.toSet()),
-                            selectedIds.intersect(catalog.mediaItems.map { it.id }.toSet())
+                            selectedIds.intersect(catalog.liveChannels.map { it.id }.toSet())
                         )
                     }
                     if (password.isNotBlank()) repository.resetPassword(token, currentId, password)
                     password = ""
                     accounts = repository.loadAccounts(token)
                     message = if (isCatalogLoaded) {
-                        "تم تحديث الاشتراك والمحتوى للحساب."
+                        "تم تحديث الاشتراك وصلاحيات البث المباشر. محتوى الإضافات متاح تلقائياً."
                     } else {
-                        "تم تحديث بيانات الاشتراك. لم تتغير صلاحيات المحتوى لأن الكتالوج غير محمّل."
+                        "تم تحديث بيانات الاشتراك. تعذر تحميل قنوات البث، لذلك لم تتغير صلاحياتها."
                     }
                 }
             } catch (error: Exception) {
@@ -201,38 +187,11 @@ internal fun AdminSubscribersScreen(
             Icon(Icons.Default.AccountCircle, contentDescription = null, tint = SubscriberGold, modifier = Modifier.size(28.dp))
             Column(Modifier.weight(1f)) {
                 Text("حسابات المشتركين", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("إنشاء حسابات الدخول وتحديد مدة الاشتراك والمحتوى المسموح", color = SubscriberMuted, fontSize = 11.sp)
-            }
-            OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        isSyncingCatalog = true
-                        val result = onSyncCatalog()
-                        result.onSuccess { success ->
-                            message = success
-                            reloadData()
-                        }.onFailure { error ->
-                            message = error.message ?: "تعذرت مزامنة محتوى CS3."
-                        }
-                        isSyncingCatalog = false
-                    }
-                },
-                enabled = !isSyncingCatalog && !isSaving,
-                modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp)),
-                border = BorderStroke(1.dp, SubscriberGold.copy(alpha = 0.55f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = SubscriberGold)
-            ) {
-                if (isSyncingCatalog) {
-                    CircularProgressIndicator(Modifier.size(16.dp), color = SubscriberGold, strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                }
-                Spacer(Modifier.width(5.dp))
-                Text("مزامنة المحتوى")
+                Text("إدارة حسابات الدخول ومدد الاشتراك وصلاحيات البث المباشر", color = SubscriberMuted, fontSize = 11.sp)
             }
             OutlinedButton(
                 onClick = { scope.launch { reloadData() } },
-                enabled = !isLoading && !isSyncingCatalog,
+                enabled = !isLoading,
                 modifier = Modifier.tvDashboardFocus(shape = RoundedCornerShape(10.dp)),
                 border = BorderStroke(1.dp, SubscriberMuted.copy(alpha = 0.45f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = SubscriberMuted)
@@ -362,37 +321,16 @@ internal fun AdminSubscribersScreen(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("اختر محتوى هذا الاشتراك", color = SubscriberGold, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("صلاحيات قنوات البث المباشر", color = SubscriberGold, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(
-                        "لن يظهر للمشترك إلا المحتوى المحدد هنا، حتى لو كان التطبيق الأساسي يحتوي على عناصر أخرى.",
+                        "الأفلام والمسلسلات لا تُمنح من هذه الصفحة؛ تظهر تلقائياً دفعة واحدة من جميع الإضافات المعتمدة والمفعّلة لكل مشترك نشط.",
                         color = SubscriberMuted,
                         fontSize = 10.sp
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("live_tv" to "البث", "movie" to "الأفلام", "series" to "المسلسلات").forEach { (value, label) ->
-                            FilterChip(
-                                selected = value in selectedContentTypes,
-                                onClick = {
-                                    selectedContentTypes = if (value in selectedContentTypes) {
-                                        selectedContentTypes - value
-                                    } else {
-                                        selectedContentTypes + value
-                                    }
-                                },
-                                label = { Text(label, fontSize = 10.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = SubscriberGold.copy(alpha = 0.22f),
-                                    selectedLabelColor = SubscriberGold,
-                                    labelColor = SubscriberMuted
-                                )
-                            )
-                        }
-                    }
-                    Text("يمكن اختيار نوع واحد أو أكثر في الاشتراك نفسه.", color = SubscriberMuted, fontSize = 10.sp)
                     OutlinedTextField(
                         value = search,
                         onValueChange = { search = it },
-                        label = { Text("بحث في المحتوى") },
+                        label = { Text("بحث في قنوات البث") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = adminTextFieldColors()
@@ -402,7 +340,7 @@ internal fun AdminSubscribersScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("العناصر: ${visibleItems.size}  •  المحدد: ${visibleItems.count { it.id in selectedIds }}", color = SubscriberMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        Text("القنوات: ${visibleItems.size}  •  المحدد: ${visibleItems.count { it.id in selectedIds }}", color = SubscriberMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         TextButton(onClick = { selectedIds = selectedIds + visibleItems.map { it.id } }) {
                             Text("تحديد الظاهر", color = SubscriberGold, fontSize = 10.sp)
                         }
@@ -412,7 +350,7 @@ internal fun AdminSubscribersScreen(
                     }
                     if (visibleItems.isEmpty()) {
                         Text(
-                            if (isLoading) "جاري تحميل الكتالوج..." else "لا توجد عناصر في هذا القسم داخل كتالوج Supabase. نفّذ مزامنة المحتوى من غرفة المدير أولاً.",
+                            if (isLoading) "جاري تحميل قنوات البث..." else "لا توجد قنوات بث منشورة في الكتالوج.",
                             color = SubscriberMuted,
                             fontSize = 11.sp,
                             modifier = Modifier.padding(vertical = 12.dp)
@@ -465,8 +403,8 @@ internal fun AdminSubscribersScreen(
                                         plan = account.plan
                                         status = account.status
                                         password = ""
-                                        selectedIds = detail.liveChannelIds + detail.mediaContentIds
-                                        message = "تم تحميل صلاحيات ${account.username}. عدّل المحتوى ثم احفظ."
+                                        selectedIds = detail.liveChannelIds
+                                        message = "تم تحميل صلاحيات البث المباشر للحساب ${account.username}."
                                     } catch (error: Exception) {
                                         message = error.message ?: "تعذر تحميل صلاحيات الحساب."
                                     }
