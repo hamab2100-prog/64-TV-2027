@@ -25,7 +25,8 @@ fun CloudStreamNativePlayer(
     onChannelSelected: ((PlaylistItem) -> Unit)? = null,
     streamLink: LabStreamLink? = null,
     streamLinks: List<LabStreamLink> = emptyList(),
-    onExpand: (() -> Unit)? = null
+    onExpand: (() -> Unit)? = null,
+    isResolving: Boolean = false
 ) {
     val fallbackLink = streamLink ?: LabStreamLink(
         id = item.id.toString(), label = item.title, source = "64 TV", url = item.url,
@@ -47,24 +48,26 @@ fun CloudStreamNativePlayer(
     var resizeMode by remember(item.id) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FILL) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        OscarVideoPlayer(
-            link = activeLink,
-            retryNonce = selectedQualityIndex,
-            onStateChanged = { _: PlaybackPhase, _: String? -> },
-            modifier = Modifier.fillMaxSize(),
-            resizeMode = resizeMode,
-            qualityOptions = availableLinks,
-            selectedQualityIndex = selectedQualityIndex,
-            onQualitySelected = { selectedQualityIndex = it },
-            onResizeModeSelected = { resizeMode = it },
-            onPrevious = if (onChannelSelected != null && currentIndex > 0) {
-                { onChannelSelected(playlist[currentIndex - 1]) }
-            } else null,
-            onNext = if (onChannelSelected != null && currentIndex >= 0 && currentIndex < playlist.lastIndex) {
-                { onChannelSelected(playlist[currentIndex + 1]) }
-            } else null,
-            onExpand = onExpand,
-            onClose = onClose
-        )
+        if (!isResolving) {
+            OscarVideoPlayer(
+                link = activeLink,
+                retryNonce = selectedQualityIndex,
+                onStateChanged = { _: PlaybackPhase, _: String? -> },
+                modifier = Modifier.fillMaxSize(),
+                resizeMode = resizeMode,
+                qualityOptions = availableLinks,
+                selectedQualityIndex = selectedQualityIndex,
+                onQualitySelected = { selectedQualityIndex = it },
+                onResizeModeSelected = { resizeMode = it },
+                onPrevious = if (onChannelSelected != null && currentIndex > 0) {
+                    { onChannelSelected(playlist[currentIndex - 1]) }
+                } else null,
+                onNext = if (onChannelSelected != null && currentIndex >= 0 && currentIndex < playlist.lastIndex) {
+                    { onChannelSelected(playlist[currentIndex + 1]) }
+                } else null,
+                onExpand = onExpand,
+                onClose = onClose
+            )
+        }
     }
 }
