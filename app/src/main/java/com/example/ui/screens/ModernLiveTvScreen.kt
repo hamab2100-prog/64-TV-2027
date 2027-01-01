@@ -56,6 +56,9 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val addonSections by viewModel.liveAddonSections.collectAsState()
     val language by viewModel.language.collectAsState()
     val fullScreenPlaying by viewModel.nowPlaying.collectAsState()
+    val livePreview by viewModel.livePreviewPlayback.collectAsState()
+    val isResolvingPreview by viewModel.isResolvingLivePreview.collectAsState()
+    val previewError by viewModel.livePreviewError.collectAsState()
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<PlaylistItem?>(null) }
     val isArabic = language == "ar"
@@ -69,8 +72,14 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
         (items.filter { it.category.equals("LIVE", true) } + addonItems)
             .distinctBy { it.url.ifBlank { it.title.trim().lowercase() } }
     }
+    val channelGroups = remember(catalog, groups) {
+        (groups + catalog.map { it.groupName.trim() })
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
+    }
     val groupedCatalog = remember(catalog, activeGroup) {
-        if (activeGroup.isNullOrBlank()) catalog
+        if (activeGroup.isNullOrBlank()) emptyList()
         else catalog.filter { it.groupName.equals(activeGroup, ignoreCase = true) }
     }
     val filtered = remember(groupedCatalog, query) {
@@ -82,6 +91,10 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
         if (selected != null && filtered.none { it.id == selected?.id && it.url == selected?.url }) {
             selected = null
         }
+    }
+
+    LaunchedEffect(selected?.id, selected?.url) {
+        selected?.let(viewModel::resolveLivePreview)
     }
 
     Box(
@@ -141,25 +154,59 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                if (groups.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        item { LiveGroupChip(if (isArabic) "الكل" else "All", activeGroup == null) { viewModel.selectGroup(null) } }
-                        items(groups, key = { it }) { group ->
-                            LiveGroupChip(group, activeGroup == group) { viewModel.selectGroup(group) }
+                if (activeGroup != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = { viewModel.selectGroup(null) },
+                            color = LivePanelSoft,
+                            shape = RoundedCornerShape(11.dp),
+                            modifier = Modifier.tvFocus(shape = RoundedCornerShape(11.dp))
+                        ) {
+                            Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = LiveGold, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (isArabic) "الأقسام" else "Categories", color = LiveText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
+                        Spacer(Modifier.width(12.dp))
+                        Text(activeGroup.orEmpty(), color = LiveGold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("${filtered.size} ${if (isArabic) "قناة" else "channels"}", color = LiveMuted, fontSize = 11.sp)
                     }
-                    Spacer(Modifier.height(14.dp))
+                } else {
+                    Text(if (isArabic) "أقسام القنوات" else "CHANNEL CATEGORIES", color = LiveText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
                 }
 
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (isArabic) "القنوات المتاحة" else "CHANNELS", color = LiveText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(8.dp))
-                            Text(filtered.size.toString(), color = LiveGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        if (filtered.isEmpty()) {
+                        if (activeGroup == null) {
+                            if (channelGroups.isEmpty()) {
+                                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(LivePanel), contentAlignment = Alignment.Center) {
+                                    Text(if (isArabic) "لا توجد أقسام قنوات متاحة" else "No channel categories available", color = LiveMuted, fontSize = 14.sp)
+                                }
+                            } else {
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize().testTag("live_category_list")) {
+                                    items(channelGroups.chunked(3), key = { it.first() }) { rowGroups ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                            rowGroups.forEach { group ->
+                                                LiveGroupCard(
+                                                    title = group,
+                                                    count = catalog.count { it.groupName.equals(group, true) },
+                                                    onClick = { viewModel.selectGroup(group) },
+                                                    modifier = Modifier.weight(1f),
+                                                    isArabic = isArabic
+                                                )
+                                            }
+                                            repeat((3 - rowGroups.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (filtered.isEmpty()) {
                             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(LivePanel), contentAlignment = Alignment.Center) {
                                 Text(if (isArabic) "لا توجد قنوات في هذا القسم حالياً" else "No channels in this category yet", color = LiveMuted, fontSize = 14.sp)
                             }
@@ -168,7 +215,13 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                                 items(filtered.chunked(3), key = { row -> row.firstOrNull()?.id ?: row.hashCode() }) { rowItems ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                         rowItems.forEach { channel ->
-                                            LiveChannelCard(channel, selected?.url == channel.url, { selected = channel }, Modifier.weight(1f))
+                                            LiveChannelCard(
+                                                channel,
+                                                selected?.url == channel.url,
+                                                { selected = channel },
+                                                { viewModel.playPluginItem(channel) },
+                                                Modifier.weight(1f)
+                                            )
                                         }
                                         repeat((3 - rowItems.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
                                     }
@@ -188,11 +241,26 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                         Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(13.dp)).background(Color.Black).testTag("live_mini_player")) {
                             if (fullScreenPlaying == null) {
                                 selected?.let { item ->
-                                    if (item.url.startsWith("https://", true) || item.url.startsWith("http://", true)) {
-                                        CloudStreamNativePlayer(item = item, playlist = filtered, onClose = { selected = null }, onChannelSelected = { selected = it })
+                                    val resolved = livePreview?.takeIf { it.item.id == item.id && it.sourceUrl == item.url }
+                                    if (resolved != null) {
+                                        CloudStreamNativePlayer(
+                                            item = resolved.item,
+                                            playlist = filtered,
+                                            onClose = { selected = null },
+                                            onChannelSelected = { selected = it },
+                                            streamLink = resolved.streamLink
+                                        )
                                     } else {
                                         Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
-                                            Text(if (isArabic) "هذه القناة تحتاج استخراج رابطها أولاً. استخدم زر التشغيل الكامل." else "This channel needs link resolution. Use full playback.", color = LiveMuted, fontSize = 11.sp)
+                                            Text(
+                                                when {
+                                                    isResolvingPreview -> if (isArabic) "جارٍ تجهيز رابط القناة..." else "Preparing channel stream..."
+                                                    !previewError.isNullOrBlank() -> previewError.orEmpty()
+                                                    else -> if (isArabic) "جارٍ انتظار رابط التشغيل..." else "Waiting for playable stream..."
+                                                },
+                                                color = LiveMuted,
+                                                fontSize = 11.sp
+                                            )
                                         }
                                     }
                                 } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -240,10 +308,42 @@ private fun LiveGroupChip(title: String, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LiveChannelCard(item: PlaylistItem, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    var focused by remember(item.id) { mutableStateOf(false) }
+private fun LiveGroupCard(title: String, count: Int, onClick: () -> Unit, modifier: Modifier = Modifier, isArabic: Boolean) {
     Surface(
         onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = LivePanelSoft,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .08f)),
+        modifier = modifier.height(104.dp).tvFocus(shape = RoundedCornerShape(16.dp), scaleFactor = 1.045f, focusedBorderColor = LiveGold, focusedBorderWidth = 2.dp)
+    ) {
+        Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF29231D)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.LiveTv, null, tint = LiveGold, modifier = Modifier.size(27.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(title, color = LiveText, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("$count ${if (isArabic) "قناة" else "channels"}", color = LiveMuted, fontSize = 10.sp)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = LiveGold, modifier = Modifier.size(17.dp))
+        }
+    }
+}
+
+@Composable
+private fun LiveChannelCard(item: PlaylistItem, selected: Boolean, onClick: () -> Unit, onDoubleClick: () -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember(item.id) { mutableStateOf(false) }
+    var lastTapAt by remember(item.id) { mutableStateOf(0L) }
+    Surface(
+        onClick = {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastTapAt in 1L..420L) {
+                lastTapAt = 0L
+                onDoubleClick()
+            } else {
+                lastTapAt = now
+                onClick()
+            }
+        },
         shape = RoundedCornerShape(15.dp),
         color = if (selected) Color(0xFF29231D) else LivePanelSoft,
         border = androidx.compose.foundation.BorderStroke(if (selected || focused) 1.8.dp else 1.dp, if (selected || focused) LiveGold else Color.White.copy(alpha = .07f)),

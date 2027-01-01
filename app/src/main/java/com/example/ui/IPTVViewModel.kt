@@ -89,6 +89,19 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
     private val _nowPlayingStreamLink = MutableStateFlow<com.sixtyfourtv.cloudstream.lab.LabStreamLink?>(null)
     val nowPlayingStreamLink: StateFlow<com.sixtyfourtv.cloudstream.lab.LabStreamLink?> = _nowPlayingStreamLink.asStateFlow()
 
+    data class LivePreviewPlayback(
+        val sourceUrl: String,
+        val item: PlaylistItem,
+        val streamLink: com.sixtyfourtv.cloudstream.lab.LabStreamLink?
+    )
+    private val _livePreviewPlayback = MutableStateFlow<LivePreviewPlayback?>(null)
+    val livePreviewPlayback: StateFlow<LivePreviewPlayback?> = _livePreviewPlayback.asStateFlow()
+    private val _isResolvingLivePreview = MutableStateFlow(false)
+    val isResolvingLivePreview: StateFlow<Boolean> = _isResolvingLivePreview.asStateFlow()
+    private val _livePreviewError = MutableStateFlow<String?>(null)
+    val livePreviewError: StateFlow<String?> = _livePreviewError.asStateFlow()
+    private var livePreviewJob: kotlinx.coroutines.Job? = null
+
     // Subscription reactive properties
     private val _username = MutableStateFlow(subscriptionManager.getUsername())
     val username: StateFlow<String> = _username.asStateFlow()
@@ -1184,76 +1197,98 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+
     /**
-     * Resolves a `cs3://` item lazily via `load()` + `loadLinks()` and opens 64 TV's internal ExoPlayer.
-     * Non-plugin URLs pass straight to [setNowPlaying].
+     * Resolves plugin-backed items in the application layer. Only the final stream URL
+     * and its request headers are passed to the playback surface.
      */
-    fun playPluginItem(item: PlaylistItem) {
-        if (item.url.startsWith("64tv://content/")) {
-            viewModelScope.launch(Dispatchers.IO) {
-                _isResolvingPluginLink.value = true
-                _pluginPlaybackError.value = null
-                try {
-                    val token = adminAuthRepository.currentAccessToken()
-                        ?: throw IllegalStateException("جلسة التشغيل غير متاحة. أعد تسجيل الدخول.")
-                    val resolved = com.example.data.SupabaseMediaCatalogRepository()
-                        .resolveContent(item, token, pluginHost)
-                    resolved.onSuccess { (playable, streamLink) ->
-                        setNowPlaying(playable, streamLink)
-                    }.onFailure { error ->
-                        _pluginPlaybackError.value =
-                            "تعذر تشغيل هذا العمل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+    private suspend fun resolveItemForPlayback(
+        item: PlaylistItem
+    ): Result<Pair<PlaylistItem, com.sixtyfourtv.cloudstream.lab.LabStreamLink?>> {
+        return try {
+            if (item.url.startsWith("64tv://content/")) {
+                val token = adminAuthRepository.currentAccessToken()
+                    ?: throw IllegalStateException("جلسة التشغيل غير متاحة. أعد تسجيل الدخول.")
+                com.example.data.SupabaseMediaCatalogRepository()
+                    .resolveContent(item, token, pluginHost)
+                    .map { (playable, streamLink) -> playable to streamLink }
+            } else {
+                val decoded = com.example.plugins.PluginHostController.decodeRef(item.url)
+                    ?: return Result.success(item to null)
+                pluginHost.resolvePlayableLinks(
+                    pluginId = decoded.pluginId,
+                    targetUrl = decoded.targetUrl,
+                    isEpisodeData = decoded.isEpisodeData
+                ).map { playback ->
+                    val format = when {
+                        playback.isM3u8 -> com.sixtyfourtv.cloudstream.lab.StreamFormat.HLS
+                        playback.isDash -> com.sixtyfourtv.cloudstream.lab.StreamFormat.DASH
+                        else -> com.sixtyfourtv.cloudstream.lab.StreamFormat.VIDEO
                     }
-                } catch (error: Exception) {
-                    _pluginPlaybackError.value =
-                        "تعذر تجهيز التشغيل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
-                } finally {
-                    _isResolvingPluginLink.value = false
+                    val streamUrl = playback.primaryUrl.ifBlank { playback.combinedStreamUrl }
+                    require(streamUrl.startsWith("http://", true) || streamUrl.startsWith("https://", true)) {
+                        "لم تُرجع الإضافة رابط بث مباشر صالحاً."
+                    }
+                    val streamLink = com.sixtyfourtv.cloudstream.lab.LabStreamLink(
+                        id = playback.pluginId + ":" + streamUrl.hashCode(),
+                        label = playback.title,
+                        source = playback.pluginId,
+                        url = streamUrl,
+                        quality = 0,
+                        qualityLabel = "Auto",
+                        format = format,
+                        referer = playback.headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value.orEmpty(),
+                        headers = playback.headers
+                    )
+                    item.copy(
+                        url = streamUrl,
+                        title = item.title.ifBlank { playback.title }
+                    ) to streamLink
                 }
             }
-            return
+        } catch (error: Exception) {
+            Result.failure(error)
         }
-        val decoded = com.example.plugins.PluginHostController.decodeRef(item.url)
-        if (decoded == null) {
-            setNowPlaying(item)
-            return
+    }
+
+    /** Resolves a selected LIVE item for inline preview without opening full-screen playback. */
+    fun resolveLivePreview(item: PlaylistItem) {
+        livePreviewJob?.cancel()
+        livePreviewJob = viewModelScope.launch(Dispatchers.IO) {
+            _isResolvingLivePreview.value = true
+            _livePreviewPlayback.value = null
+            _livePreviewError.value = null
+            try {
+                resolveItemForPlayback(item)
+                    .onSuccess { (playable, streamLink) ->
+                        _livePreviewPlayback.value = LivePreviewPlayback(item.url, playable, streamLink)
+                    }
+                    .onFailure { error ->
+                        _livePreviewError.value =
+                            "تعذر تجهيز معاينة القناة: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+                    }
+            } finally {
+                _isResolvingLivePreview.value = false
+            }
         }
-        viewModelScope.launch {
+    }
+
+    fun playPluginItem(item: PlaylistItem) {
+        viewModelScope.launch(Dispatchers.IO) {
             _isResolvingPluginLink.value = true
             _pluginPlaybackError.value = null
-            val res = pluginHost.resolvePlayableLinks(
-                pluginId = decoded.pluginId,
-                targetUrl = decoded.targetUrl,
-                isEpisodeData = decoded.isEpisodeData
-            )
-            _isResolvingPluginLink.value = false
-            res.onSuccess { playback ->
-                val format = when {
-                    playback.isM3u8 -> com.sixtyfourtv.cloudstream.lab.StreamFormat.HLS
-                    playback.isDash -> com.sixtyfourtv.cloudstream.lab.StreamFormat.DASH
-                    else -> com.sixtyfourtv.cloudstream.lab.StreamFormat.VIDEO
-                }
-                val originalUrl = playback.primaryUrl.ifBlank { playback.combinedStreamUrl }
-                val streamLink = com.sixtyfourtv.cloudstream.lab.LabStreamLink(
-                    id = playback.pluginId + ":" + originalUrl.hashCode(),
-                    label = playback.title,
-                    source = playback.pluginId,
-                    url = originalUrl,
-                    quality = 0,
-                    qualityLabel = "Auto",
-                    format = format,
-                    referer = playback.headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value.orEmpty(),
-                    headers = playback.headers
-                )
-                setNowPlaying(
-                    item.copy(
-                        url = originalUrl,
-                        title = item.title.ifBlank { playback.title }
-                    ),
-                    streamLink
-                )
-            }.onFailure { err ->
-                _pluginPlaybackError.value = "تعذر استخراج رابط البث: ${err.message ?: "خطأ غير معروف"}"
+            try {
+                resolveItemForPlayback(item)
+                    .onSuccess { (playable, streamLink) ->
+                        if (streamLink == null) setNowPlaying(playable)
+                        else setNowPlaying(playable, streamLink)
+                    }
+                    .onFailure { error ->
+                        _pluginPlaybackError.value =
+                            "تعذر تجهيز التشغيل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
+                    }
+            } finally {
+                _isResolvingPluginLink.value = false
             }
         }
     }
