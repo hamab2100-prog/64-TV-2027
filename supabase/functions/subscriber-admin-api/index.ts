@@ -155,6 +155,46 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "live.presentation.save") {
+      const groups = payload.groups;
+      if (!Array.isArray(groups) || groups.length > 100) {
+        return reply(400, { ok: false, error: "invalid_live_presentation" });
+      }
+      let total = 0;
+      const normalized = groups.map((rawGroup) => {
+        if (!rawGroup || typeof rawGroup !== "object" || Array.isArray(rawGroup)) {
+          throw new Error("invalid_live_presentation");
+        }
+        const group = rawGroup as Record<string, unknown>;
+        const name = String(group.name ?? "").trim().slice(0, 100);
+        if (!name || !Array.isArray(group.channels) || group.channels.length > 1000) {
+          throw new Error("invalid_live_presentation");
+        }
+        const channels = group.channels.map((rawChannel) => {
+          if (!rawChannel || typeof rawChannel !== "object" || Array.isArray(rawChannel)) {
+            throw new Error("invalid_live_presentation");
+          }
+          const channel = rawChannel as Record<string, unknown>;
+          const id = String(channel.id ?? "").trim();
+          const title = String(channel.title ?? "").trim().slice(0, 200);
+          const display_order = Number(channel.display_order ?? 0);
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ||
+              !title || !Number.isInteger(display_order) || display_order < 0) {
+            throw new Error("invalid_live_presentation");
+          }
+          total += 1;
+          return { id, title, display_order };
+        });
+        return { name, channels };
+      });
+      if (total > 2000) return reply(400, { ok: false, error: "too_many_live_channels" });
+      const { data, error } = await db.rpc("replace_live_channel_presentation", {
+        p_groups: normalized,
+      });
+      if (error) return reply(400, { ok: false, error: "live_presentation_save_failed" });
+      return reply(200, { ok: true, result: data });
+    }
+
     if (action === "accounts.list") {
       const { data, error } = await db.from("subscriber_accounts")
         .select("user_id,username,subscription_plan,status,starts_at,expires_at,created_at,updated_at,last_login_at")
