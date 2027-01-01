@@ -58,7 +58,6 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val addonSections by viewModel.liveAddonSections.collectAsState()
     val language by viewModel.language.collectAsState()
     val fullScreenPlaying by viewModel.nowPlaying.collectAsState()
-    val isResolvingPluginLink by viewModel.isResolvingPluginLink.collectAsState()
     val previewPlaying by viewModel.previewPlaying.collectAsState()
     val previewStreamLinks by viewModel.previewStreamLinks.collectAsState()
     val context = LocalContext.current
@@ -234,14 +233,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                                         }
                                         else -> {
                                             Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
-                                                Text(
-                                                    if (isResolvingPluginLink) {
-                                                        if (isArabic) "جارٍ تجهيز معاينة البث..." else "Preparing stream preview..."
-                                                    } else {
-                                                        if (isArabic) "اختر القناة مرة أخرى لفتحها بملء الشاشة." else "Select the channel again to expand the preview."
-                                                    },
-                                                    color = LiveMuted, fontSize = 11.sp
-                                                )
+                                                // Leave the preview surface unobstructed while the stream link resolves.
                                             }
                                         }
                                     }
