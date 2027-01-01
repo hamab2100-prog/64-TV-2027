@@ -73,6 +73,8 @@ fun AdminPanelScreen(
     val isUserAdmin by viewModel.isAdminAuthenticated.collectAsState()
     val isSyncingLiveCatalog by viewModel.isSyncingLiveCatalog.collectAsState()
     val liveCatalogSyncMessage by viewModel.liveCatalogSyncMessage.collectAsState()
+    val isSavingLivePresentation by viewModel.isSavingLivePresentation.collectAsState()
+    val livePresentationMessage by viewModel.livePresentationMessage.collectAsState()
 
     val savedAdminToken by viewModel.supabaseAdminToken.collectAsState()
     var adminTokenInput by remember { mutableStateOf("") }
@@ -702,7 +704,10 @@ fun AdminPanelScreen(
                     AdminSectionTab.LIVE_CHANNELS -> {
                         AdminLiveChannelsSection(
                             channels = managedLiveChannels,
-                            isBusy = pluginBusy || isSyncingLiveCatalog
+                            isBusy = pluginBusy || isSyncingLiveCatalog,
+                            isSaving = isSavingLivePresentation,
+                            saveMessage = livePresentationMessage,
+                            onSave = { groups -> viewModel.saveLiveChannelPresentation(groups) }
                         )
                     }
 
