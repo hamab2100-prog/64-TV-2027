@@ -47,7 +47,11 @@ fun OscarVideoPlayer(
     qualityOptions: List<LabStreamLink> = listOf(link),
     selectedQualityIndex: Int = 0,
     onQualitySelected: (Int) -> Unit = {},
-    onResizeModeSelected: (Int) -> Unit = {}
+    onResizeModeSelected: (Int) -> Unit = {},
+    onPrevious: (() -> Unit)? = null,
+    onNext: (() -> Unit)? = null,
+    onExpand: (() -> Unit)? = null,
+    onClose: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -144,7 +148,7 @@ fun OscarVideoPlayer(
                 keepScreenOn = true
                 this.resizeMode = resizeMode
                 layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected)
+                install64TvControls(qualityOptions, selectedQualityIndex, resizeMode, onQualitySelected, onResizeModeSelected, onPrevious, onNext, onExpand, onClose)
                 post { showController() }
             }
         },
@@ -169,7 +173,11 @@ private fun PlayerView.install64TvControls(
     selectedQualityIndex: Int,
     resizeMode: Int,
     onQualitySelected: (Int) -> Unit,
-    onResizeModeSelected: (Int) -> Unit
+    onResizeModeSelected: (Int) -> Unit,
+    onPrevious: (() -> Unit)?,
+    onNext: (() -> Unit)?,
+    onExpand: (() -> Unit)?,
+    onClose: (() -> Unit)?
 ) {
     val bottomBarId = resources.getIdentifier("exo_bottom_bar", "id", context.packageName)
     val bottomBar = if (bottomBarId != 0) findViewById<ViewGroup>(bottomBarId) else null
@@ -220,6 +228,19 @@ private fun PlayerView.install64TvControls(
             }
         }.show()
     }
+
+
+    fun addAction(tag: String, label: String, description: String, action: (() -> Unit)?) {
+        if (action == null) {
+            host.findViewWithTag<View>(tag)?.let(host::removeView)
+            return
+        }
+        addOrUpdate(tag, label, description) { action() }
+    }
+    addAction("64tv_previous", "‹", "السابق", onPrevious)
+    addAction("64tv_next", "›", "التالي", onNext)
+    addAction("64tv_expand", "⛶", "ملء الشاشة", onExpand)
+    addAction("64tv_close", "×", "إغلاق المشغل", onClose)
 
     val aspectLabel = when (resizeMode) {
         AspectRatioFrameLayout.RESIZE_MODE_FIT -> "FIT"
