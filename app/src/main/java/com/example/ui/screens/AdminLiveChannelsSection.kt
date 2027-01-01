@@ -45,7 +45,7 @@ internal fun AdminLiveChannelsSection(
     val unassignedGroup = "قنوات غير مصنفة"
     var search by remember { mutableStateOf("") }
     var newGroup by remember { mutableStateOf("") }
-    var activeGroup by remember { mutableStateOf(unassignedGroup) }
+    var activeGroup by remember { mutableStateOf("") }
     val createdGroups = remember { mutableStateListOf<String>() }
     val rows = remember { mutableStateListOf<EditableLiveChannel>() }
     var lastFingerprint by remember { mutableStateOf("") }
@@ -57,7 +57,7 @@ internal fun AdminLiveChannelsSection(
             if (!item.url.startsWith("64tv://channel/")) return@mapNotNull null
             val id = item.url.removePrefix("64tv://channel/").substringBefore('?')
             if (!id.matches(Regex("[0-9a-fA-F-]{36}"))) return@mapNotNull null
-            Triple(id, item.title, item.groupName.ifBlank { unassignedGroup })
+            Triple(id, item.title, unassignedGroup)
         }.distinctBy { it.first }
     }
     val fingerprint = remember(catalogRows) {
@@ -81,12 +81,12 @@ internal fun AdminLiveChannelsSection(
         }
     }
 
-    val groupNames = remember(rows.toList(), createdGroups.toList()) {
-        (listOf(unassignedGroup) + rows.map { it.group } + createdGroups)
-            .map { it.trim() }.filter { it.isNotBlank() }.distinct()
+    // Only groups explicitly created by the manager are presentation groups.
+    val groupNames = remember(createdGroups.toList()) {
+        createdGroups.map { it.trim() }.filter { it.isNotBlank() }.distinct()
     }
     LaunchedEffect(groupNames) {
-        if (activeGroup !in groupNames) activeGroup = groupNames.firstOrNull() ?: unassignedGroup
+        if (activeGroup !in groupNames) activeGroup = groupNames.firstOrNull().orEmpty()
     }
     val assigned = rows.filter { it.group == activeGroup }
     val available = rows.filter { it.group != activeGroup }.filter {
@@ -96,7 +96,7 @@ internal fun AdminLiveChannelsSection(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AdminSectionHeader(
             title = "تنظيم القنوات المباشرة",
-            subtitle = "اختر القسم، علّم القنوات لإضافتها، ثم راجع محتويات كل قسم قبل الحفظ.",
+            subtitle = "أنشئ أقسامك بنفسك، ثم اختر القنوات التي تريد وضعها داخل كل قسم واحفظ التنظيم.",
             icon = Icons.Default.LiveTv,
             trailing = { AdminStatusPill(text = "${rows.size} قناة", tint = AdminPalette.Sage) }
         )
@@ -144,14 +144,18 @@ internal fun AdminLiveChannelsSection(
                     Text("إنشاء")
                 }
             }
-            Text("القسم الحالي", color = AdminPalette.TextMuted, fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                groupNames.forEach { group ->
-                    FilterChip(
-                        selected = activeGroup == group,
-                        onClick = { activeGroup = group; search = "" },
-                        label = { Text(group, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
+            Text("الأقسام التي أنشأتها", color = AdminPalette.TextMuted, fontSize = 12.sp)
+            if (groupNames.isEmpty()) {
+                Text("لم تنشئ أي قسم بعد. اكتب اسماً واضغط «إنشاء» لتبدأ تنظيم القنوات.", color = AdminPalette.TextMuted, fontSize = 12.sp)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    groupNames.forEach { group ->
+                        FilterChip(
+                            selected = activeGroup == group,
+                            onClick = { activeGroup = group; search = "" },
+                            label = { Text(group, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        )
+                    }
                 }
             }
             OutlinedTextField(
@@ -214,7 +218,7 @@ internal fun AdminLiveChannelsSection(
             containerBrush = Brush.verticalGradient(listOf(AdminPalette.Surface, AdminPalette.Background)),
             borderColor = AdminPalette.BorderSubtle
         ) {
-            Text("اختر القنوات لإضافتها إلى «$activeGroup»", color = AdminPalette.TextPrimary, fontWeight = FontWeight.Bold)
+            Text(if (activeGroup.isBlank()) "أنشئ قسماً أولاً لاختيار قنواته" else "اختر القنوات لإضافتها إلى «$activeGroup»", color = AdminPalette.TextPrimary, fontWeight = FontWeight.Bold)
             Text("عند تحديد القناة ستختفي من هذه القائمة وتظهر في محتويات القسم أعلاه.", color = AdminPalette.TextMuted, fontSize = 11.sp)
             if (available.isEmpty()) {
                 Text("لا توجد قنوات أخرى متاحة لهذا القسم.", color = AdminPalette.TextMuted, fontSize = 12.sp)
@@ -227,7 +231,8 @@ internal fun AdminLiveChannelsSection(
                     ) {
                         Checkbox(
                             checked = false,
-                            onCheckedChange = { checked -> if (checked) row.group = activeGroup }
+                            enabled = activeGroup.isNotBlank(),
+                            onCheckedChange = { checked -> if (checked && activeGroup.isNotBlank()) row.group = activeGroup }
                         )
                         OutlinedTextField(
                             value = row.title,
@@ -249,8 +254,7 @@ internal fun AdminLiveChannelsSection(
             }
             Button(
                 onClick = {
-                    val names = (groupNames + rows.map { it.group }).distinct()
-                    val payload = names.map { name ->
+                    val payload = groupNames.map { name ->
                         val entries = rows.filter { it.group == name && it.title.isNotBlank() }
                         LivePresentationGroup(name, entries.mapIndexed { index, item ->
                             LivePresentationChannel(item.id, item.title.trim(), index)
@@ -258,7 +262,7 @@ internal fun AdminLiveChannelsSection(
                     }
                     onSave(payload)
                 },
-                enabled = !isSaving && rows.isNotEmpty() && rows.all { it.title.isNotBlank() },
+                enabled = !isSaving && groupNames.isNotEmpty() && rows.all { it.title.isNotBlank() },
                 colors = ButtonDefaults.buttonColors(containerColor = AdminPalette.AccentCopper)
             ) {
                 if (isSaving) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
