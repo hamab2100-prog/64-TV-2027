@@ -736,7 +736,7 @@ fun DashboardScreen(
                         onItemClick = onOpenMediaDetails
                     )
                 }
-                item(key = "popular_live_channels_row") {
+                if (isLiveSectionVisible) item(key = "popular_live_channels_row") {
                     MostWatchedChannelsSection(
                         title = if (isArabic) "القنوات المميزة" else "Featured Channels",
                         seeAllLabel = if (isArabic) "عرض الكل" else "See All",
