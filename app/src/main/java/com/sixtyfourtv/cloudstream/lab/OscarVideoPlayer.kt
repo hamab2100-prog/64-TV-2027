@@ -137,14 +137,14 @@ fun OscarVideoPlayer(
                 keepScreenOn = true
                 this.resizeMode = resizeMode
                 layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                setControllerVisibilityListener { visibility -> onControllerVisibilityChanged(visibility == View.VISIBLE) }
+                setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility -> onControllerVisibilityChanged(visibility == View.VISIBLE) })
                 post { showController() }
             }
         },
         update = { view ->
             if (view.player !== exoPlayer) view.player = exoPlayer
             view.resizeMode = resizeMode
-            view.setControllerVisibilityListener { visibility -> onControllerVisibilityChanged(visibility == View.VISIBLE) }
+            view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility -> onControllerVisibilityChanged(visibility == View.VISIBLE) })
         },
         modifier = modifier
     )
