@@ -1336,13 +1336,18 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
             setNowPlaying(item)
             return
         }
+
+        // Open the native player immediately with a silent black surface. The stream is
+        // attached as soon as the plugin resolver returns its playable links.
+        _pluginPlaybackError.value = null
+        _isResolvingPluginLink.value = true
+        setNowPlaying(item)
         viewModelScope.launch(Dispatchers.IO) {
-            _isResolvingPluginLink.value = true
-            _pluginPlaybackError.value = null
             try {
                 val (playable, links) = resolvePluginPlayback(item).getOrThrow()
                 setNowPlaying(playable, links)
             } catch (error: Exception) {
+                if (_nowPlaying.value?.id == item.id) setNowPlaying(null)
                 _pluginPlaybackError.value =
                     "تعذر تشغيل هذا العمل: ${com.sixtyfourtv.cloudstream.runtime.PluginLogSanitizer.redact(error.message.orEmpty())}"
             } finally {
