@@ -172,6 +172,8 @@ class SubscriberAdminRepository {
                         "invalid_session" -> "انتهت جلسة المدير. أعد تسجيل الدخول."
                         "rate_limit_exceeded" -> "طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة."
                         "account_not_found" -> "الحساب المطلوب غير موجود."
+                        "accounts_unavailable" -> "تعذر تحميل قائمة الاشتراكات من قاعدة البيانات."
+                        "account_content_unavailable" -> "تعذر تحميل صلاحيات المحتوى لهذا الحساب."
                         "account_delete_failed" -> "تعذر حذف حساب المشترك من النظام."
                         else -> "تعذر تنفيذ العملية (HTTP ${response.code})."
                     }
