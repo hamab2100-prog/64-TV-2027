@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -81,6 +82,8 @@ fun MediaHomeScreen(
     var currentPage by remember { mutableIntStateOf(1) }
     var mediaList by remember { mutableStateOf<List<MediaModel>>(emptyList()) }
     var myListIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val context = LocalContext.current
+    val sectionSettingsRevision = com.example.data.AppSectionSettingsStore.revision
 
     // Live plugin-catalog search states
     var isSearchActive by remember { mutableStateOf(false) }
@@ -138,13 +141,26 @@ fun MediaHomeScreen(
     val isSeriesCategory = remember(initialCategory) {
         initialCategory.uppercase() == "SERIES" || initialCategory.uppercase() == "TV"
     }
+    val isAnimeCategory = remember(initialCategory) {
+        initialCategory.uppercase() == "ANIME"
+    }
 
     val listState = rememberLazyListState()
 
     // Drive Movies & Series from the full approved catalog returned by enabled plugins.
     // This includes server-extracted addon items as well as locally loaded CS3 items.
-    LaunchedEffect(initialCategory, completePluginCatalog) {
-        mediaList = completePluginCatalog
+    LaunchedEffect(initialCategory, completePluginCatalog, sectionSettingsRevision) {
+        mediaList = when {
+            isAnimeCategory -> completePluginCatalog.filter {
+                it.isAnime || (it.sourcePluginId.isNotBlank() &&
+                    com.example.data.AppSectionSettingsStore.isPluginRoutedToAnime(context, it.sourcePluginId))
+            }
+            isMovieCategory || isSeriesCategory -> completePluginCatalog.filterNot {
+                it.isAnime || (it.sourcePluginId.isNotBlank() &&
+                    com.example.data.AppSectionSettingsStore.isPluginRoutedToAnime(context, it.sourcePluginId))
+            }.filter { if (isMovieCategory) it.type.equals("movie", true) else it.type.equals("series", true) }
+            else -> completePluginCatalog
+        }
         isLoading = false
         currentPage = 1
         canLoadMore = false
@@ -173,10 +189,11 @@ fun MediaHomeScreen(
         mediaList.firstOrNull()
     }
 
-    val headerTitle = remember(isMovieCategory, isSeriesCategory) {
+    val headerTitle = remember(isMovieCategory, isSeriesCategory, isAnimeCategory) {
         when {
             isMovieCategory -> "64TV • الأفلام"
             isSeriesCategory -> "64TV • المسلسلات"
+            isAnimeCategory -> "64TV • ANIME"
             else -> "64TV • أفلام / مسلسلات"
         }
     }
