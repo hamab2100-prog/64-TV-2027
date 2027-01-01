@@ -1197,6 +1197,13 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
             }
         }
     }
+
+    override fun onDestroy() {
+        if (com.lagradost.cloudstream3.MainActivity.activity === this) {
+            com.lagradost.cloudstream3.MainActivity.activity = null
+        }
+        super.onDestroy()
+    }
 }
 
 @Composable
@@ -1387,12 +1394,3 @@ fun OfflineScreen(
             }
         }
     }
-    }
-
-    override fun onDestroy() {
-        if (com.lagradost.cloudstream3.MainActivity.activity === this) {
-            com.lagradost.cloudstream3.MainActivity.activity = null
-        }
-        super.onDestroy()
-    }
-}
