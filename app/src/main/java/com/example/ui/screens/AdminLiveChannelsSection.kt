@@ -40,9 +40,7 @@ internal fun AdminLiveChannelsSection(
     syncMessage: String?,
     onRefresh: () -> Unit,
     onSync: () -> Unit,
-    onSave: (List<LivePresentationGroup>) -> Unit,
-    viewerCounts: Map<String, Int> = emptyMap(),
-    viewerCountsAvailable: Boolean = false
+    onSave: (List<LivePresentationGroup>) -> Unit
 ) {
     val unassignedGroup = "قنوات غير مصنفة"
     var search by remember { mutableStateOf("") }
@@ -211,12 +209,6 @@ internal fun AdminLiveChannelsSection(
                             colors = adminTextFieldColors(),
                             modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = if (viewerCountsAvailable) "${viewerCounts[row.id] ?: 0} مشاهد" else "—",
-                            color = if (viewerCountsAvailable) AdminPalette.Sage else AdminPalette.TextMuted,
-                            fontSize = 10.sp,
-                            maxLines = 1
-                        )
                         IconButton(onClick = { row.group = unassignedGroup }) {
                             Icon(Icons.Default.RemoveCircleOutline, contentDescription = "إزالة من القسم", tint = AdminPalette.AccentCopper)
                         }
@@ -252,12 +244,6 @@ internal fun AdminLiveChannelsSection(
                             singleLine = true,
                             colors = adminTextFieldColors(),
                             modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = if (viewerCountsAvailable) "${viewerCounts[row.id] ?: 0}" else "—",
-                            color = if (viewerCountsAvailable) AdminPalette.Sage else AdminPalette.TextMuted,
-                            fontSize = 10.sp,
-                            maxLines = 1
                         )
                         Text(row.group, color = AdminPalette.TextMuted, fontSize = 10.sp, maxLines = 1)
                     }
