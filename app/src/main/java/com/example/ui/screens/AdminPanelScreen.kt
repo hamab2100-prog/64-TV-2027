@@ -75,8 +75,6 @@ fun AdminPanelScreen(
     val liveCatalogSyncMessage by viewModel.liveCatalogSyncMessage.collectAsState()
     val isSavingLivePresentation by viewModel.isSavingLivePresentation.collectAsState()
     val livePresentationMessage by viewModel.livePresentationMessage.collectAsState()
-    var liveViewerCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-    var viewerCountsAvailable by remember { mutableStateOf(false) }
 
     val savedAdminToken by viewModel.supabaseAdminToken.collectAsState()
     var adminTokenInput by remember { mutableStateOf("") }
@@ -133,24 +131,6 @@ fun AdminPanelScreen(
     val backgroundBrush = Brush.verticalGradient(
         colors = listOf(AdminPalette.Background, AdminPalette.Surface, AdminPalette.Background)
     )
-
-    LaunchedEffect(isUserAdmin) {
-        if (!isUserAdmin) {
-            liveViewerCounts = emptyMap()
-            viewerCountsAvailable = false
-            return@LaunchedEffect
-        }
-        val viewerRepository = com.example.data.SupabaseViewerCountsRepository()
-        while (true) {
-            viewerRepository.fetchCounts(viewModel.adminAccessToken().orEmpty())
-                .onSuccess {
-                    liveViewerCounts = it
-                    viewerCountsAvailable = true
-                }
-                .onFailure { viewerCountsAvailable = false }
-            delay(20_000)
-        }
-    }
 
     // Pre-fill existing app update data from Supabase
     LaunchedEffect(isUserAdmin) {
@@ -730,9 +710,7 @@ fun AdminPanelScreen(
                             syncMessage = liveCatalogSyncMessage,
                             onRefresh = { viewModel.loadSupabaseLiveCatalog(forceRefresh = true) },
                             onSync = { viewModel.syncInstalledLivePluginsToSupabase() },
-                            onSave = { groups -> viewModel.saveLiveChannelPresentation(groups) },
-                            viewerCounts = liveViewerCounts,
-                            viewerCountsAvailable = viewerCountsAvailable
+                            onSave = { groups -> viewModel.saveLiveChannelPresentation(groups) }
                         )
                     }
 
