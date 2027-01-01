@@ -99,3 +99,5 @@ jobs:
 # Trigger a fresh validation build from the merged main branch.
 
 # Revalidate reference-style Live TV layout changes.
+
+# Rebuild after fixing the Media3 controller listener overload.
