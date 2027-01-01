@@ -183,6 +183,12 @@ fun DashboardScreen(
     val movieAddonSections by viewModel.movieAddonSections.collectAsState()
     val seriesAddonSections by viewModel.seriesAddonSections.collectAsState()
     val context = LocalContext.current
+    val sectionSettingsRevision = com.example.data.AppSectionSettingsStore.revision
+    val isLiveSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "LIVE")
+    val isMoviesSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "MOVIE")
+    val isSeriesSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "SERIES")
+    val isAnimeSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "ANIME")
+    val isQuranSectionVisible = com.example.data.AppSectionSettingsStore.isSectionVisible(context, "QURAN")
     val todayMatches by viewModel.todayMatches.collectAsState()
     val mostWatchedChannels by produceState(
         initialValue = emptyList<PlaylistItem>(),
@@ -260,11 +266,23 @@ fun DashboardScreen(
             }
         }
     }
-    val displayedMovies = remember(pluginMovies, addonMovieModels) {
-        (pluginMovies + addonMovieModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
+    val displayedMovies = remember(pluginMovies, addonMovieModels, sectionSettingsRevision) {
+        (pluginMovies + addonMovieModels)
+            .filterNot { it.isAnime || (it.sourcePluginId.isNotBlank() &&
+                com.example.data.AppSectionSettingsStore.isPluginRoutedToAnime(context, it.sourcePluginId)) }
+            .distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
-    val displayedSeries = remember(pluginSeries, addonSeriesModels) {
-        (pluginSeries + addonSeriesModels).distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
+    val displayedSeries = remember(pluginSeries, addonSeriesModels, sectionSettingsRevision) {
+        (pluginSeries + addonSeriesModels)
+            .filterNot { it.isAnime || (it.sourcePluginId.isNotBlank() &&
+                com.example.data.AppSectionSettingsStore.isPluginRoutedToAnime(context, it.sourcePluginId)) }
+            .distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
+    }
+    val displayedAnime = remember(pluginMovies, pluginSeries, sectionSettingsRevision) {
+        (pluginMovies + pluginSeries)
+            .filter { it.isAnime || (it.sourcePluginId.isNotBlank() &&
+                com.example.data.AppSectionSettingsStore.isPluginRoutedToAnime(context, it.sourcePluginId)) }
+            .distinctBy { it.streamVideoUrl.ifBlank { it.title.trim().lowercase() } }
     }
 
     // Four curated home spotlights: newest movie, newest series, a featured live channel,
@@ -353,10 +371,11 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterVertically)
             ) {
                 HomeRailAction(Icons.Default.Home, "Home", currentCategory.equals("HOME", true)) { scope.launch { homeListState.animateScrollToItem(0) } }
-                HomeRailAction(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
-                HomeRailAction(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
-                HomeRailAction(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
-                HomeRailAction(Icons.Default.MenuBook, if (isArabic) "قرآن" else "Quran", currentCategory.equals("QURAN", true)) { showMatchesOverlay = true }
+                if (isLiveSectionVisible) HomeRailAction(Icons.Default.LiveTv, if (isArabic) "مباشر" else "Live", currentCategory.equals("LIVE", true)) { onNavigateToCategory("LIVE") }
+                if (isMoviesSectionVisible) HomeRailAction(Icons.Default.Movie, if (isArabic) "أفلام" else "Movies", currentCategory.equals("MOVIE", true)) { onNavigateToCategory("MOVIE") }
+                if (isSeriesSectionVisible) HomeRailAction(Icons.Default.Theaters, if (isArabic) "مسلسلات" else "Series", currentCategory.equals("SERIES", true)) { onNavigateToCategory("SERIES") }
+                if (isAnimeSectionVisible) HomeRailAction(Icons.Default.Star, "ANIME", currentCategory.equals("ANIME", true)) { onNavigateToCategory("ANIME") }
+                if (isQuranSectionVisible) HomeRailAction(Icons.Default.MenuBook, if (isArabic) "قرآن" else "Quran", currentCategory.equals("QURAN", true)) { showMatchesOverlay = true }
             }
             Column(modifier = Modifier.fillMaxSize().weight(1f)) {
             // Reference layout: cinematic feature panel followed by independently scrolling content rows.
@@ -820,7 +839,7 @@ fun DashboardScreen(
                         onNavigateToCategory("FAVORITES")
                     }
                 )
-                DrawerMenuItem(
+                if (isQuranSectionVisible) DrawerMenuItem(
                     icon = Icons.Default.MenuBook,
                     label = if (isArabic) "القرآن الكريم" else "Quran",
                     tag = "quran_btn",
