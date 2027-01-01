@@ -141,7 +141,7 @@ fun AdminPanelScreen(
             return@LaunchedEffect
         }
         val viewerRepository = com.example.data.SupabaseViewerCountsRepository()
-        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+        while (true) {
             val result = viewerRepository.fetchCounts(viewModel.adminAccessToken())
             result.onSuccess {
                 liveViewerCounts = it
