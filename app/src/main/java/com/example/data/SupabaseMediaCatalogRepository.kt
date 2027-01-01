@@ -20,6 +20,7 @@ data class MediaCatalogSyncResult(
 
 data class RuntimeMediaCatalogItem(
     val pluginId: String,
+    val pluginName: String,
     val addonSourceUrl: String,
     val itemUrl: String,
     val pluginRef: String,
@@ -176,6 +177,7 @@ class SupabaseMediaCatalogRepository {
                 batch.forEach { item ->
                     array.put(JSONObject()
                         .put("plugin_id", item.pluginId)
+                        .put("plugin_name", item.pluginName)
                         .put("addon_source_url", item.addonSourceUrl)
                         .put("item_url", item.itemUrl)
                         .put("plugin_ref", item.pluginRef)
