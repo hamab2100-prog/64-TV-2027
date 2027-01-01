@@ -66,21 +66,52 @@ Deno.serve(async (req: Request) => {
     });
     if (rateError || allowed !== true) return reply(429, { ok: false, error: "rate_limit_exceeded" });
 
-    const safeItems = body.items.flatMap((rawItem) => {
-      if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem)) return [];
+    const safeItems: Record<string, unknown>[] = [];
+    const skippedItems: Array<{ addon: string; title: string; reason: string }> = [];
+    let edgeSkipped = 0;
+    const addSkipped = (addon: string, title: string, reason: string) => {
+      edgeSkipped++;
+      if (skippedItems.length < 200) skippedItems.push({ addon, title, reason });
+    };
+
+    for (const rawItem of body.items) {
+      if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem)) {
+        addSkipped("إضافة غير معروفة", "عنصر بلا عنوان", "صيغة العنصر ليست كائناً صالحاً");
+        continue;
+      }
       const item = rawItem as Record<string, unknown>;
       const pluginId = str(item.plugin_id, 160);
+      const pluginName = str(item.plugin_name, 200) || pluginId || "إضافة غير معروفة";
       const itemUrl = str(item.item_url, 2048);
       const addonSourceUrl = str(item.addon_source_url, 2048);
       const pluginRef = str(item.plugin_ref, 4096);
-      const title = str(item.title, 200);
+      const title = str(item.title, 200) || "عنصر بلا عنوان";
       const itemType = str(item.content_type, 16).toLowerCase();
-      if (!pluginId || !/^https?:\/\//i.test(itemUrl) || !/^https:\/\//i.test(addonSourceUrl) ||
-          !/^cs3:\/\/[A-Za-z0-9._%+_-]{1,240}\/0\/https?%3A%2F%2F/i.test(pluginRef) ||
-          !title || itemType !== (section === "movies" ? "movie" : "series")) return [];
-      return [{
+
+      const restrictedText = [
+        title, str(item.category_name, 120), str(item.tv_type, 80), pluginName,
+      ].join(" ").toLowerCase();
+      if (item.is_adult === true || item.nsfw === true ||
+          /(^|[^a-z])(adult|xxx|porn|pornography|hentai|erotic)([^a-z]|$)|18\s*\+/i.test(restrictedText)) {
+        addSkipped(pluginName, "محتوى محجوب لملاءمة العمر", "محتوى مقيّد عمرياً");
+        continue;
+      }
+
+      let reason = "";
+      if (!pluginId) reason = "معرّف الإضافة مفقود";
+      else if (!/^https?:\/\//i.test(itemUrl)) reason = "مرجع العنصر ليس رابط HTTP/HTTPS صالحاً";
+      else if (!/^https:\/\//i.test(addonSourceUrl)) reason = "رابط مصدر الإضافة غير صالح";
+      else if (!/^cs3:\/\/[A-Za-z0-9._%+_-]{1,240}\/0\/https?%3A%2F%2F/i.test(pluginRef)) reason = "مرجع تشغيل CS3 غير صالح";
+      else if (!title || title === "عنصر بلا عنوان") reason = "عنوان العنصر مفقود";
+      else if (itemType !== (section === "movies" ? "movie" : "series")) reason = "نوع العنصر لا يطابق القسم";
+      if (reason) {
+        addSkipped(pluginName, title, reason);
+        continue;
+      }
+
+      safeItems.push({
         plugin_id: pluginId,
-        plugin_name: str(item.plugin_name, 200),
+        plugin_name: pluginName,
         item_url: itemUrl,
         addon_source_url: addonSourceUrl,
         plugin_ref: pluginRef,
@@ -93,21 +124,41 @@ Deno.serve(async (req: Request) => {
         tv_type: str(item.tv_type, 80),
         is_anime: item.is_anime === true,
         episode_count: Number.isInteger(item.episode_count) ? item.episode_count : null,
-      }];
-    });
-    if (safeItems.length === 0) return reply(400, { ok: false, error: "no_valid_cs3_items" });
+      });
+    }
+
+    if (safeItems.length === 0) {
+      await db.rpc("log_64tv_security_event", {
+        p_actor_id: userData.user.id,
+        p_action: "media.cs3.catalog.sync",
+        p_reason: "section=" + section + "; saved=0; skipped=" + edgeSkipped,
+        p_role: String(role),
+      });
+      return reply(200, {
+        ok: true,
+        section,
+        result: { saved: 0, sources: 0, skipped: edgeSkipped, skipped_items: skippedItems },
+      });
+    }
+
     const { data, error } = await db.rpc("ingest_cs3_media_batch", {
       p_actor_id: userData.user.id,
       p_items: safeItems,
     });
     if (error) return reply(400, { ok: false, error: "cs3_catalog_ingestion_rejected" });
+    const databaseDetails = Array.isArray(data?.skipped_items) ? data.skipped_items : [];
+    const result = {
+      ...(data ?? {}),
+      skipped: Number(data?.skipped ?? 0) + edgeSkipped,
+      skipped_items: [...skippedItems, ...databaseDetails].slice(0, 250),
+    };
     await db.rpc("log_64tv_security_event", {
       p_actor_id: userData.user.id,
       p_action: "media.cs3.catalog.sync",
-      p_reason: "section=" + section + "; saved=" + String(data?.saved ?? 0) + "; skipped=" + String(data?.skipped ?? 0),
+      p_reason: "section=" + section + "; saved=" + String(data?.saved ?? 0) + "; skipped=" + String(result.skipped),
       p_role: String(role),
     });
-    return reply(200, { ok: true, section, result: data });
+    return reply(200, { ok: true, section, result });
   } catch {
     return reply(500, { ok: false, error: "internal_error" });
   }
