@@ -142,7 +142,7 @@ fun AdminPanelScreen(
         }
         val viewerRepository = com.example.data.SupabaseViewerCountsRepository()
         while (true) {
-            val result = viewerRepository.fetchCounts(viewModel.adminAccessToken())
+            val result = viewerRepository.fetchCounts(viewModel.adminAccessToken().orEmpty())
             result.onSuccess {
                 liveViewerCounts = it
                 viewerCountsAvailable = true
