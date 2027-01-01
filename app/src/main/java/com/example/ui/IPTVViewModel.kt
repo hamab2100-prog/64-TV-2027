@@ -729,6 +729,35 @@ class IPTVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adminAccessToken(): String? = adminAuthRepository.currentAccessToken()
 
+    private val _isSavingLivePresentation = MutableStateFlow(false)
+    val isSavingLivePresentation: StateFlow<Boolean> = _isSavingLivePresentation.asStateFlow()
+    private val _livePresentationMessage = MutableStateFlow<String?>(null)
+    val livePresentationMessage: StateFlow<String?> = _livePresentationMessage.asStateFlow()
+
+    fun saveLiveChannelPresentation(groups: List<com.example.data.LivePresentationGroup>) {
+        if (_isSavingLivePresentation.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isSavingLivePresentation.value = true
+            _livePresentationMessage.value = null
+            try {
+                val token = adminAuthRepository.currentAccessToken()
+                    ?: throw IllegalStateException("جلسة المدير غير متاحة. أعد تسجيل الدخول.")
+                val result = supabaseLiveCatalogRepository.saveLivePresentation(groups, token)
+                result.onSuccess { saved ->
+                    _livePresentationMessage.value =
+                        "تم حفظ تنظيم " + saved.optInt("channels") + " قناة ضمن " + saved.optInt("groups") + " أقسام."
+                    loadSupabaseLiveCatalog(forceRefresh = true).join()
+                }.onFailure { error ->
+                    _livePresentationMessage.value = error.message ?: "تعذر حفظ تنظيم القنوات."
+                }
+            } catch (error: Exception) {
+                _livePresentationMessage.value = error.message ?: "تعذر حفظ تنظيم القنوات."
+            } finally {
+                _isSavingLivePresentation.value = false
+            }
+        }
+    }
+
     fun loadSupabaseLiveCatalog(forceRefresh: Boolean = false): kotlinx.coroutines.Job {
         if (!forceRefresh) {
             supabaseLiveCatalogLoadJob?.let { if (it.isActive) return it }
