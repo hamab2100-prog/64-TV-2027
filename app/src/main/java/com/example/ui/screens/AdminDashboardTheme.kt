@@ -116,6 +116,7 @@ internal enum class AdminSectionTab(
     PLUGIN_LINKS("روابط الإضافات", "مستودعات ومصادر", com.example.ui.screens.AdminIcons.Links, "admin_tab_plugin_links"),
     LIVE_CHANNELS("القنوات المباشرة", "تنظيم وإخفاء", com.example.ui.screens.AdminIcons.Live, "admin_tab_live_channels"),
     MEDIA_CATALOG("الأفلام والمسلسلات", "المصادر والتوجيه", com.example.ui.screens.AdminIcons.Media, "admin_tab_media_catalog"),
+    SECTION_VISIBILITY("إدارة ظهور الأقسام", "تفعيل وتعطيل وتوجيه الأنمي", com.example.ui.screens.AdminIcons.Visibility, "admin_tab_section_visibility"),
     SUBSCRIBERS("حسابات المشتركين", "إنشاء وإدارة الاشتراكات", com.example.ui.screens.AdminIcons.Subscribers, "admin_tab_subscribers"),
     SETTINGS("إعدادات النظام", "البيئة والمزامنة", com.example.ui.screens.AdminIcons.Settings, "admin_tab_settings"),
     SECURITY_LOG("السجل والأمان", "التشخيص والتحقق", com.example.ui.screens.AdminIcons.Security, "admin_tab_security_log")
@@ -131,6 +132,7 @@ internal object AdminIcons {
     val Subscribers: ImageVector get() = androidx.compose.material.icons.Icons.Filled.People
     val Settings: ImageVector get() = androidx.compose.material.icons.Icons.Filled.Tune
     val Security: ImageVector get() = androidx.compose.material.icons.Icons.Filled.Security
+    val Visibility: ImageVector get() = androidx.compose.material.icons.Icons.Filled.Visibility
 }
 
 /**
