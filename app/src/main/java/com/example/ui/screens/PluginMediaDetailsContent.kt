@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,33 +84,39 @@ internal fun PluginMediaDetailsContent(
     LaunchedEffect(media.streamVideoUrl, media.title, isSeries, retryTick) {
         isLoading = true
         errorMessage = null
-        if (isSeries) {
-            if (loadPluginSeriesDetails == null) {
-                isLoading = false
-                return@LaunchedEffect
-            }
-            val res = loadPluginSeriesDetails(media.streamVideoUrl)
-            res.onSuccess { loaded ->
-                detail = loaded
-                selectedSeason = loaded.seasons.keys.firstOrNull() ?: 1
-            }.onFailure { err ->
-                errorMessage = err.message ?: "تعذر جلب تفاصيل المسلسل والحلقات"
-            }
-        } else {
-            // CS3 movie entries often contain only a title and stream reference.
-            // Enrich the details view with title-matched public metadata without changing
-            // the add-on's original playback reference.
-            try {
+        try {
+            if (isSeries) {
+                if (loadPluginSeriesDetails == null) {
+                    errorMessage = "خدمة تفاصيل المسلسل غير متاحة حالياً"
+                } else {
+                    val result = loadPluginSeriesDetails(media.streamVideoUrl)
+                    result.onSuccess { loaded ->
+                        detail = loaded
+                        selectedSeason = loaded.seasons.keys.firstOrNull() ?: 1
+                    }.onFailure { error ->
+                        errorMessage = error.message?.takeIf { it.isNotBlank() }
+                            ?: "تعذر جلب تفاصيل المسلسل والحلقات"
+                    }
+                }
+            } else {
+                // Enrich movie details without changing the add-on playback reference.
                 val matches = FreeMediaRepository().searchMediaFromTmdb(media.title)
                 tmdbMetadata = matches.firstOrNull {
                     it.type.equals("movie", ignoreCase = true) &&
                         it.title.trim().equals(media.title.trim(), ignoreCase = true)
                 } ?: matches.firstOrNull { it.type.equals("movie", ignoreCase = true) }
-            } catch (error: Exception) {
-                errorMessage = "تعذر جلب معلومات إضافية لهذا الفيلم"
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            errorMessage = if (isSeries) {
+                error.message?.takeIf { it.isNotBlank() } ?: "تعذر تحميل تفاصيل المسلسل"
+            } else {
+                "تعذر جلب معلومات إضافية لهذا الفيلم"
+            }
+        } finally {
+            isLoading = false
         }
-        isLoading = false
     }
 
     BackHandler(enabled = true) { onBack() }
