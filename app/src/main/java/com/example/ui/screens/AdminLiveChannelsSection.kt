@@ -27,7 +27,7 @@ import com.example.data.LivePresentationGroup
 import com.example.data.PlaylistItem
 import java.util.Locale
 
-private data class EditableLiveChannel(
+private class EditableLiveChannel(
     val id: String,
     val originalTitle: String,
     titleState: androidx.compose.runtime.MutableState<String>,
