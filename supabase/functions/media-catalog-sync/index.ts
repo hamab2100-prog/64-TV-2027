@@ -228,7 +228,7 @@ Deno.serve(async (req: Request) => {
           const part = batch.slice(offset, offset + 100);
           const { data, error } = await db.rpc("ingest_approved_media_batch", { p_items: part });
           if (error) {
-            addSkipped(addonName, "دفعة من " + part.length + " عنصر", "رفضت قاعدة البيانات حفظ هذه الدفعة");
+            addSkipped(addonName, "دفعة من " + part.length + " عنصر", "رفضت قاعدة البيانات حفظ هذه الدفعة", part.length);
             continue;
           }
           saved += Number(data?.saved ?? 0);
