@@ -894,6 +894,9 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                                     playlist = completeList,
                                     streamLink = nowPlayingStreamLink,
                                     streamLinks = nowPlayingStreamLinks,
+                                    isResolving = nowPlayingStreamLinks.isEmpty() &&
+                                        (com.example.plugins.PluginHostController.decodeRef(activeChannel.url) != null ||
+                                            activeChannel.url.startsWith("64tv://content/")),
                                     onChannelSelected = { nextChannel ->
                                         viewModel.setNowPlaying(nextChannel)
                                     },
