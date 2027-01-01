@@ -159,7 +159,7 @@ begin
        v_skipped_items:=v_skipped_items||jsonb_build_array(jsonb_build_object(
          'title',coalesce(nullif(v_title,''),'(بدون عنوان)'),
          'addon',coalesce(nullif(v_plugin_name,''),nullif(v_plugin_id,''),'إضافة غير معروفة'),
-         'reason','خطأ قاعدة بيانات SQLSTATE '||coalesce(v_error_state,'unknown)'
+         'reason','خطأ قاعدة بيانات SQLSTATE '||coalesce(v_error_state,'unknown')
        ));
      end if;
    end;
