@@ -30,7 +30,7 @@ begin
     if v_name = '' then raise exception 'invalid_group_name' using errcode='22023'; end if;
     v_slug := 'live-' || substr(md5(lower(v_name)), 1, 24);
     insert into public.categories(slug,name,content_type,is_active)
-      values(v_slug,v_name,'live',true)
+      values(v_slug,v_name,'live_tv',true)
       on conflict(slug) do update set name=excluded.name,is_active=true
       returning id into v_category_id;
 
