@@ -3,7 +3,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "apikey, content-type, x-client-info, x-subscriber-token",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Content-Type": "application/json",
   "Cache-Control": "no-store",
@@ -40,7 +40,7 @@ Deno.serve(async (req: Request) => {
     if (!base) throw new Error("configuration_unavailable");
     const publishable = key("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
     if (req.headers.get("apikey") !== publishable) return out(401, { ok: false, error: "invalid_api_key" });
-    const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+    const bearer = req.headers.get("x-subscriber-token")?.trim();
     if (!bearer) return out(401, { ok: false, error: "authentication_required" });
 
     const db = createClient(base, key("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY"), {
@@ -63,13 +63,12 @@ Deno.serve(async (req: Request) => {
     }
     await db.from("subscriber_sessions").update({ last_used_at: new Date().toISOString() }).eq("id", session.id);
 
-    const [liveAccess, mediaAccess] = await Promise.all([
+    const [liveAccess, mediaCatalog] = await Promise.all([
       db.from("subscriber_live_access").select("live_channel_id").eq("user_id", session.user_id),
-      db.from("subscriber_media_access").select("content_item_id").eq("user_id", session.user_id),
+      db.rpc("get_subscriber_enabled_media_catalog"),
     ]);
-    if (liveAccess.error || mediaAccess.error) return out(503, { ok: false, error: "entitlements_unavailable" });
+    if (liveAccess.error || mediaCatalog.error) return out(503, { ok: false, error: "catalog_access_unavailable" });
     const liveIds = (liveAccess.data ?? []).map((row) => row.live_channel_id);
-    const mediaIds = (mediaAccess.data ?? []).map((row) => row.content_item_id);
 
     const [channels, media] = await Promise.all([
       liveIds.length
@@ -77,11 +76,11 @@ Deno.serve(async (req: Request) => {
             .in("id", liveIds).eq("is_active", true).eq("is_published", true)
             .order("display_order", { ascending: true }).order("title", { ascending: true })
         : Promise.resolve({ data: [], error: null }),
-      mediaIds.length
-        ? db.from("content_items").select("id,content_type,title,original_title,description,poster_url,backdrop_url,year,language,country,genres,duration_minutes,season_count,episode_count,display_order")
-            .in("id", mediaIds).eq("is_published", true)
-            .order("display_order", { ascending: true }).order("title", { ascending: true })
-        : Promise.resolve({ data: [], error: null }),
+      Promise.resolve({
+        data: (mediaCatalog.data ?? []).slice().sort((a, b) =>
+          (a.display_order ?? 0) - (b.display_order ?? 0) || String(a.title ?? "").localeCompare(String(b.title ?? ""))),
+        error: null,
+      }),
     ]);
     if (channels.error || media.error) return out(503, { ok: false, error: "catalog_unavailable" });
 
