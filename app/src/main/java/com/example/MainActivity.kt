@@ -429,6 +429,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
 
                 val nowPlaying by viewModel.nowPlaying.collectAsState()
                 val nowPlayingStreamLink by viewModel.nowPlayingStreamLink.collectAsState()
+                val nowPlayingStreamLinks by viewModel.nowPlayingStreamLinks.collectAsState()
 
                 // Dynamically manage immersive mode and system bars visibility
                 // Always force hiding the status/navigation system bars for full immersive cinematic display.
@@ -869,20 +870,20 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                         // Seamlessly slides onto the screen whenever 'nowPlaying' has active media item
                         AnimatedVisibility(
                             visible = nowPlaying != null,
-                            enter = fadeIn(animationSpec = tween(durationMillis = 180)) +
+                            enter = fadeIn(animationSpec = tween(durationMillis = 220)) +
                                 slideInVertically(
-                                    animationSpec = tween(durationMillis = 180)
-                                ) { fullHeight -> fullHeight / 8 } +
+                                    animationSpec = tween(durationMillis = 220)
+                                ) { fullHeight -> fullHeight / 10 } +
                                 scaleIn(
-                                    initialScale = 0.97f,
-                                    animationSpec = tween(durationMillis = 180)
+                                    initialScale = 0.86f,
+                                    animationSpec = tween(durationMillis = 220)
                                 ),
                             exit = fadeOut(animationSpec = tween(durationMillis = 180)) +
                                 slideOutVertically(
                                     animationSpec = tween(durationMillis = 180)
-                                ) { fullHeight -> fullHeight / 8 } +
+                                ) { fullHeight -> fullHeight / 10 } +
                                 scaleOut(
-                                    targetScale = 1.02f,
+                                    targetScale = 0.94f,
                                     animationSpec = tween(durationMillis = 180)
                                 ),
                             modifier = Modifier.fillMaxSize()
@@ -892,6 +893,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                                     item = activeChannel,
                                     playlist = completeList,
                                     streamLink = nowPlayingStreamLink,
+                                    streamLinks = nowPlayingStreamLinks,
                                     onChannelSelected = { nextChannel ->
                                         viewModel.setNowPlaying(nextChannel)
                                     },

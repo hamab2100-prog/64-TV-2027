@@ -953,7 +953,19 @@ class MultiPluginManager(
                     isM3u8 = primary?.isM3u8 ?: primaryUrl.contains(".m3u8", ignoreCase = true),
                     isDash = primary?.isDash ?: primaryUrl.contains(".mpd", ignoreCase = true),
                     serverCount = if (effectiveLinks.isNotEmpty()) effectiveLinks.size else 1,
-                    subtitles = subtitles.map { it.lang to it.url }
+                    subtitles = subtitles.map { it.lang to it.url },
+                    servers = effectiveLinks.map { link ->
+                        val serverHeaders = mergeMissingHeaders(link.getAllHeaders(), responseHeaders)
+                        PluginPlaybackServer(
+                            url = link.url,
+                            quality = link.quality,
+                            qualityLabel = com.lagradost.cloudstream3.utils.Qualities.getStringByInt(link.quality),
+                            source = link.name,
+                            headers = serverHeaders,
+                            isM3u8 = link.isM3u8,
+                            isDash = link.isDash
+                        )
+                    }
                 )
             )
         } catch (ce: CancellationException) {

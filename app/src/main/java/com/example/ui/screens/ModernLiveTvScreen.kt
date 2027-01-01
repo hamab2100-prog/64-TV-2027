@@ -59,6 +59,8 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val language by viewModel.language.collectAsState()
     val fullScreenPlaying by viewModel.nowPlaying.collectAsState()
     val isResolvingPluginLink by viewModel.isResolvingPluginLink.collectAsState()
+    val previewPlaying by viewModel.previewPlaying.collectAsState()
+    val previewStreamLinks by viewModel.previewStreamLinks.collectAsState()
     val context = LocalContext.current
     val visibilityRevision = ChannelVisibilityStore.revision
     var query by remember { mutableStateOf("") }
@@ -181,10 +183,15 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                         rowItems.forEach { channel ->
                                             LiveChannelCard(channel, selected?.url == channel.url, {
+                                                val alreadySelected = selected?.id == channel.id && selected?.url == channel.url
                                                 selected = channel
-                                                // CS3 entries hold provider references, not playable URLs.
-                                                if (com.example.plugins.PluginHostController.decodeRef(channel.url) != null) {
-                                                    viewModel.playPluginItem(channel)
+                                                if (alreadySelected) {
+                                                    viewModel.openPreviewInFullScreen(channel)
+                                                } else if (
+                                                    com.example.plugins.PluginHostController.decodeRef(channel.url) != null ||
+                                                    channel.url.startsWith("64tv://content/")
+                                                ) {
+                                                    viewModel.previewPluginItem(channel)
                                                 }
                                             }, Modifier.weight(1f))
                                         }
@@ -206,19 +213,36 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                         Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(13.dp)).background(Color.Black).testTag("live_mini_player")) {
                             if (fullScreenPlaying == null) {
                                 selected?.let { item ->
-                                    if (item.url.startsWith("https://", true) || item.url.startsWith("http://", true)) {
-                                        CloudStreamNativePlayer(item = item, playlist = filtered, onClose = { selected = null }, onChannelSelected = { selected = it })
-                                    } else {
-                                        Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
-                                            Text(
-                                                if (isResolvingPluginLink) {
-                                                    if (isArabic) "جارٍ استخراج رابط البث من الإضافة..." else "Resolving stream from plugin..."
-                                                } else {
-                                                    if (isArabic) "اضغط على القناة لاستخراج رابط البث وفتح المشغّل." else "Select the channel to resolve its stream and open the player."
-                                                },
-                                                color = LiveMuted,
-                                                fontSize = 11.sp
+                                    when {
+                                        item.url.startsWith("https://", true) || item.url.startsWith("http://", true) -> {
+                                            CloudStreamNativePlayer(
+                                                item = item, playlist = filtered,
+                                                onClose = { selected = null },
+                                                onChannelSelected = { next -> viewModel.openPreviewInFullScreen(next) },
+                                                onExpand = { viewModel.openPreviewInFullScreen(item) }
                                             )
+                                        }
+                                        previewPlaying?.id == item.id && previewStreamLinks.isNotEmpty() -> {
+                                            CloudStreamNativePlayer(
+                                                item = previewPlaying!!, playlist = filtered,
+                                                streamLink = previewStreamLinks.firstOrNull(),
+                                                streamLinks = previewStreamLinks,
+                                                onClose = { selected = null },
+                                                onChannelSelected = { next -> viewModel.openPreviewInFullScreen(next) },
+                                                onExpand = { viewModel.openPreviewInFullScreen(item) }
+                                            )
+                                        }
+                                        else -> {
+                                            Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    if (isResolvingPluginLink) {
+                                                        if (isArabic) "جارٍ تجهيز معاينة البث..." else "Preparing stream preview..."
+                                                    } else {
+                                                        if (isArabic) "اختر القناة مرة أخرى لفتحها بملء الشاشة." else "Select the channel again to expand the preview."
+                                                    },
+                                                    color = LiveMuted, fontSize = 11.sp
+                                                )
+                                            }
                                         }
                                     }
                                 } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -233,7 +257,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                         Text(selected?.groupName?.ifBlank { if (isArabic) "بث مباشر" else "Live channel" } ?: "", color = LiveMuted, fontSize = 11.sp, maxLines = 1)
                         Spacer(Modifier.weight(1f))
                         Surface(
-                            onClick = { selected?.let { viewModel.playPluginItem(it) } },
+                            onClick = { selected?.let { viewModel.openPreviewInFullScreen(it) } },
                             enabled = selected != null,
                             shape = RoundedCornerShape(13.dp),
                             color = LiveGold,

@@ -2,25 +2,9 @@ package com.sixtyfourtv.cloudstream.lab
 
 import android.net.Uri
 import android.util.Log
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AspectRatio
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
-import androidx.media3.common.C
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +16,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -41,36 +26,28 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.TrackSelectionDialogBuilder
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 
 private const val PLAYER_TAG = "OscarVideoPlayer"
 
-/**
- * In-app Media3 ExoPlayer surface supporting HLS, DASH, and progressive streams with
- * explicit per-stream HTTP Headers, Referer, and User-Agent forwarding.
- */
 @OptIn(UnstableApi::class)
 @Composable
 fun OscarVideoPlayer(
     link: LabStreamLink,
     retryNonce: Int,
     onStateChanged: (PlaybackPhase, String?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    resizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+    onControllerVisibilityChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-
     val trackSelector = remember { DefaultTrackSelector(context) }
     val exoPlayer = remember {
-        ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply {
-            playWhenReady = true
-        }
+        ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply { playWhenReady = true }
     }
-    var resizeModeIndex by remember { mutableIntStateOf(0) }
-    val resizeModes = remember { intArrayOf(AspectRatioFrameLayout.RESIZE_MODE_FIT, AspectRatioFrameLayout.RESIZE_MODE_ZOOM, AspectRatioFrameLayout.RESIZE_MODE_FILL) }
 
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
@@ -82,7 +59,6 @@ fun OscarVideoPlayer(
                     Player.STATE_IDLE -> Unit
                 }
             }
-
             override fun onPlayerError(error: PlaybackException) {
                 val detail = formatPlaybackError(error)
                 Log.e(PLAYER_TAG, detail, error)
@@ -90,14 +66,10 @@ fun OscarVideoPlayer(
             }
         }
         exoPlayer.addListener(listener)
-
         val lifecycleObserver = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                exoPlayer.pause()
-            }
+            if (event == Lifecycle.Event.ON_STOP) exoPlayer.pause()
         }
         lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
-
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             exoPlayer.removeListener(listener)
@@ -105,124 +77,85 @@ fun OscarVideoPlayer(
         }
     }
 
-    LaunchedEffect(link.url, link.headers, link.referer, retryNonce) {
+    LaunchedEffect(link.url, link.headers, link.referer, link.format, retryNonce) {
         onStateChanged(PlaybackPhase.BUFFERING, null)
-
         val trimmedUrl = link.url.trim()
         val parsedUri = runCatching { Uri.parse(trimmedUrl) }.getOrNull()
         val scheme = parsedUri?.scheme?.lowercase()
         if (parsedUri == null || (scheme != "http" && scheme != "https") || parsedUri.host.isNullOrBlank()) {
-            val err = "رابط بث غير صالح للتشغيل في ExoPlayer (scheme=${scheme ?: "none"}, host=${if (parsedUri?.host.isNullOrBlank()) "missing" else "present"})."
-            Log.e(PLAYER_TAG, err)
-            onStateChanged(PlaybackPhase.ERROR, err)
+            val error = "رابط بث غير صالح للتشغيل في ExoPlayer (scheme=${scheme ?: "none"}, host=${if (parsedUri?.host.isNullOrBlank()) "missing" else "present"})."
+            Log.e(PLAYER_TAG, error)
+            onStateChanged(PlaybackPhase.ERROR, error)
             return@LaunchedEffect
         }
-
+        val resumePosition = if (exoPlayer.mediaItemCount > 0) exoPlayer.currentPosition else C.TIME_UNSET
         val requestHeaders = linkedMapOf<String, String>()
         var userAgent: String? = null
-        link.headers.forEach { (k, v) ->
-            if (k.isBlank() || v.isBlank()) return@forEach
-            if (k.equals("user-agent", ignoreCase = true)) {
-                userAgent = v
-            } else {
-                requestHeaders[k] = v
-            }
+        link.headers.forEach { (key, value) ->
+            if (key.isBlank() || value.isBlank()) return@forEach
+            if (key.equals("user-agent", ignoreCase = true)) userAgent = value else requestHeaders[key] = value
         }
-        if (link.referer.isNotBlank() && requestHeaders.keys.none { it.equals("referer", ignoreCase = true) }) {
+        if (link.referer.isNotBlank() && requestHeaders.keys.none { it.equals("referer", true) }) {
             requestHeaders["Referer"] = link.referer
         }
-
         val mimeType = when (link.format) {
             StreamFormat.HLS -> MimeTypes.APPLICATION_M3U8
             StreamFormat.DASH -> MimeTypes.APPLICATION_MPD
             StreamFormat.VIDEO -> null
         }
-
         val safeKeys = requestHeaders.keys.toList() + if (!userAgent.isNullOrBlank()) listOf("User-Agent") else emptyList()
-        Log.i(
-            PLAYER_TAG,
-            "Preparing ${link.format.name} (mime=${mimeType ?: "auto"}) scheme=$scheme host=${parsedUri.host} headerKeys=$safeKeys"
-        )
-
+        Log.i(PLAYER_TAG, "Preparing ${link.format.name} (mime=${mimeType ?: "auto"}) scheme=$scheme host=${parsedUri.host} headerKeys=$safeKeys")
         try {
             val httpFactory = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(12_000)
                 .setReadTimeoutMs(15_000)
                 .setDefaultRequestProperties(requestHeaders)
-            if (!userAgent.isNullOrBlank()) {
-                httpFactory.setUserAgent(userAgent)
-            }
-
-            val mediaItemBuilder = MediaItem.Builder().setUri(parsedUri)
-            if (mimeType != null) {
-                mediaItemBuilder.setMimeType(mimeType)
-            }
-
-            val mediaSource = DefaultMediaSourceFactory(httpFactory)
-                .createMediaSource(mediaItemBuilder.build())
-
+            if (!userAgent.isNullOrBlank()) httpFactory.setUserAgent(userAgent)
+            val mediaBuilder = MediaItem.Builder().setUri(parsedUri)
+            if (mimeType != null) mediaBuilder.setMimeType(mimeType)
+            val mediaSource = DefaultMediaSourceFactory(httpFactory).createMediaSource(mediaBuilder.build())
             exoPlayer.stop()
             exoPlayer.setMediaSource(mediaSource)
             exoPlayer.prepare()
+            if (resumePosition != C.TIME_UNSET && resumePosition > 0L) exoPlayer.seekTo(resumePosition)
             exoPlayer.playWhenReady = true
-        } catch (t: Throwable) {
-            val err = LabLogSanitizer.redact(
-                "فشل إنشاء MediaSource أو تحضير المشغل (${link.format.name}): ${formatThrowableChain(t)}"
+        } catch (error: Throwable) {
+            val detail = LabLogSanitizer.redact(
+                "فشل إنشاء MediaSource أو تحضير المشغل (${link.format.name}): ${formatThrowableChain(error)}"
             )
-            Log.e(PLAYER_TAG, err, t)
-            onStateChanged(PlaybackPhase.ERROR, err)
+            Log.e(PLAYER_TAG, detail, error)
+            onStateChanged(PlaybackPhase.ERROR, detail)
         }
     }
 
-    var playerView: PlayerView? by remember { androidx.compose.runtime.mutableStateOf(null) }
-    Box(modifier = modifier) {
-      AndroidView(
+    AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
                 player = exoPlayer
                 useController = true
                 keepScreenOn = true
-                resizeMode = resizeModes[resizeModeIndex]
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
+                this.resizeMode = resizeMode
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                setControllerVisibilityListener { visibility -> onControllerVisibilityChanged(visibility == View.VISIBLE) }
+                post { showController() }
             }
         },
         update = { view ->
             if (view.player !== exoPlayer) view.player = exoPlayer
-            view.resizeMode = resizeModes[resizeModeIndex]
-            playerView = view
+            view.resizeMode = resizeMode
+            view.setControllerVisibilityListener { visibility -> onControllerVisibilityChanged(visibility == View.VISIBLE) }
         },
-        modifier = Modifier.fillMaxSize()
-      )
-      Row(
-        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        IconButton(onClick = {
-            runCatching {
-                TrackSelectionDialogBuilder(context, "جودة الفيديو", exoPlayer, C.TRACK_TYPE_VIDEO).build().show()
-            }
-        }) { Icon(Icons.Default.HighQuality, contentDescription = "اختيار جودة الفيديو", tint = androidx.compose.ui.graphics.Color.White) }
-        IconButton(onClick = { resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size }) {
-            Icon(Icons.Default.AspectRatio, contentDescription = "تغيير أبعاد الصورة", tint = androidx.compose.ui.graphics.Color.White)
-        }
-      }
-    }
+        modifier = modifier
+    )
 }
 
 @OptIn(UnstableApi::class)
 private fun formatPlaybackError(error: PlaybackException): String {
     val httpError = findInCauseChain<HttpDataSource.InvalidResponseCodeException>(error)
-    val detail = when {
-        httpError != null ->
-            "${error.errorCodeName}: HTTP ${httpError.responseCode} (${httpError.responseMessage?.ifBlank { null } ?: "رفض الخادم"}) | ${formatThrowableChain(error)}"
-        else ->
-            "${error.errorCodeName}: ${formatThrowableChain(error)}"
-    }
+    val detail = if (httpError != null) {
+        "${error.errorCodeName}: HTTP ${httpError.responseCode} (${httpError.responseMessage?.ifBlank { null } ?: "رفض الخادم"}) | ${formatThrowableChain(error)}"
+    } else "${error.errorCodeName}: ${formatThrowableChain(error)}"
     return LabLogSanitizer.redact(detail)
 }
 
@@ -242,8 +175,8 @@ private fun formatThrowableChain(root: Throwable, maxDepth: Int = 5): String {
     var current: Throwable? = root
     var depth = 0
     while (current != null && depth < maxDepth) {
-        val msg = current.message?.take(180)?.ifBlank { null }
-        parts.add(if (msg != null) "${current::class.java.simpleName}: $msg" else current::class.java.simpleName)
+        val message = current.message?.take(180)?.ifBlank { null }
+        parts.add(if (message != null) "${current::class.java.simpleName}: $message" else current::class.java.simpleName)
         current = if (current.cause === current) null else current.cause
         depth++
     }

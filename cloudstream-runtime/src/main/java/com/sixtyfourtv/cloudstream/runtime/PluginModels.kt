@@ -290,6 +290,16 @@ data class PluginSeriesDetail(
     val seasons: Map<Int, List<PluginEpisode>>
 )
 
+data class PluginPlaybackServer(
+    val url: String,
+    val quality: Int,
+    val qualityLabel: String,
+    val source: String,
+    val headers: Map<String, String>,
+    val isM3u8: Boolean,
+    val isDash: Boolean
+)
+
 data class PluginPlaybackResult(
     val pluginId: String,
     val title: String,
@@ -299,7 +309,8 @@ data class PluginPlaybackResult(
     val isM3u8: Boolean,
     val isDash: Boolean,
     val serverCount: Int,
-    val subtitles: List<Pair<String, String>> = emptyList()
+    val subtitles: List<Pair<String, String>> = emptyList(),
+    val servers: List<PluginPlaybackServer> = emptyList()
 )
 
 data class PluginTelemetryMetrics(
