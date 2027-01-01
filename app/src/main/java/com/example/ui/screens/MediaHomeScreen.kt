@@ -10,6 +10,9 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -121,15 +124,21 @@ fun MediaHomeScreen(
     }
 
     LaunchedEffect(searchQuery, completePluginCatalog) {
-        if (searchQuery.isBlank()) {
+        val query = searchQuery.trim()
+        if (query.isBlank()) {
             searchResults = emptyList()
             isSearching = false
         } else {
             isSearching = true
-            searchResults = completePluginCatalog.filter {
-                it.title.contains(searchQuery.trim(), ignoreCase = true) ||
-                    it.overview.contains(searchQuery.trim(), ignoreCase = true)
+            // Debounce key-by-key input and filter the catalog off the UI thread.
+            kotlinx.coroutines.delay(120)
+            val results = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                completePluginCatalog.filter { item ->
+                    item.title.contains(query, ignoreCase = true) ||
+                        item.overview.contains(query, ignoreCase = true)
+                }
             }
+            searchResults = results
             isSearching = false
         }
     }
@@ -635,32 +644,22 @@ fun TmdbSearchOverlay(
                             )
                         }
                     } else {
-                        val gridRows = remember(activeList) { activeList.chunked(6) }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(6),
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 12.dp)
                         ) {
-                            for (row in gridRows) {
-                                Row(
+                            items(
+                                items = activeList,
+                                key = { item -> item.id.ifBlank { item.streamVideoUrl } }
+                            ) { item ->
+                                MovieCardItem(
+                                    media = item,
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    for (item in row) {
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            MovieCardItem(
-                                                media = item,
-                                                modifier = Modifier.fillMaxWidth(),
-                                                onClick = { onItemClick(item) }
-                                            )
-                                        }
-                                    }
-                                    repeat(6 - row.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
+                                    onClick = { onItemClick(item) }
+                                )
                             }
                         }
                     }
