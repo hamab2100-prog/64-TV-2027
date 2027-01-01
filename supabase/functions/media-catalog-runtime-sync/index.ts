@@ -80,6 +80,7 @@ Deno.serve(async (req: Request) => {
           !title || itemType !== (section === "movies" ? "movie" : "series")) return [];
       return [{
         plugin_id: pluginId,
+        plugin_name: str(item.plugin_name, 200),
         item_url: itemUrl,
         addon_source_url: addonSourceUrl,
         plugin_ref: pluginRef,
