@@ -898,7 +898,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                                         (com.example.plugins.PluginHostController.decodeRef(activeChannel.url) != null ||
                                             activeChannel.url.startsWith("64tv://content/")),
                                     onChannelSelected = { nextChannel ->
-                                        viewModel.setNowPlaying(nextChannel)
+                                        viewModel.playPluginItem(nextChannel)
                                     },
                                     onClose = {
                                         viewModel.setNowPlaying(null)
