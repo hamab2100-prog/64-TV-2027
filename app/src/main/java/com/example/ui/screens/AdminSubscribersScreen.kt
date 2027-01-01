@@ -52,7 +52,7 @@ internal fun AdminSubscribersScreen(
     val repository = remember { SubscriberAdminRepository() }
     val scope = rememberCoroutineScope()
     var accounts by remember { mutableStateOf<List<SubscriberAccount>>(emptyList()) }
-    var catalog by remember { mutableStateOf(SubscriberCatalog(emptyList(), emptyList())) }
+    var catalog by remember { mutableStateOf(SubscriberCatalog(emptyList())) }
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var isCatalogLoaded by remember { mutableStateOf(false) }
@@ -89,10 +89,10 @@ internal fun AdminSubscribersScreen(
                 isCatalogLoaded = true
             } catch (error: Exception) {
                 isCatalogLoaded = false
-                errors += error.message ?: "تعذر تحميل كتالوج المحتوى."
+                errors += error.message ?: "تعذر تحميل قنوات البث."
             }
             message = if (errors.isEmpty()) {
-                "تم تحديث الحسابات وكتالوج المحتوى."
+                "تم تحديث الحسابات وقائمة قنوات البث."
             } else {
                 errors.joinToString(" • ")
             }
