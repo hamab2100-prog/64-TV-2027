@@ -673,7 +673,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                                     DashboardScreen(
                                         viewModel = viewModel,
                                         onNavigateToCategory = { category ->
-                                            if (category == "MEDIA_HOME" || category == "MOVIE" || category == "SERIES") {
+                                            if (category == "MEDIA_HOME" || category == "MOVIE" || category == "SERIES" || category == "ANIME") {
                                                 navigationStack = navigationStack + AppScreen.MediaHome(category)
                                             } else if (category == "LIVE" || category == "FAVORITES") {
                                                 viewModel.selectCategory(category)
