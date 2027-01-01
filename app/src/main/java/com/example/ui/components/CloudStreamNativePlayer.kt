@@ -56,7 +56,15 @@ fun CloudStreamNativePlayer(
             qualityOptions = availableLinks,
             selectedQualityIndex = selectedQualityIndex,
             onQualitySelected = { selectedQualityIndex = it },
-            onResizeModeSelected = { resizeMode = it }
+            onResizeModeSelected = { resizeMode = it },
+            onPrevious = if (onChannelSelected != null && currentIndex > 0) {
+                { onChannelSelected(playlist[currentIndex - 1]) }
+            } else null,
+            onNext = if (onChannelSelected != null && currentIndex >= 0 && currentIndex < playlist.lastIndex) {
+                { onChannelSelected(playlist[currentIndex + 1]) }
+            } else null,
+            onExpand = onExpand,
+            onClose = onClose
         )
     }
 }
