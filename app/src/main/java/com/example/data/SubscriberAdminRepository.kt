@@ -31,14 +31,12 @@ data class SubscriberCatalogItem(
 )
 
 data class SubscriberCatalog(
-    val liveChannels: List<SubscriberCatalogItem>,
-    val mediaItems: List<SubscriberCatalogItem>
+    val liveChannels: List<SubscriberCatalogItem>
 )
 
 data class SubscriberAccountContent(
     val account: SubscriberAccount,
-    val liveChannelIds: Set<String>,
-    val mediaContentIds: Set<String>
+    val liveChannelIds: Set<String>
 )
 
 class SubscriberAdminRepository {
@@ -55,8 +53,7 @@ class SubscriberAdminRepository {
     suspend fun loadCatalog(accessToken: String): SubscriberCatalog {
         val root = request("catalog", JSONObject(), accessToken)
         return SubscriberCatalog(
-            liveChannels = parseItems(root.optJSONArray("live_channels"), "live_tv"),
-            mediaItems = parseItems(root.optJSONArray("media_items"), "")
+            liveChannels = parseItems(root.optJSONArray("live_channels"), "live_tv")
         )
     }
 
@@ -72,8 +69,7 @@ class SubscriberAdminRepository {
             ?: throw IOException("تعذر قراءة بيانات الحساب.")
         return SubscriberAccountContent(
             account = account,
-            liveChannelIds = readIds(root.optJSONArray("live_channel_ids")),
-            mediaContentIds = readIds(root.optJSONArray("media_content_ids"))
+            liveChannelIds = readIds(root.optJSONArray("live_channel_ids"))
         )
     }
 
@@ -82,15 +78,13 @@ class SubscriberAdminRepository {
         username: String,
         password: String,
         plan: String,
-        liveIds: Set<String>,
-        mediaIds: Set<String>
+        liveIds: Set<String>
     ): SubscriberAccount {
         val payload = JSONObject()
             .put("username", username.trim().lowercase())
             .put("password", password)
             .put("subscription_plan", plan)
             .put("live_channel_ids", toJsonArray(liveIds))
-            .put("media_content_ids", toJsonArray(mediaIds))
         val root = request("accounts.create", payload, accessToken)
         return root.optJSONObject("account")?.let(::parseAccount)
             ?: throw IOException("لم يُرجع الخادم الحساب المنشأ.")
@@ -116,14 +110,12 @@ class SubscriberAdminRepository {
     suspend fun setContent(
         accessToken: String,
         userId: String,
-        liveIds: Set<String>,
-        mediaIds: Set<String>
+        liveIds: Set<String>
     ) {
         request(
             "accounts.set_content",
             JSONObject().put("user_id", userId)
-                .put("live_channel_ids", toJsonArray(liveIds))
-                .put("media_content_ids", toJsonArray(mediaIds)),
+                .put("live_channel_ids", toJsonArray(liveIds)),
             accessToken
         )
     }
