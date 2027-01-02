@@ -99,172 +99,203 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
 
     Box(
         modifier = Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF17191A), LiveBg, Color(0xFF050606))))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF073B5B), Color(0xFF101C4A), Color(0xFF171044))))
             .testTag("live_modern_root")
     ) {
-        Row(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Country/category rail: uses the existing catalog group values and selection callback.
             Column(
-                modifier = Modifier.width(62.dp).fillMaxHeight()
-                    .padding(start = 5.dp, top = 22.dp, bottom = 18.dp)
-                    .background(Color.Black.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
-                    .focusGroup(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
+                Modifier.width(190.dp).fillMaxHeight()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF071D3A).copy(alpha = .92f))
+                    .padding(horizontal = 10.dp, vertical = 12.dp)
+                    .focusGroup()
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.tvFocus(shape = RoundedCornerShape(14.dp))) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = LiveText)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.tvFocus(shape = RoundedCornerShape(12.dp))) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White)
+                    }
+                    Text(if (isArabic) "الدول" else "COUNTRIES", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
-                Icon(Icons.Default.LiveTv, null, tint = LiveGold, modifier = Modifier.size(25.dp))
-                Text("LIVE", color = LiveGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = .08f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Search, null, tint = Color(0xFFB9CDE0), modifier = Modifier.size(16.dp))
+                    TextField(
+                        value = query, onValueChange = { query = it }, singleLine = true,
+                        placeholder = { Text(if (isArabic) "بحث..." else "Search...", color = Color(0xFFB9CDE0), fontSize = 11.sp) },
+                        modifier = Modifier.weight(1f),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                            cursorColor = Color(0xFF55C8E8), focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        )
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxSize()) {
+                    item {
+                        LiveCountryItem(if (isArabic) "كل القنوات" else "All channels", "🌐", activeGroup == null) {
+                            viewModel.selectGroup(null)
+                        }
+                    }
+                    items(groups, key = { it }) { group ->
+                        LiveCountryItem(group, liveGroupFlag(group), activeGroup == group) {
+                            viewModel.selectGroup(group)
+                        }
+                    }
+                }
             }
 
-            Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 22.dp, top = 18.dp, bottom = 14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (isArabic) "البث المباشر" else "LIVE TELEVISION", color = LiveText, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(if (isArabic) "اكتشف قنواتك ومحتواك المباشر" else "Explore your live channels", color = LiveMuted, fontSize = 12.sp)
+            // Channel list: same filtered PlaylistItem objects and original playback callbacks.
+            Column(
+                Modifier.weight(1.12f).fillMaxHeight()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF0A2850).copy(alpha = .82f))
+                    .padding(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (isArabic) "القنوات" else "CHANNELS", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(filtered.size.toString(), color = Color(0xFF64D7F2), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(10.dp))
+                if (filtered.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(if (isArabic) "لا توجد قنوات في هذا القسم" else "No channels in this category", color = Color(0xFFB9CDE0))
                     }
-                    Row(
-                        modifier = Modifier.width(245.dp).clip(RoundedCornerShape(14.dp))
-                            .background(LivePanel).border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 10.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        modifier = Modifier.fillMaxSize().testTag("live_channel_grid")
                     ) {
-                        Icon(Icons.Default.Search, null, tint = LiveMuted, modifier = Modifier.size(18.dp))
-                        TextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            placeholder = { Text(if (isArabic) "ابحث عن قناة..." else "Search channels...", color = LiveMuted, fontSize = 12.sp) },
-                            modifier = Modifier.weight(1f),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedTextColor = LiveText,
-                                unfocusedTextColor = LiveText,
-                                cursorColor = LiveGold,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
+                        items(filtered, key = { "${it.id}:${it.url}" }) { channel ->
+                            LiveChannelCard(
+                                channel,
+                                selected?.url == channel.url,
+                                {
+                                    val alreadySelected = selected?.id == channel.id && selected?.url == channel.url
+                                    selected = channel
+                                    if (alreadySelected) {
+                                        viewModel.openPreviewInFullScreen(channel)
+                                    } else if (
+                                        com.example.plugins.PluginHostController.decodeRef(channel.url) != null ||
+                                        channel.url.startsWith("64tv://content/")
+                                    ) {
+                                        viewModel.previewPluginItem(channel)
+                                    }
+                                },
+                                Modifier.fillMaxWidth()
                             )
-                        )
+                        }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                if (groups.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        item { LiveGroupChip(if (isArabic) "الكل" else "All", activeGroup == null) { viewModel.selectGroup(null) } }
-                        items(groups, key = { it }) { group ->
-                            LiveGroupChip(group, activeGroup == group) { viewModel.selectGroup(group) }
-                        }
+            }
+
+            // Detail/preview area. It consumes the same selected channel and existing player flow.
+            Column(
+                Modifier.weight(1.28f).fillMaxHeight()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF102A59), Color(0xFF171044))))
+                    .border(1.dp, Color(0xFF54C8E8).copy(alpha = .35f), RoundedCornerShape(18.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("LIVE TV", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(if (isArabic) "البث المباشر" else "Television", color = Color(0xFFB9CDE0), fontSize = 11.sp)
                     }
-                    Spacer(Modifier.height(14.dp))
                 }
-
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Column(Modifier.weight(1f).fillMaxHeight()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (isArabic) "القنوات المتاحة" else "CHANNELS", color = LiveText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(8.dp))
-                            Text(filtered.size.toString(), color = LiveGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        if (filtered.isEmpty()) {
-                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(LivePanel), contentAlignment = Alignment.Center) {
-                                Text(if (isArabic) "لا توجد قنوات في هذا القسم حالياً" else "No channels in this category yet", color = LiveMuted, fontSize = 14.sp)
+                Box(
+                    Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF06152D)).testTag("live_mini_player"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (fullScreenPlaying == null && selected != null) {
+                        val item = selected!!
+                        when {
+                            item.url.startsWith("https://", true) || item.url.startsWith("http://", true) -> {
+                                CloudStreamNativePlayer(
+                                    item = item, playlist = filtered,
+                                    onClose = { selected = null },
+                                    onChannelSelected = { next -> selected = next; viewModel.openPreviewInFullScreen(next) },
+                                    onExpand = { viewModel.openPreviewInFullScreen(item) }
+                                )
                             }
-                        } else {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize().testTag("live_channel_grid")) {
-                                items(filtered.chunked(3), key = { row -> row.firstOrNull()?.id ?: row.hashCode() }) { rowItems ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                        rowItems.forEach { channel ->
-                                            LiveChannelCard(channel, selected?.url == channel.url, {
-                                                val alreadySelected = selected?.id == channel.id && selected?.url == channel.url
-                                                selected = channel
-                                                if (alreadySelected) {
-                                                    viewModel.openPreviewInFullScreen(channel)
-                                                } else if (
-                                                    com.example.plugins.PluginHostController.decodeRef(channel.url) != null ||
-                                                    channel.url.startsWith("64tv://content/")
-                                                ) {
-                                                    viewModel.previewPluginItem(channel)
-                                                }
-                                            }, Modifier.weight(1f))
-                                        }
-                                        repeat((3 - rowItems.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
-                                    }
-                                }
+                            previewPlaying?.id == item.id && previewStreamLinks.isNotEmpty() -> {
+                                CloudStreamNativePlayer(
+                                    item = previewPlaying!!, playlist = filtered,
+                                    streamLink = previewStreamLinks.firstOrNull(),
+                                    streamLinks = previewStreamLinks,
+                                    onClose = { selected = null },
+                                    onChannelSelected = { next -> selected = next; viewModel.openPreviewInFullScreen(next) },
+                                    onExpand = { viewModel.openPreviewInFullScreen(item) }
+                                )
                             }
+                            else -> Text(if (isArabic) "جارٍ تجهيز القناة..." else "Preparing channel...", color = Color(0xFFB9CDE0), fontSize = 12.sp)
                         }
+                    } else if (fullScreenPlaying != null) {
+                        Text(if (isArabic) "المشغّل الكامل نشط" else "Full player is active", color = Color.White, fontSize = 12.sp)
+                    } else {
+                        Icon(Icons.Default.Tv, null, tint = Color(0xFF6E91B7), modifier = Modifier.size(58.dp))
                     }
-
-                    Column(
-                        modifier = Modifier.width(310.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp))
-                            .background(LivePanel.copy(alpha = .96f))
-                            .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(20.dp)).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        Text(if (isArabic) "المشاهدة الآن" else "NOW PLAYING", color = LiveGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text(selected?.title ?: if (isArabic) "اختر قناة للمعاينة" else "Select a channel", color = LiveText, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(13.dp)).background(Color.Black).testTag("live_mini_player")) {
-                            if (fullScreenPlaying == null) {
-                                selected?.let { item ->
-                                    when {
-                                        item.url.startsWith("https://", true) || item.url.startsWith("http://", true) -> {
-                                            CloudStreamNativePlayer(
-                                                item = item, playlist = filtered,
-                                                onClose = { selected = null },
-                                                onChannelSelected = { next -> viewModel.openPreviewInFullScreen(next) },
-                                                onExpand = { viewModel.openPreviewInFullScreen(item) }
-                                            )
-                                        }
-                                        previewPlaying?.id == item.id && previewStreamLinks.isNotEmpty() -> {
-                                            CloudStreamNativePlayer(
-                                                item = previewPlaying!!, playlist = filtered,
-                                                streamLink = previewStreamLinks.firstOrNull(),
-                                                streamLinks = previewStreamLinks,
-                                                onClose = { selected = null },
-                                                onChannelSelected = { next -> viewModel.openPreviewInFullScreen(next) },
-                                                onExpand = { viewModel.openPreviewInFullScreen(item) }
-                                            )
-                                        }
-                                        else -> {
-                                            Box(Modifier.fillMaxSize().padding(10.dp), contentAlignment = Alignment.Center) {
-                                                // Leave the preview surface unobstructed while the stream link resolves.
-                                            }
-                                        }
-                                    }
-                                } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Tv, null, tint = LiveMuted, modifier = Modifier.size(42.dp))
-                                }
-                            } else {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(if (isArabic) "المشغّل الكامل نشط" else "Full player is active", color = LiveMuted, fontSize = 11.sp)
-                                }
-                            }
-                        }
-                        Text(selected?.groupName?.ifBlank { if (isArabic) "بث مباشر" else "Live channel" } ?: "", color = LiveMuted, fontSize = 11.sp, maxLines = 1)
-                        Spacer(Modifier.weight(1f))
-                        Surface(
-                            onClick = { selected?.let { viewModel.openPreviewInFullScreen(it) } },
-                            enabled = selected != null,
-                            shape = RoundedCornerShape(13.dp),
-                            color = LiveGold,
-                            modifier = Modifier.fillMaxWidth().height(44.dp).tvFocus(shape = RoundedCornerShape(13.dp))
-                        ) {
-                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF17110D))
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (isArabic) "فتح المشغّل الكامل" else "Open full player", color = Color(0xFF17110D), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                        }
+                }
+                Text(selected?.title ?: if (isArabic) "اختر قناة للمشاهدة" else "Select a channel", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(selected?.groupName?.ifBlank { if (isArabic) "بث مباشر" else "Live channel" } ?: if (isArabic) "قنوات البث المباشر" else "Live channels", color = Color(0xFFB9CDE0), fontSize = 12.sp, maxLines = 1)
+                Surface(
+                    onClick = { selected?.let { viewModel.openPreviewInFullScreen(it) } },
+                    enabled = selected != null,
+                    shape = RoundedCornerShape(13.dp),
+                    color = Color(0xFF56CBEA),
+                    modifier = Modifier.fillMaxWidth().height(46.dp).tvFocus(shape = RoundedCornerShape(13.dp))
+                ) {
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF071D3A))
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (isArabic) "تشغيل القناة" else "WATCH CHANNEL", color = Color(0xFF071D3A), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                     }
                 }
             }
         }
+    }
+}
+ 
+@Composable
+private fun LiveCountryItem(title: String, flag: String, active: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(11.dp),
+        color = if (active) Color(0xFF164F78) else Color.Transparent,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Color(0xFF5AD4F2) else Color.Transparent),
+        modifier = Modifier.fillMaxWidth().tvFocus(shape = RoundedCornerShape(11.dp), scaleFactor = 1.025f)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text(flag, fontSize = 19.sp)
+            Text(title, color = Color.White, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private fun liveGroupFlag(group: String): String {
+    val value = group.lowercase()
+    return when {
+        "alger" in value || "جزائر" in value -> "🇩🇿"
+        "fran" in value || "فرنس" in value -> "🇫🇷"
+        "span" in value || "إسبان" in value -> "🇪🇸"
+        "arab" in value || "عرب" in value -> "🌍"
+        "usa" in value || "united states" in value || "أمريك" in value -> "🇺🇸"
+        "canad" in value || "كند" in value -> "🇨🇦"
+        "german" in value || "ألمان" in value -> "🇩🇪"
+        "portug" in value || "برتغال" in value -> "🇵🇹"
+        "india" in value || "هند" in value -> "🇮🇳"
+        else -> "📺"
     }
 }
 
