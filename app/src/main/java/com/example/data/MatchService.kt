@@ -48,7 +48,7 @@ object MatchService {
         
         if (apiKey.isEmpty()) {
             Log.w(TAG, "API Request Notice - NO API KEY SPECIFIED. Using premium fallback match list.")
-            return getPremiumFallbackMatches(currentDate)
+            return emptyList()
         }
 
         // We query matches for the specified date to construct today's schedule
@@ -75,12 +75,12 @@ object MatchService {
 
             if (!response.isSuccessful) {
                 Log.w(TAG, "API Request Failure - Server returned un-successful response code: ${response.code}. Falling back to matches schedule.")
-                return getPremiumFallbackMatches(currentDate)
+                return emptyList()
             }
 
             if (responseBody.isBlank()) {
                 Log.w(TAG, "API Response Validation - Empty or blank response body returned.")
-                return getPremiumFallbackMatches(currentDate)
+                return emptyList()
             }
 
             val jsonObject = JSONObject(responseBody)
@@ -89,13 +89,13 @@ object MatchService {
             val errors = jsonObject.optJSONObject("errors")
             if (errors != null && errors.length() > 0) {
                 Log.w(TAG, "API Error Node Detected: $errors. Falling back to matches schedule.")
-                return getPremiumFallbackMatches(currentDate)
+                return emptyList()
             }
 
             val responseArray = jsonObject.optJSONArray("response")
             if (responseArray == null || responseArray.length() == 0) {
                 Log.w(TAG, "API Response Validation - No fixtures found in the API response list.")
-                return getPremiumFallbackMatches(currentDate)
+                return emptyList()
             }
 
             Log.d(TAG, "Validation Result - Parsing ${responseArray.length()} array entries from API-Sports")
@@ -203,19 +203,7 @@ object MatchService {
 
         Log.d(TAG, "API Request Completed - Total verified matches loaded from API: ${validMatches.size}")
         
-        // Merge with premium fallbacks to guarantee highly anticipated matches (such as Algeria vs Bolivia) are always present
-        val mergedList = ArrayList<FootballMatch>(validMatches)
-        val fallbacks = getPremiumFallbackMatches(currentDate)
-        for (fb in fallbacks) {
-            val exists = mergedList.any { 
-                it.homeTeam.equals(fb.homeTeam, ignoreCase = true) && 
-                it.awayTeam.equals(fb.awayTeam, ignoreCase = true) 
-            }
-            if (!exists) {
-                mergedList.add(fb)
-            }
-        }
-        return mergedList
+        return validMatches
     }
 
     /**

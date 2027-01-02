@@ -90,7 +90,7 @@ fun AdminPanelScreen(
     var isApproving by remember { mutableStateOf(false) }
     var pendingApprovalId by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf("") }
-    var showSubscriberAccounts by remember { mutableStateOf(false) }
+    var adminSection by remember { mutableStateOf("home") }
 
     val pendingPlugin = pluginRegistry.plugins.firstOrNull { it.pluginId == pendingApprovalId }
 
@@ -109,11 +109,23 @@ fun AdminPanelScreen(
         return
     }
 
-    if (showSubscriberAccounts) {
-        SubscriberAccountsScreen(
-            viewModel = viewModel,
-            onBack = { showSubscriberAccounts = false }
-        )
+    if (adminSection == "subscribers") {
+        SubscriberAccountsScreen(viewModel = viewModel, onBack = { adminSection = "home" })
+        return
+    }
+    if (adminSection == "home") {
+        Column(Modifier.fillMaxSize().background(AdminBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = AdminAccent) }
+                Column {
+                    Text("غرفة المدير", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("اختر القسم الذي تريد إدارته", color = AdminTextMuted, fontSize = 12.sp)
+                }
+            }
+            AdminSectionCard("ربط الإضافات", "إضافة رابط جديد والاتصال به وفحصه", Icons.Default.Link) { adminSection = "addons" }
+            AdminSectionCard("حسابات المشتركين", "إنشاء الاشتراكات وتعديل المدة والحالة", Icons.Default.Tv) { adminSection = "subscribers" }
+            AdminSectionCard("المحتوى وSupabase", "عرض المحتوى المكتشف وحفظه في قاعدة البيانات", Icons.Default.Save) { adminSection = "catalog" }
+        }
         return
     }
 
@@ -130,15 +142,14 @@ fun AdminPanelScreen(
                 Text("غرفة المدير", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Text("ربط الإضافات وإدارة المشتركين", color = AdminTextMuted, fontSize = 12.sp)
             }
-            Button(
-                onClick = { showSubscriberAccounts = true },
-                colors = ButtonDefaults.buttonColors(containerColor = AdminAccent),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text("حسابات المشتركين", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Button(onClick = { adminSection = "home" }, colors = ButtonDefaults.buttonColors(containerColor = AdminRaised), shape = RoundedCornerShape(10.dp)) {
+                Text("الأقسام", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
 
+        if (adminSection != "catalog") {
+        }
+        if (adminSection != "addons") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AdminCard),
@@ -328,6 +339,21 @@ fun AdminPanelScreen(
                     }
                 }
             }
+        }
+        }
+    }
+}
+
+@Composable
+private fun AdminSectionCard(title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = AdminCard), shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Icon(icon, contentDescription = null, tint = AdminAccent, modifier = Modifier.size(30.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(description, color = AdminTextMuted, fontSize = 12.sp)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = AdminTextMuted)
         }
     }
 }

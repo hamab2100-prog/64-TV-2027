@@ -309,18 +309,6 @@ fun DashboardScreen(
                     title = channel.title, posterUrl = channel.logoUrl, subtitle = channel.groupName, channel = channel
                 ))
             }
-            if (isLiveSectionVisible) todayMatches.firstOrNull { it.status.uppercase(Locale.ROOT) in setOf("LIVE", "1H", "HT", "2H", "ET", "P", "BT", "INT") }?.let { match ->
-                val matchChannel = allPlaylistItems.firstOrNull {
-                    it.category.equals("LIVE", true) && match.channel.isNotBlank() &&
-                        (it.title.contains(match.channel, true) || match.channel.contains(it.title, true))
-                }
-                add(DashboardHeroSlide(
-                    key = "match:${match.id}", kindLabel = if (isArabic) "مباراة مباشرة" else "LIVE MATCH",
-                    title = "${match.homeTeam}  •  ${match.awayTeam}",
-                    subtitle = listOf(match.leagueName, match.score, match.matchMinute).filter { it.isNotBlank() }.joinToString("  •  "),
-                    channel = matchChannel
-                ))
-            }
         }
     }
     var heroIndex by remember { mutableIntStateOf(0) }

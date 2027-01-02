@@ -63,6 +63,7 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val visibilityRevision = ChannelVisibilityStore.revision
     var query by remember { mutableStateOf("") }
+    var showSearch by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<PlaylistItem?>(null) }
     val isArabic = language == "ar"
 
@@ -117,18 +118,19 @@ fun ModernLiveTvScreen(viewModel: IPTVViewModel, onBack: () -> Unit) {
                     }
                     Text(if (isArabic) "الدول" else "COUNTRIES", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = .08f))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Search, null, tint = Color(0xFFB9CDE0), modifier = Modifier.size(16.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showSearch = !showSearch; if (!showSearch) query = "" }) {
+                        Icon(Icons.Default.Search, contentDescription = if (isArabic) "بحث" else "Search", tint = Color.White)
+                    }
+                    Text(if (isArabic) "الدول والقنوات" else "COUNTRIES & CHANNELS", color = Color(0xFFB9CDE0), fontSize = 10.sp)
+                }
+                if (showSearch) {
                     TextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
-                        placeholder = { Text(if (isArabic) "بحث..." else "Search...", color = Color(0xFFB9CDE0), fontSize = 11.sp) },
-                        modifier = Modifier.weight(1f),
+                        placeholder = { Text(if (isArabic) "ابحث عن قناة..." else "Search channels...", color = Color(0xFFB9CDE0), fontSize = 11.sp) },
+                        modifier = Modifier.fillMaxWidth(),
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                            focusedContainerColor = Color.White.copy(alpha = .08f), unfocusedContainerColor = Color.White.copy(alpha = .08f),
                             focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                             cursorColor = Color(0xFF55C8E8), focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent
