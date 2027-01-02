@@ -81,7 +81,7 @@ class SubscriberAccountsRepository {
             .header("Authorization", "Bearer $token")
             .header("Content-Type", "application/json")
             .build()
-        client.newCall(request).execute().use { response ->
+        return client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             val json = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
             if (!response.isSuccessful || !json.optBoolean("ok", false)) {
