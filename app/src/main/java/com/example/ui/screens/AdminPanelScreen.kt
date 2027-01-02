@@ -148,8 +148,6 @@ fun AdminPanelScreen(
         }
 
         if (adminSection != "catalog") {
-        }
-        if (adminSection != "addons") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AdminCard),
@@ -292,6 +290,8 @@ fun AdminPanelScreen(
             }
         }
 
+        }
+        if (adminSection != "addons") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = AdminCard),
@@ -339,6 +339,7 @@ fun AdminPanelScreen(
                     }
                 }
             }
+        }
         }
         }
     }
