@@ -343,7 +343,6 @@ fun AdminPanelScreen(
         }
         }
     }
-}
 
 @Composable
 private fun AdminSectionCard(title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
