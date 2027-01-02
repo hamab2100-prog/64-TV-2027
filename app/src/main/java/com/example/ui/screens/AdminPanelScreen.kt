@@ -162,25 +162,30 @@ fun AdminPanelScreen(
                             isConnecting = true
                             statusMessage = "جارٍ الاتصال وفحص رابط الإضافة..."
                             pendingApprovalId = null
-                            val result = viewModel.pluginHost.connectAndAddUrl(url)
-                            result.onSuccess { message ->
-                                val candidate = viewModel.pluginHost.registry.value.plugins.firstOrNull {
-                                    it.sourceUrl.equals(url, ignoreCase = true)
+                            try {
+                                val result = viewModel.pluginHost.connectAndAddUrl(url)
+                                result.onSuccess { message ->
+                                    val candidate = viewModel.pluginHost.registry.value.plugins.firstOrNull {
+                                        it.sourceUrl.equals(url, ignoreCase = true)
+                                    }
+                                    if (candidate != null && !candidate.hasSignature &&
+                                        (!candidate.userApprovedUnsigned || !candidate.approvedSha256.equals(candidate.sha256, true))
+                                    ) {
+                                        pendingApprovalId = candidate.pluginId
+                                        statusMessage = "تم فحص الإضافة. يلزم اعتمادها صراحة قبل تشغيلها."
+                                    } else {
+                                        viewModel.pluginHost.syncEnabledPluginsAndAwait()
+                                        viewModel.loadSelectedContentOnce(forceRefresh = true).join()
+                                        statusMessage = message
+                                    }
+                                }.onFailure { error ->
+                                    statusMessage = error.message ?: "تعذر الاتصال برابط الإضافة."
                                 }
-                                if (candidate != null && !candidate.hasSignature &&
-                                    (!candidate.userApprovedUnsigned || !candidate.approvedSha256.equals(candidate.sha256, true))
-                                ) {
-                                    pendingApprovalId = candidate.pluginId
-                                    statusMessage = "تم فحص الإضافة. يلزم اعتمادها صراحة قبل تشغيلها."
-                                } else {
-                                    viewModel.pluginHost.syncEnabledPluginsAndAwait()
-                                    viewModel.loadSelectedContentOnce(forceRefresh = true).join()
-                                    statusMessage = message
-                                }
-                            }.onFailure { error ->
-                                statusMessage = error.message ?: "تعذر الاتصال برابط الإضافة."
+                            } catch (error: Exception) {
+                                statusMessage = error.message ?: "تعذر الاتصال أو تحميل محتوى الإضافة."
+                            } finally {
+                                isConnecting = false
                             }
-                            isConnecting = false
                         }
                     },
                     enabled = addonUrl.isNotBlank() && !isConnecting,
@@ -214,16 +219,21 @@ fun AdminPanelScreen(
                                 onClick = {
                                     scope.launch {
                                         isApproving = true
-                                        val approved = viewModel.pluginHost.approveUnsignedPlugin(pendingPlugin.pluginId, true)
-                                        approved.onSuccess {
-                                            viewModel.pluginHost.syncEnabledPluginsAndAwait()
-                                            viewModel.loadSelectedContentOnce(forceRefresh = true).join()
-                                            pendingApprovalId = null
-                                            statusMessage = "تم اعتماد الإضافة وبدء تحميل محتواها."
-                                        }.onFailure { error ->
+                                        try {
+                                            val approved = viewModel.pluginHost.approveUnsignedPlugin(pendingPlugin.pluginId, true)
+                                            approved.onSuccess {
+                                                viewModel.pluginHost.syncEnabledPluginsAndAwait()
+                                                viewModel.loadSelectedContentOnce(forceRefresh = true).join()
+                                                pendingApprovalId = null
+                                                statusMessage = "تم اعتماد الإضافة وبدء تحميل محتواها."
+                                            }.onFailure { error ->
+                                                statusMessage = error.message ?: "تعذر اعتماد الإضافة."
+                                            }
+                                        } catch (error: Exception) {
                                             statusMessage = error.message ?: "تعذر اعتماد الإضافة."
+                                        } finally {
+                                            isApproving = false
                                         }
-                                        isApproving = false
                                     }
                                 },
                                 enabled = !isApproving,
@@ -273,12 +283,17 @@ fun AdminPanelScreen(
                         scope.launch {
                             isSaving = true
                             statusMessage = "جارٍ حفظ المحتوى المكتشف في Supabase..."
-                            val result = viewModel.syncAllSubscriberCatalogsToSupabase()
-                            statusMessage = result.fold(
-                                onSuccess = { "تم حفظ المحتوى في Supabase: $it" },
-                                onFailure = { "فشل حفظ المحتوى: ${it.message ?: "خطأ غير معروف"}" }
-                            )
-                            isSaving = false
+                            try {
+                                val result = viewModel.syncAllSubscriberCatalogsToSupabase()
+                                statusMessage = result.fold(
+                                    onSuccess = { "تم حفظ المحتوى في Supabase: $it" },
+                                    onFailure = { "فشل حفظ المحتوى: ${it.message ?: "خطأ غير معروف"}" }
+                                )
+                            } catch (error: Exception) {
+                                statusMessage = "فشل حفظ المحتوى: ${error.message ?: "خطأ غير معروف"}"
+                            } finally {
+                                isSaving = false
+                            }
                         }
                     },
                     enabled = !isSaving && (liveCount + pluginMovies.size + pluginSeries.size) > 0,
