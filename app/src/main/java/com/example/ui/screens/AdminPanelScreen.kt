@@ -90,6 +90,7 @@ fun AdminPanelScreen(
     var isApproving by remember { mutableStateOf(false) }
     var pendingApprovalId by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf("") }
+    var showSubscriberAccounts by remember { mutableStateOf(false) }
 
     val pendingPlugin = pluginRegistry.plugins.firstOrNull { it.pluginId == pendingApprovalId }
 
@@ -108,6 +109,14 @@ fun AdminPanelScreen(
         return
     }
 
+    if (showSubscriberAccounts) {
+        SubscriberAccountsScreen(
+            viewModel = viewModel,
+            onBack = { showSubscriberAccounts = false }
+        )
+        return
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().background(AdminBg).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -117,9 +126,16 @@ fun AdminPanelScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = AdminAccent)
             }
             Spacer(Modifier.width(8.dp))
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text("غرفة المدير", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("الخطوة الأولى: ربط الإضافة وحفظ محتواها", color = AdminTextMuted, fontSize = 12.sp)
+                Text("ربط الإضافات وإدارة المشتركين", color = AdminTextMuted, fontSize = 12.sp)
+            }
+            Button(
+                onClick = { showSubscriberAccounts = true },
+                colors = ButtonDefaults.buttonColors(containerColor = AdminAccent),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("حسابات المشتركين", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
 
